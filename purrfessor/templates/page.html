@@ -56,6 +56,10 @@
   .badge { font-size: .75rem; }
   .alert-warning { --tblr-alert-color: color-mix(in srgb, var(--tblr-warning) var(--tone-mix), var(--tone-ink)); }
   .list-group-header { color: var(--tblr-secondary-color); }
+  /* The time the data was read, under the header: grey, and amber when it is more than 8 hours old (same mix as the
+     yellow badge: 4.5:1 on the page in both themes) */
+  .fresh { color: var(--tblr-secondary-color); }
+  .fresh.old { --tone: var(--tblr-yellow); color: color-mix(in srgb, var(--tone) var(--tone-mix), var(--tone-ink)); }
   .nav-sticky .nav-link { color: var(--tblr-secondary-color); }
   .nav-sticky .nav-link.active { --tone: var(--tblr-blue); color: color-mix(in srgb, var(--tone) var(--tone-mix), var(--tone-ink)); }
   .min-w-0 { min-width: 0; }
@@ -291,9 +295,21 @@
       h.hidden = n === 0;
     });
   }
+  // How old the data on the page is, under the header: a countdown is live, so an old page looks as new as a fresh one.
+  // The server wrote the time the data was read; this adds how long ago, and amber after data-hours. A snapshot page
+  // keeps its fixed time.
+  function renderFresh(now) {
+    var el = document.getElementById("fresh"), age = el && el.querySelector(".fresh-age");
+    if (!age || snap) return;
+    var ms = Math.max(0, now - Date.parse(el.dataset.at)), hours = +el.dataset.hours, old = ms > hours * 36e5;
+    var text = " · " + (old ? fill(L.freshOld, { t: ago(ms), n: hours }) : ms < 6e4 ? L.freshNow : fill(L.freshAgo, { t: ago(ms) }));
+    if (age.textContent !== text) age.textContent = text;       // changes about once a minute
+    el.classList.toggle("old", old);
+  }
   function tick() {
     var now = Date.now();
     renderMeme(now);
+    renderFresh(now);
     regroup(now);
     renderStats(now);
     document.querySelectorAll(".task[data-due]:not(.done)").forEach(function (li) {

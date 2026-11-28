@@ -50,6 +50,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "brief_follow_unv": " · {n} can't be checked",
         "news": "Recent announcements", "news_aside": "Sentences with dates are highlighted",
         "unread": "Unread", "orig_title": "Original title: {title}",
+        "fresh_at": "Data updated {when}",
         "history": "Snapshots:", "footer_updated": "Updated {when} ({tz})", "footer_auto": "refreshes 4× a day",
         "footer_live": "countdowns are live", "footer_ai": "AI by {model}",
         "footer_built": "Built with {tabler} and {fc}", "footer_project": "Purrfessor · 喵教授",
@@ -112,6 +113,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "brief_follow_unv": " · 看不到完成情况 {n}",
         "news": "最近的公告", "news_aside": "带日期的句子会自动标出来",
         "unread": "未读", "orig_title": "原标题：{title}",
+        "fresh_at": "数据更新于 {when}",
         "history": "历史快照：", "footer_updated": "数据更新于 {when}（{tz}）", "footer_auto": "每天自动更新 4 次",
         "footer_live": "倒计时实时计算", "footer_ai": "中文由 {model} 翻译",
         "footer_built": "用 {tabler} 和 {fc} 构建", "footer_project": "Purrfessor · 喵教授",
@@ -165,13 +167,15 @@ JS = {
            "unitM": ["min", "min"], "in": "in {t}", "live": "In class", "ended": "Ended",
            "rel": ["Today", "Tomorrow"], "greet": ["Up late — get some rest", "Good morning", "Good afternoon",
                                                     "Good afternoon", "Good evening"],
-           "elapsed": "{w} weeks {d} days into {year}"},
+           "elapsed": "{w} weeks {d} days into {year}", "freshNow": "just now", "freshAgo": "{t} ago",
+           "freshOld": "{t} ago · over {n} hours old, it may be out of date"},
     "zh": {"d": "天", "h": "小时", "m": "分", "s": "秒", "startsIn": "{t} 后开始", "inClass": "上课中 · 还剩 {t}",
            "noMore": "这周没有更多课了", "left": "还剩 {t}", "nothingDue": "近期没有要交的 🎉",
            "due": "截止", "overdueBy": "已逾期 {t}", "unitD": ["天", "天"], "unitH": ["小时", "小时"],
            "unitM": ["分钟", "分钟"], "in": "{t}后", "live": "上课中", "ended": "已结束",
            "rel": ["今天", "明天", "后天"], "greet": ["夜深了，早点休息", "早上好", "中午好", "下午好", "晚上好"],
-           "elapsed": "今年已过 {w} 周 {d} 天"},
+           "elapsed": "今年已过 {w} 周 {d} 天", "freshNow": "刚刚", "freshAgo": "{t}前",
+           "freshOld": "{t}前 · 已超过 {n} 小时，可能不是最新的"},
 }
 
 

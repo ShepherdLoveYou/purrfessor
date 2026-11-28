@@ -25,6 +25,7 @@ COLORS = ["blue", "pink", "teal", "orange", "purple", "green", "indigo", "red", 
 HEX = {"blue": "#066fd1", "pink": "#d6336c", "teal": "#0ca678", "orange": "#f76707", "purple": "#ae3ec9",
        "green": "#2fb344", "indigo": "#4263eb", "red": "#d63939", "cyan": "#17a2b8", "yellow": "#f59f00",
        "lime": "#74b816", "azure": "#4299e1", "secondary": "#667382"}
+FRESH_HOURS = 8       # the data time under the header turns amber when the page's data is older than this
 URGENCY_BADGE = {"u-over": "bg-red-lt", "u-24": "bg-red-lt", "u-72": "bg-orange-lt", "u-week": "bg-blue-lt",
                  "u-later": "bg-secondary-lt"}
 
@@ -394,6 +395,20 @@ def grades_card(grades: list[dict], colors: dict, t: T) -> str:
 
 # ---------------------------------------------------------------- page
 
+def freshness(now: datetime, state: dict | None, tz, t: T) -> str:
+    """When the data on the page was read, under the header ("Data updated 11/27 15:11 PST"). The page script adds how long
+    ago, live, and turns the line amber after FRESH_HOURS: the countdowns tick, so an old page looks as fresh as a new one.
+    It is the time Canvas was last read, not when the page was made: a build that fell back on older data says so here.
+    A snapshot page keeps just this fixed time. 页头下面写数据是什么时候读的；脚本接着写"N 小时前"，超过 8 小时变琥珀色。"""
+    try:
+        at = datetime.fromisoformat((state or {})["data_at"]).astimezone(tz)
+    except (KeyError, TypeError, ValueError):
+        at = now
+    return (f'<div class="fresh small mt-2" id="fresh" data-at="{at.isoformat()}" data-hours="{FRESH_HOURS}">'
+            f'<i class="ti ti-clock" aria-hidden="true"></i> <span>{esc(t("fresh_at", when=t.stamp(at)))}</span>'
+            f'<span class="fresh-age"></span></div>')
+
+
 def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: list[Task], announcements: list[dict],
            warnings: list[str], ai_model: str = "", brief=None, changes=None, state=None, archive=(),
            archive_base: str = "archive/", grades=(), undated=(), home_url: str = "", from_banner: bool = True) -> str:
@@ -425,6 +440,7 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
          f'aria-label="{esc(t("term_progress", n=week, total=total_weeks))}" aria-valuenow="{term_pct}" aria-valuemin="0" '
          f'aria-valuemax="100"><div class="progress-bar" style="width:{term_pct}%"></div></div>'
          f'</div></div></div>']
+    p.append(freshness(now, state, tz, t))
     p += [f'<div class="alert alert-warning mt-3 mb-0" role="alert"><i class="ti ti-alert-triangle"></i> {esc(w)}</div>'
           for w in warnings]
     nav = [("#todo", "checklist", "nav_todo"), ("#today", "sun", "nav_today"), ("#grades", "chart-bar", "nav_grades"),
