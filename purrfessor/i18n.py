@@ -62,6 +62,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "warn_token": "Couldn't read Canvas: the token has expired or is invalid (401) — create a new one",
         "warn_http": "Couldn't read Canvas: HTTP {code}", "warn_net": "Couldn't read Canvas: connection error ({err})",
         "warn_banner": "Couldn't read the class schedule ({err}); showing only classes from your config",
+        "warn_banner_reused": "Couldn't read the class schedule ({err}); showing the timetable and term dates from the "
+                              "last successful read ({when})",
+        "warn_canvas_reused": "The to-do list is from the last successful read of Canvas ({when}). Anything that "
+                              "changed since is not here yet; announcements and grades are missing for now",
         "snapshot_note": "This is the snapshot from {date}; it no longer updates.", "snapshot_latest": "See the latest →",
         "tick_title": "Mark as done: {title} ({course}), due {when}", "term_progress": "Term progress: week {n} of {total}",
         "lock_title": "{name}'s Today · Purrfessor", "lock_instructions": "Enter the password to see today's plan",
@@ -120,6 +124,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "warn_token": "没读到 Canvas：token 失效或过期（401），需要重新生成",
         "warn_http": "没读到 Canvas：返回 HTTP {code}", "warn_net": "没读到 Canvas：连接出错（{err}）",
         "warn_banner": "没读到选课系统的课表（{err}），课表只显示配置里手填的部分",
+        "warn_banner_reused": "没读到选课系统的课表（{err}），先用 {when} 最后一次读到的课表和学期日期",
+        "warn_canvas_reused": "待办用的是 {when} 最后一次读到的 Canvas 数据，之后的变化这里还看不到；公告和成绩暂时没有",
         "snapshot_note": "这是 {date} 的历史快照，内容不会再更新。", "snapshot_latest": "查看最新的 →",
         "tick_title": "标记为已完成：{title}（{course}），{when} 截止", "term_progress": "学期进度：第 {n} 周，共 {total} 周",
         "lock_title": "{name} 的今日 · 喵教授", "lock_instructions": "输入口令查看今天要做的事",
@@ -208,6 +214,10 @@ class T:
     def when(self, dt: datetime, today: date | None = None) -> str:
         head = self.rel_day(dt.date(), today) if today else self.md(dt)
         return f"{head} {dt:%H:%M}"
+
+    def stamp(self, dt: datetime) -> str:
+        """11/27 15:11 PST: a moment with its time zone, the same in both languages."""
+        return f"{dt.month}/{dt.day} {dt:%H:%M} {dt.tzname()}"
 
     def overdue_by(self, delta: timedelta) -> str:
         """'overdue 53 days' · '已逾期 53 天': how long ago, in one unit. The page script writes the same text live."""

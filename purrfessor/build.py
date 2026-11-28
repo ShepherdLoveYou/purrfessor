@@ -24,7 +24,8 @@ from .i18n import T
 from .model import Task
 from .render import render
 from .schedule import apply_notes, classes_on, classify, label, recurring_tasks
-from .snapshot import carry_memory, diff, load_prev_state, make_state
+from .snapshot import (carry_memory, data_time, diff, load_prev_state, load_schedule, make_state, schedule_entry,
+                       tasks_from_state)
 
 
 DEFAULT_SECTION_PATTERN = r"^([A-Z]+)_(\w+?)_(\d{3})_(\d{2})([WSUF])"   # for a [banner] url given without a pattern
@@ -83,6 +84,36 @@ def agent_deps(now: datetime, S: Settings, tasks: list[Task], classes: list[dict
                             details=lambda tid: canvas.details(get, by_id[tid]) if tid in by_id else "")
 
 
+def class_meetings(S: Settings, sections: set, last: dict | None, canvas_read: bool, t: T, warnings: list
+                   ) -> tuple[list[dict], list[dict], bool, dict | None]:
+    """→ (class meetings, online sections, read from the registry?, the stored schedule that stands in, if one does).
+    The registry is down sometimes (11/21: three builds in a row, 8 hours), and a build without its schedule dates the
+    term from today: it said "Week 1 / 11" and hid the oldest overdue work. So a registry that cannot be read, or says
+    nothing for sections Canvas lists, is replaced by what the last build read, with a warning that says when.
+    Also when Canvas itself could not be read: no sections to ask for, the same schedule is still right. No stored
+    schedule (a first run, an older state, another term): as before, the config's own classes only."""
+    if not S.banner.get("url"):
+        return [], [], False, None
+    problem, timed, online = "", [], []
+    if sections:
+        try:
+            timed, online = banner.classes(sections, S.banner["url"], banner.opener())
+        except Exception as e:  # noqa: BLE001 - the registrar site is sometimes down
+            problem = type(e).__name__
+        else:
+            if not (timed or online) and last and (last["timed"] or last["online"]):
+                problem = "empty reply"         # Canvas lists sections, the registry knows none of them
+    usable = last and (not sections or {s[3] for s in sections} <= last["terms"])      # not another term's schedule
+    if usable and (problem or (not sections and not canvas_read)):
+        if problem:
+            warnings.append(t("warn_banner_reused", err=problem, when=t.stamp(last["at"].astimezone(S.tz))))
+        return last["timed"], last["online"], True, last
+    if problem:
+        warnings.append(t("warn_banner", err=problem))
+        return [], [], False, None
+    return timed, online, bool(sections), None
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="Build the Purrfessor dashboard page")
     ap.add_argument("--config", default="purrfessor.toml")
@@ -101,8 +132,10 @@ def main(argv: list[str] | None = None) -> None:
     # only a school preset knows its course-code format: without one, nothing below assumes any
     section_pattern = re.compile(S.banner["section_pattern"]) if S.banner.get("section_pattern") else None
 
+    prev_state = load_prev_state(args.prev)         # what the last build knew: also what to fall back on
     client = make_canvas(S)
     courses, tasks, announcements, ai_model, grades, undated = [], [], [], "", [], []
+    read_tasks = read_news = False                  # really read from Canvas in this build
     if not os.environ.get("CANVAS_TOKEN"):
         warnings.append(t("warn_no_token"))
     else:
@@ -110,7 +143,9 @@ def main(argv: list[str] | None = None) -> None:
             courses = client.get("courses", {"enrollment_state": "active", "include[]": ["sections", "total_scores"],
                                              "per_page": 100})
             tasks = canvas.tasks(client.get, now, S.courses, S.tz, S.canvas_url)
+            read_tasks = True
             announcements = canvas.announcements(client.get, now, S.courses, courses, S.tz)
+            read_news = True
             # announcements are always summarized in the UI language; titles are translated only for a Chinese UI
             ai = enrich(now, tasks if S.translate else [], announcements, S.language)
             if ai:
@@ -132,33 +167,38 @@ def main(argv: list[str] | None = None) -> None:
             warnings.append(t("warn_token") if e.code == 401 else t("warn_http", code=e.code))
         except Exception as e:  # noqa: BLE001 - network trouble must not break the page
             warnings.append(t("warn_net", err=type(e).__name__))
+    # Canvas could not be read, but the last build did: its tasks stand in (they are in the state anyway, so the next
+    # comparison is with the real last data, not a list that looks as if everything was withdrawn and then came back)
+    stale_at = data_time(prev_state, S.tz) if not read_tasks and prev_state and prev_state.get("tasks") else None
+    if stale_at:
+        tasks = tasks_from_state(prev_state, S.tz, t)
+        warnings.append(t("warn_canvas_reused", when=t.stamp(stale_at)))
     tasks += recurring_tasks(now, S.recurring, S.tz)
 
-    timed, online, from_banner = [], [], False
+    sections = set()
     if S.banner.get("url"):
         sections = banner.enrolled_sections(courses, section_pattern or re.compile(DEFAULT_SECTION_PATTERN),
                                             S.banner.get("term_suffix", {}))
-        if sections:
-            try:
-                timed, online = banner.classes(sections, S.banner["url"], banner.opener())
-                from_banner = True
-            except Exception as e:  # noqa: BLE001 - the registrar site is sometimes down
-                warnings.append(t("warn_banner", err=type(e).__name__))
-    else:
-        sections = set()
-    S.term = banner.derive_term(S.term, timed, sections, now.date(), S.banner.get("term_names", {}))
+    timed, online, from_banner, stored = class_meetings(S, sections, load_schedule(prev_state), read_tasks, t, warnings)
+    S.term = banner.derive_term(S.term, timed, sections, now.date(), S.banner.get("term_names", {}),
+                                last=stored["term"] if stored else None)
     classes = apply_notes(timed, S.notes, t) + S.classes
     online = apply_notes(online, S.notes, t)
 
-    state = make_state(now, tasks, announcements, classes)
-    prev_state = load_prev_state(args.prev)
+    schedule = prev_state["schedule"] if stored else (
+        schedule_entry(timed, online, S.term, sections, now) if from_banner and (timed or online) else None)
+    state = make_state(now, tasks, announcements, classes, schedule=schedule, data_at=stale_at)
+    if not read_news and prev_state and prev_state.get("announcements"):
+        state["announcements"] = prev_state["announcements"]       # not "new" again when Canvas is back
     changes = diff(prev_state, state)
     kinds = [k for k in changes if k != "since"]
     print(f"  · snapshot: {'no previous one' if not prev_state else ', '.join(kinds) if kinds else 'unchanged'}")
 
     today = now.date().isoformat()
     brief, brief_info = None, "disabled"
-    if S.on("agent"):
+    if S.on("agent") and stale_at:
+        brief_info = "skipped (Canvas data is from an earlier build)"       # a brief of old tasks would read as today's
+    elif S.on("agent"):
         memory = carry_memory(prev_state, state, today)
         deps = agent_deps(now, S, tasks, classes, announcements, changes, client.get, t)
         deps.feedback = {"lessons": memory["lessons"], "evaluations": memory["feedback"]}

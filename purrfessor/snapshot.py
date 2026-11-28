@@ -18,25 +18,106 @@ import re
 import shutil
 import urllib.error
 import urllib.request
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from .model import Task
+from .schedule import FEEDBACK_KEPT
+
 TRACKED = {"Canvas", "announcement"}   # weekly off-Canvas tasks are generated, never "new"
+TERM_KEYS = ("name", "week1_monday", "last_class_day")     # the term as the page shows it
 
 
 # ---------- state and diff ----------
 
-def make_state(now, tasks, announcements, classes) -> dict:
-    return {
+def make_state(now, tasks, announcements, classes, schedule=None, data_at=None) -> dict:
+    """What this build knows, embedded in the page. `schedule` is what the class registry said (see schedule_entry) and
+    `data_at` when Canvas was last really read: a build that cannot read them falls back on what the last one stored.
+    Both stay out of the diff. 记下这次生成时知道的一切；读不到选课系统或 Canvas 的那次生成就用上一次存下的。"""
+    state = {
         "generated": now.isoformat(),
+        "data_at": (data_at or now).isoformat(),
         "tasks": {t.id: {"title": t.display_title, "course": t.course, "due": t.due.isoformat(),
                          "done": t.done, "source": t.source, "graded": t.graded, "score": t.score,
                          "points": t.points} for t in tasks if t.source in TRACKED},
+        # only for work the page can still show (unfinished, or finished within FEEDBACK_KEPT): the rest only adds bytes
+        "detail": {t.id: d for t in tasks if t.source in TRACKED and (not t.done or t.due >= now - FEEDBACK_KEPT)
+                   and (d := task_detail(t))},
         "announcements": {str(a["id"]): {"title": a.get("ai_title") or a["title"], "course": a["course"]}
                           for a in announcements},
         "classes": sorted({f'{c["course"]}|{c.get("kind", "")}|{",".join(c.get("days", []))}|'
                            f'{c.get("start", "")}-{c.get("end", "")}|{c.get("where", "")}' for c in classes}),
     }
+    if schedule:
+        state["schedule"] = schedule
+    return state
+
+
+# ---------- what a build falls back on when the registry or Canvas cannot be read ----------
+
+def task_detail(t: Task) -> dict:
+    """What the page shows about a task beyond what the diff compares, so that a build which cannot read Canvas can show the
+    task again. Only what is set: the state is in every page and every snapshot. The feedback itself is private and is
+    never kept: only the fact that there is some."""
+    given = {"url": t.url, "kind": "" if t.kind == "assignment" else t.kind, "feedback": t.feedback,
+             "lock": t.lock_at.isoformat() if t.lock_at else "", "note": t.note, "ai": t.ai_note}
+    return {k: v for k, v in given.items() if v}
+
+
+def data_time(prev: dict, tz) -> datetime | None:
+    """When the last build's data was read (a state from before that was kept: when its page was made); None if unreadable."""
+    try:
+        return datetime.fromisoformat(prev.get("data_at") or prev["generated"]).astimezone(tz)
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def tasks_from_state(prev: dict, tz, t) -> list[Task]:
+    """The tasks of the last build, as that build stored them (an old state has no `detail`: no link, the plain kind).
+    An entry that cannot be read is left out: a build never fails because of the state it fell back on."""
+    out = []
+    for tid, e in (prev.get("tasks") or {}).items():
+        try:
+            d = (prev.get("detail") or {}).get(tid, {})
+            out.append(Task(
+                id=tid, title=e["title"], course=e["course"], due=datetime.fromisoformat(e["due"]).astimezone(tz),
+                url=d.get("url", ""), source=e["source"], kind=d.get("kind", "assignment"), points=e.get("points"),
+                done=bool(e.get("done")), note=d.get("note", ""), ai_note=bool(d.get("ai")),
+                check=t("ann_check_ai" if d.get("ai") else "ann_check_rule") if e["source"] == "announcement" else "",
+                graded=bool(e.get("graded")), score=e.get("score"), feedback=bool(d.get("feedback")),
+                lock_at=datetime.fromisoformat(d["lock"]).astimezone(tz) if d.get("lock") else None))
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+    return out
+
+
+def _plain(v):
+    return v.isoformat() if isinstance(v, date) else v
+
+
+def schedule_entry(timed: list[dict], online: list[dict], term: dict, sections: set, at: datetime) -> dict:
+    """The class meetings the registry listed (before the config's notes are applied: those are applied again every
+    build), the term dates, the Banner terms they belong to, and when they were read."""
+    return {"at": at.isoformat(), "terms": sorted({s[3] for s in sections}),
+            "timed": [{k: _plain(v) for k, v in c.items()} for c in timed],
+            "online": [{k: _plain(v) for k, v in c.items()} for c in online],
+            "term": {k: _plain(term[k]) for k in TERM_KEYS if term.get(k)}}
+
+
+def load_schedule(prev: dict | None) -> dict | None:
+    """The schedule the last build stored, with dates as dates; None when there is none (a first run, a state from before
+    this was kept) or it cannot be read: then nothing is reused and the build behaves as it always did."""
+    s = (prev or {}).get("schedule")
+    try:
+        if not isinstance(s, dict) or not (s.get("timed") or s.get("online")):
+            return None
+        meeting = lambda c: {**c, **{k: date.fromisoformat(c[k]) for k in ("from", "until") if k in c}}  # noqa: E731
+        term = {k: (date.fromisoformat(v) if k != "name" else str(v)) for k, v in (s.get("term") or {}).items()
+                if k in TERM_KEYS}
+        return {"at": datetime.fromisoformat(s["at"]), "terms": set(s.get("terms") or []), "term": term,
+                "timed": [meeting(c) for c in s["timed"]], "online": [meeting(c) for c in s["online"]]}
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
 
 
 def newly_graded(old: dict, new: dict) -> bool:
@@ -62,7 +143,7 @@ def diff(prev: dict | None, cur: dict) -> dict:
     graded = [dict(id=k, old_score=p[k].get("score"), **v) for k, v in c.items() if k in p and newly_graded(p[k], v)]
     announced = {x["id"] for x in graded}
     out = {
-        "since": prev.get("generated", ""),
+        "since": prev.get("data_at") or prev.get("generated", ""),     # when its data was read, not when the page was made
         "new_tasks": [dict(id=k, **v) for k, v in c.items() if k not in p and not v["done"]],
         # graded work without a hand-in turns "done" at the very moment it is graded: one notice (the grade), not two
         "completed": [dict(id=k, **v) for k, v in c.items()

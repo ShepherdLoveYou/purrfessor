@@ -80,18 +80,27 @@ def classes(sections: set[tuple], base_url: str, http=None) -> tuple[list[dict],
     return timed, online
 
 
-def derive_term(term_cfg: dict, timed: list[dict], sections: set, today: date, term_names: dict) -> dict:
+def derive_term(term_cfg: dict, timed: list[dict], sections: set, today: date, term_names: dict,
+                last: dict | None = None) -> dict:
     """Term name, week-1 Monday and last class day from the schedule, unless set in the config.
-    Week 1 = the first Monday on/after the first class (a Thursday start makes those days week 0)."""
+    Week 1 = the first Monday on/after the first class (a Thursday start makes those days week 0).
+    `last` = the term the last successful build showed, for a build that could not read the registry: it is used
+    before any guess ("week 1 = this week" put week 1 at the wrong end of the term and hid the oldest overdue work).
+    last：上一次成功生成时的学期日期；读不到选课系统时用它，不再猜"这周就是第 1 周"。"""
     term = dict(term_cfg)
+    last = last or {}
     starts = [as_date(c["from"]) for c in timed if c.get("from")]
     ends = [as_date(c["until"]) for c in timed if c.get("until")]
     if "week1_monday" not in term:
-        first = min(starts) if starts else today - timedelta(days=today.weekday())
-        term["week1_monday"] = first + timedelta(days=(7 - first.weekday()) % 7)
+        if "week1_monday" in last:
+            term["week1_monday"] = last["week1_monday"]
+        else:
+            first = min(starts) if starts else today - timedelta(days=today.weekday())
+            term["week1_monday"] = first + timedelta(days=(7 - first.weekday()) % 7)
     if "last_class_day" not in term:
-        term["last_class_day"] = max(ends) if ends else as_date(term["week1_monday"]) + timedelta(weeks=10)
+        term["last_class_day"] = last.get("last_class_day") or (
+            max(ends) if ends else as_date(term["week1_monday"]) + timedelta(weeks=10))
     if "name" not in term:
         code = max((s[3] for s in sections), default="")
-        term["name"] = f"{term_names.get(code[4:], '')} {code[:4]}".strip()
+        term["name"] = last.get("name") or f"{term_names.get(code[4:], '')} {code[:4]}".strip()
     return term
