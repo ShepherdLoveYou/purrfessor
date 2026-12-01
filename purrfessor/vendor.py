@@ -49,7 +49,7 @@ class Package:
 
 FULLCALENDAR = "7.1.0"
 PACKAGES = (
-    Package("tabler", "@tabler/core", "1.6.1", ("dist/css/tabler.min.css",)),
+    Package("tabler", "@tabler/core", "1.7.5", ("dist/css/tabler.min.css",)),
     Package("fullcalendar", "fullcalendar", FULLCALENDAR,
             ("skeleton.css", "themes/forma/theme.css", "themes/forma/palettes/blue.css", "all/global.min.js",
              "themes/forma/global.min.js", "locales/zh-cn/global.js"), notice="LICENSE.md"),

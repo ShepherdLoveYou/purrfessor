@@ -30,7 +30,7 @@ def test_english_page_has_no_chinese_text(build):
     assert any("DEMO 002A Lecture" in c for c in page.today_classes)
     assert "Online, no fixed meeting time: DEMO 002A Lab 021" in page.html
     assert page.data["lang"] == "en" and page.data["i18n"]["fcDue"] == "Due"
-    assert "fullcalendar@7.1.0/locales" not in page.html                 # no extra locale file for English
+    assert "/locales/" not in page.html                 # no extra locale file for English
 
 
 def test_english_meme_caption(build):

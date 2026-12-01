@@ -9,9 +9,9 @@ import pytest
 
 from purrfessor.render import COLORS, HEX, TEMPLATE
 
-# Tabler 1.6.1 palette as sRGB (its oklch values, read back in Chrome) and the card colour of each theme. A Tabler upgrade
-# changes these: measure them again (getComputedStyle + a canvas read) and update here.
-# Tabler 1.6.1 的调色板（oklch 转成 sRGB）和两种主题下卡片的颜色；升级 Tabler 之后要重新测。
+# Tabler's palette as sRGB (its oklch values, read back in Chrome) and the card colour of each theme: measured on 1.6.1 and
+# again on 1.7.5 (the same values). A Tabler upgrade may change these: measure them again (getComputedStyle + a canvas read)
+# and update here. Tabler 的调色板（oklch 转成 sRGB）和两种主题下卡片的颜色：1.6.1 和 1.7.5 上测过，数值相同；升级 Tabler 之后要重新测。
 PALETTE = {"red": "#d73938", "orange": "#f76707", "yellow": "#f59f00", "lime": "#74b816", "green": "#2eb345", "teal": "#0da679",
            "cyan": "#17a2b8", "azure": "#4299e1", "blue": "#066fd1", "indigo": "#4262ea", "purple": "#af3ec8",
            "pink": "#d7336d", "secondary": {"light": "#727372", "dark": "#a3a2a2"}}

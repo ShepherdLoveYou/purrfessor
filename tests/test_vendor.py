@@ -21,6 +21,8 @@ from purrfessor import cli, vendor
 from purrfessor.i18n import STRINGS
 
 ROOT = Path(__file__).resolve().parent.parent
+TABLER = vendor.BY_KEY["tabler"]          # the versions are read from the table: an upgrade changes one line
+FC = vendor.BY_KEY["fullcalendar"]
 needs_bash = pytest.mark.skipif(shutil.which("sh") is None, reason="no sh")
 BASE = "/my-today/today/vendor/"
 NOW = pt("2026-10-09 12:00")
@@ -57,9 +59,9 @@ def test_with_a_vendor_base_the_page_links_to_its_own_site_by_absolute_paths(bui
     got = links(page.html)
     assert not any("jsdelivr" in u for u in got) and page.html.count("cdn.jsdelivr.net") == 0
     assert got and all(u.startswith(BASE) for u in got), got
-    assert f"{BASE}tabler-1.6.1/dist/css/tabler.min.css" in got
-    assert f"{BASE}fullcalendar-7.1.0/all/global.min.js" in got
-    assert (f"{BASE}fullcalendar-7.1.0/locales/zh-cn/global.js" in got) == (lang == "zh")      # English is built in
+    assert f"{BASE}{TABLER.folder}/dist/css/tabler.min.css" in got
+    assert f"{BASE}{FC.folder}/all/global.min.js" in got
+    assert (f"{BASE}{FC.folder}/locales/zh-cn/global.js" in got) == (lang == "zh")      # English is built in
 
 
 def test_the_base_may_or_may_not_end_with_a_slash(build):
@@ -166,9 +168,9 @@ def test_fetch_keeps_only_the_files_the_page_needs_and_minifies_the_calendar(tmp
     expected = sorted(f"{p.folder}/{f}" for p in vendor.PACKAGES for f in (*p.files, *([p.notice] if p.notice else [])))
     assert files == expected                                           # nothing of the packages' other files
     assert not vendor.missing(out)
-    made = (out / "fullcalendar-7.1.0" / "all" / "global.min.js").read_text()
+    made = (out / FC.folder / "all" / "global.min.js").read_text()
     assert "/* fullcalendar all/global.min.js */" in made and "    " not in made      # made from global.js by the minifier
-    assert "MIT licence of fullcalendar" in (out / "fullcalendar-7.1.0" / "LICENSE.md").read_text()
+    assert "MIT licence of fullcalendar" in (out / FC.folder / "LICENSE.md").read_text()
     log = (tmp_path / "log").read_text().splitlines()
     assert [x.split()[2] for x in log if x.startswith("npm ")] == [f"{p.npm}@{p.version}" for p in vendor.PACKAGES]
     assert [x.split()[:3] for x in log if x.startswith("npx ")] == [["npx", "--yes", vendor.TERSER]] * 2     # all/global and themes/forma/global
@@ -181,7 +183,7 @@ def test_fetch_uses_a_min_file_the_package_has_without_minifying(tmp_path, monke
     npm, npx = stand_ins(tmp_path, shelf)
     out = tmp_path / "vendor"
     vendor.fetch(out, npm, npx, sleep=lambda s: None)
-    assert (out / "fullcalendar-7.1.0" / "all" / "global.min.js").read_text() == "var FullCalendar=1;"
+    assert (out / FC.folder / "all" / "global.min.js").read_text() == "var FullCalendar=1;"
     assert "npx" not in (tmp_path / "log").read_text()
 
 
@@ -191,7 +193,7 @@ def test_a_failing_npm_is_tried_three_times_with_pauses_then_stops_the_fetch(tmp
     monkeypatch.setenv("FAIL_NPM", "1")
     npm, npx = stand_ins(tmp_path, make_packages(tmp_path))
     pauses = []
-    with pytest.raises(vendor.VendorError, match="npm pack @tabler/core@1.6.1 failed 3 times: npm error network"):
+    with pytest.raises(vendor.VendorError, match=f"npm pack {TABLER.npm}@{TABLER.version} failed 3 times: npm error network"):
         vendor.fetch(tmp_path / "vendor", npm, npx, sleep=pauses.append)
     assert pauses == [5, 10] and (tmp_path / "log").read_text().count("npm pack") == 3
 
@@ -243,9 +245,9 @@ def test_the_check_says_which_files_are_missing_or_empty(tmp_path, monkeypatch):
     npm, npx = stand_ins(tmp_path, make_packages(tmp_path))
     out = tmp_path / "vendor"
     vendor.fetch(out, npm, npx, sleep=lambda s: None)
-    (out / "tabler-1.6.1" / "dist" / "css" / "tabler.min.css").write_text("")
-    (out / "fullcalendar-7.1.0" / "skeleton.css").unlink()
-    assert vendor.missing(out) == ["tabler-1.6.1/dist/css/tabler.min.css", "fullcalendar-7.1.0/skeleton.css"]
+    (out / TABLER.folder / "dist" / "css" / "tabler.min.css").write_text("")
+    (out / FC.folder / "skeleton.css").unlink()
+    assert vendor.missing(out) == [f"{TABLER.folder}/dist/css/tabler.min.css", f"{FC.folder}/skeleton.css"]
 
 
 # ---------------------------------------------------------------- the check of a built page
@@ -268,14 +270,14 @@ def test_a_page_whose_files_are_all_on_the_site_passes(site):
 
 def test_a_page_that_links_to_a_file_that_was_not_published_fails(site):
     out, html = site
-    (out / "fullcalendar-7.1.0" / "all" / "global.min.js").unlink()
+    (out / FC.folder / "all" / "global.min.js").unlink()
     with pytest.raises(vendor.VendorError, match="all/global.min.js"):
         vendor.check_page(html, BASE, out)
 
 
 def test_a_page_that_links_to_an_empty_file_fails(site):
     out, html = site
-    (out / "tabler-1.6.1" / "dist" / "css" / "tabler.min.css").write_text("")
+    (out / TABLER.folder / "dist" / "css" / "tabler.min.css").write_text("")
     with pytest.raises(vendor.VendorError, match="tabler.min.css"):
         vendor.check_page(html, BASE, out)
 
@@ -303,7 +305,7 @@ def test_a_title_that_mentions_jsdelivr_is_not_a_link(site, build):
 def test_the_command_line_reports_a_problem_as_an_annotation_and_fails(tmp_path, capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(["vendor", "check", "--out", str(tmp_path / "nothing")])
-    assert e.value.code == 1 and capsys.readouterr().err.startswith("::error::missing or empty: tabler-1.6.1/")
+    assert e.value.code == 1 and capsys.readouterr().err.startswith(f"::error::missing or empty: {TABLER.folder}/")
 
 
 def test_the_command_line_checks_a_page_against_a_folder(site, tmp_path, capsys):
