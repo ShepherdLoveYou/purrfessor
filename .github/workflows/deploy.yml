@@ -85,7 +85,11 @@ jobs:
 
       # Snapshots live on the site itself: fetch the previous (encrypted) page and the archive, decrypt it here,
       # only to compute "since last update" and carry the agent's memory.
+      # `snapshot fetch` tries a hiccup again 3 times and treats a 404 as "none yet" (the first deploy). Any other failure
+      # fails this step, so nothing is published: a site published after a failed fetch would have no archive and no memory.
       # 快照就存在网站上：取回上一份（加密的）页面和历史归档，在这里解密，只用来算变化、传递智能体的记忆。
+      # `snapshot fetch` 遇到小故障会重试 3 次，404 当作"还没有"（第一次部署）；其他失败会让这一步失败、什么都不发布：
+      # 取回失败后照常发布，网站就会没有归档、智能体也失去记忆。
       - name: Restore last snapshot
         env:
           SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}

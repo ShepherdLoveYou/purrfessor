@@ -9,13 +9,18 @@ snapshot per day. No cache, no commits, no plaintext left anywhere.
 CLI (used by GitHub Actions):
   python -m purrfessor.snapshot fetch --base URL --prev-dir _prev --archive-dir _site/archive
   python -m purrfessor.snapshot add   --site-dir _site --date 2026-09-29 --keep 30
+`fetch` tries a hiccup again 3 times; a 404 is "none yet" (the first deploy); any other failure exits with status 1, so
+that the workflow stops before it publishes a site without its archive. `fetch` 遇到小故障会重试 3 次；404 表示还没有；
+其他失败以状态 1 退出，工作流就不会发布一个没有归档的网站。
 """
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import re
 import shutil
+import time
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta
@@ -234,27 +239,60 @@ def load_prev_state(path: str | None) -> dict | None:
 
 # ---------- online archive: fetch, add, prune ----------
 
-def _get(url: str) -> bytes | None:
-    try:
-        with urllib.request.urlopen(url, timeout=30) as r:
-            return r.read()
-    except (urllib.error.URLError, TimeoutError):
-        return None
+RETRIES, PAUSES = 3, (2, 6, 18)     # a fetch that failed is tried again this many times, after waiting this many seconds
 
 
-def fetch(base: str, prev_dir: Path, archive_dir: Path) -> None:
-    """Download the previous (encrypted) page and all archived snapshots so the next deploy keeps them."""
+class FetchError(RuntimeError):
+    """The published page or the archive could not be read, and it was not a plain "not there". Carrying on would publish
+    an empty archive and an agent with no memory: the 30 snapshots would be gone from the site for good.
+    线上的页面或归档读不到（不是"还没有"）：继续发布会把 30 份快照和智能体的记忆一起清空，所以在这里停下。"""
+
+
+def _problem(e: Exception) -> str:
+    return f"HTTP {e.code}" if isinstance(e, urllib.error.HTTPError) else f"{type(e).__name__}: {e}"
+
+
+def _transient(e: Exception) -> bool:
+    """May the next try work? A timeout, a DNS or connection error, a body cut short, or the server having a bad moment (5xx,
+    408, 429). Any other HTTP answer (403, 410…) would be the same again.
+    再试一次有没有用：超时、断线、内容被截断、服务器一时出错；其他 HTTP 回答（403、410……）再问也一样。"""
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code in (408, 429) or e.code >= 500
+    return True
+
+
+def _get(url: str, opener=None, sleep=None) -> bytes | None:
+    """The body of `url`, or None when the site answers 404: "none yet" (the first deploy, a snapshot that was never made).
+    Every other failure is tried again RETRIES times with a longer pause each time and then raises FetchError: a page that
+    could not be fetched must not look like a page that does not exist. `opener` and `sleep` are for the tests.
+    404 = 还没有，返回 None；其他错误按 PAUSES 的间隔重试 RETRIES 次，仍失败就抛 FetchError，不能当成"没有"。"""
+    for attempt in range(RETRIES + 1):
+        try:
+            with (opener or urllib.request.urlopen)(url, timeout=30) as r:
+                return r.read()
+        except (OSError, http.client.HTTPException) as e:        # URLError, HTTPError, TimeoutError, IncompleteRead…
+            if isinstance(e, urllib.error.HTTPError) and e.code == 404:
+                return None
+            if attempt == RETRIES or not _transient(e):
+                raise FetchError(f"{url}: {_problem(e)}" + (f" (tried {attempt + 1} times)" if attempt else "")) from e
+            print(f"  · {url}: {_problem(e)}; trying again in {PAUSES[attempt]} s")
+            (sleep or time.sleep)(PAUSES[attempt])
+
+
+def fetch(base: str, prev_dir: Path, archive_dir: Path, opener=None, sleep=None) -> None:
+    """Download the previous (encrypted) page and all archived snapshots so the next deploy keeps them. A site that answers
+    404 has none yet (the first deploy); any other failure, after the retries in _get, raises FetchError."""
     base = base.rstrip("/")
     prev_dir.mkdir(parents=True, exist_ok=True)
     archive_dir.mkdir(parents=True, exist_ok=True)
-    page = _get(f"{base}/index.html")
+    page = _get(f"{base}/index.html", opener, sleep)
     if page:
         (prev_dir / "index.html").write_bytes(page)
-    manifest = _get(f"{base}/archive/index.json")
+    manifest = _get(f"{base}/archive/index.json", opener, sleep)
     dates = json.loads(manifest).get("dates", []) if manifest else []
     kept = []
     for d in dates:
-        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) and (body := _get(f"{base}/archive/{d}.html")):
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) and (body := _get(f"{base}/archive/{d}.html", opener, sleep)):
             (archive_dir / f"{d}.html").write_bytes(body)
             kept.append(d)
     (prev_dir / "archive.json").write_text(json.dumps({"dates": kept}), encoding="utf-8")
@@ -290,7 +328,12 @@ def cli(argv: list[str] | None = None) -> None:
     a.add_argument("--keep", type=int, default=30)
     args = ap.parse_args(argv)
     if args.cmd == "fetch":
-        fetch(args.base, Path(args.prev_dir), Path(args.archive_dir))
+        try:
+            fetch(args.base, Path(args.prev_dir), Path(args.archive_dir))
+        except FetchError as e:
+            # the step fails and nothing is published: the live site keeps its page and its snapshots, the next run tries again
+            print(f"::error::Could not read the published site, so nothing was published: {e}")
+            raise SystemExit(1) from e
     else:
         if not args.date:
             from datetime import datetime

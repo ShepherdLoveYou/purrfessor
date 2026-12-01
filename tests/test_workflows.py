@@ -4,9 +4,14 @@ machines, so the contracts are checked here. 工作流文件的约定：部署�
 from __future__ import annotations
 
 import ast
+import os
 import re
+import shutil
+import subprocess
 import tomllib
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = (ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
@@ -68,3 +73,63 @@ def test_every_test_that_loads_the_real_cdn_is_marked_network():
                 unmarked.append(f"{path.name}::{fn.name}")
     assert not unmarked, unmarked
     assert marked >= 4                                # the scan sees the tests it is about
+
+
+# ---------------------------------------------------------------- the steps' scripts, run for real with stand-ins for the tools
+
+needs_bash = pytest.mark.skipif(shutil.which("bash") is None, reason="no bash")
+
+
+def run_step(name: str, tmp_path: Path, env: dict, tools: dict | None = None) -> subprocess.CompletedProcess:
+    """A step's `run:` script as GitHub runs it (bash, stop at the first failing command), in an empty folder, with the
+    tools it calls replaced by scripts that write what they were asked into $LOG. `tools` = {name: shell text}."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    for tool, body in (tools or {}).items():
+        (bin_dir / tool).write_text(f"#!/bin/sh\necho \"{tool} $*\" >> \"$LOG\"\n{body}\n", encoding="utf-8")
+        (bin_dir / tool).chmod(0o755)
+    work = tmp_path / "work"
+    work.mkdir(exist_ok=True)
+    return subprocess.run(["bash", "-eo", "pipefail", "-c", run_script(step(DEPLOY, name))], cwd=work, capture_output=True, text=True,
+                          env={"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LOG": str(tmp_path / "log"), **env})
+
+
+def calls(tmp_path: Path) -> list[str]:
+    log = tmp_path / "log"
+    return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+
+
+RESTORE_ENV = {"PAGE_URL": "https://someone.github.io/repo/today", "PAGE": "today/", "SALT": "salt", "SITE_PASSWORD": "a long password"}
+FETCH_OK = "mkdir -p _prev"
+FETCH_OK_WITH_A_PAGE = "mkdir -p _prev && echo encrypted > _prev/index.html"
+
+
+@needs_bash
+def test_a_failed_fetch_stops_the_restore_step_before_anything_else(tmp_path):
+    """`snapshot fetch` exits 1 when the site cannot be read: the step fails, so the build, the encryption and the deploy never
+    run and the live site keeps its page and its snapshots."""
+    done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": "exit 1", "npx": "exit 0"})
+    assert done.returncode != 0
+    assert calls(tmp_path) == ['purrfessor snapshot fetch --base https://someone.github.io/repo/today --prev-dir _prev '
+                               '--archive-dir _site/today/archive']
+
+
+@needs_bash
+def test_a_first_deploy_has_nothing_to_decrypt_and_goes_on(tmp_path):
+    done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK, "npx": "exit 0"})
+    assert done.returncode == 0 and len(calls(tmp_path)) == 1                  # only the fetch: no page, so no npx
+
+
+@needs_bash
+def test_a_previous_page_is_decrypted_with_the_site_password(tmp_path):
+    done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": "exit 0"})
+    assert done.returncode == 0 and "previous snapshot decrypted" in done.stdout
+    decrypt = calls(tmp_path)[1]
+    assert "staticrypt" in decrypt and "_prev/index.html --decrypt" in decrypt and "-p a long password" in decrypt
+
+
+@needs_bash
+def test_a_page_that_cannot_be_decrypted_skips_only_the_comparison(tmp_path):
+    """A changed password is not a failed fetch: the build goes on without a previous page."""
+    done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": "exit 1"})
+    assert done.returncode == 0 and "Could not decrypt the previous snapshot" in done.stdout
