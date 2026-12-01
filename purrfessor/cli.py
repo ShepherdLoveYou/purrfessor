@@ -31,6 +31,7 @@ from .config import PKG, load, presets
 CONFIG = Path("purrfessor.toml")
 EXAMPLE = PKG / "templates" / "purrfessor.example.toml"
 KEEP = " (already set — Enter keeps it / 已设置，回车保留)"
+SHORT_PASSWORD = 14      # Staticrypt's own line: below this it asks "use the shorter password anyway? [y/N]" (deploy.yml passes --short)
 
 
 def ask(prompt: str, default: str = "") -> str:
@@ -113,6 +114,12 @@ def init() -> None:
         if pw and pw == getpass.getpass("Again / 再输一次: "):
             break
         print("  ✗ Didn't match. / 两次不一致。")
+    if pw and len(pw) < SHORT_PASSWORD:       # said here, in your own terminal: a deploy log would be public if the repo is
+        print(f"  ! That password has fewer than {SHORT_PASSWORD} characters. The page and its 30 snapshots are public files, so\n"
+              "    anyone can try passwords on them offline, and the password is all that protects them. A longer one (a few\n"
+              "    random words) is much safer; run `purrfessor init` again to change it. It works as it is.\n"
+              f"    口令不到 {SHORT_PASSWORD} 个字符。页面和 30 份快照都是公开文件，任何人都可以离线试口令，口令是唯一的防线：\n"
+              "    用更长的（几个随机单词）安全得多，想换就再运行一次 `purrfessor init`。现在这个也能用。")
     gemini = getpass.getpass("Gemini API key (optional / 可选; hidden)"
                              + (KEEP if "GEMINI_API_KEY" in existing else " (Enter to skip / 回车跳过)") + ": ").strip()
 

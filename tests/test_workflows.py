@@ -249,48 +249,31 @@ def test_an_action_from_outside_github_is_pinned_to_a_commit_with_its_release_in
     assert pinned >= 1 and re.search(r"uses: liskin/gh-workflow-keepalive@[0-9a-f]{40} # v\d+\.\d+\.\d+$", DEPLOY, re.M)
 
 
-# ---------------------------------------------------------------- a short site password is said, not hidden
+# ---------------------------------------------------------------- the deploy log says nothing about the password
 
-SHORT = "Warn when the site password is short"
-WARNING = re.search(r'echo "(::warning::[^"]+)"', run_script(step(DEPLOY, SHORT))).group(1)
-
-
-@needs_bash
-@pytest.mark.parametrize("password", ["a", "short", "hunter2", "1234567890123", "p@ss w0rd!", "$(echo hack)", '"; exit 1; "',
-                                      "`id`", "-n", "!", "(", "*", "%s%s", "a\nb"])
-def test_a_password_under_14_characters_is_warned_about_and_never_printed(tmp_path, password):
-    done = run_step(SHORT, tmp_path, {"SITE_PASSWORD": password})
-    assert done.returncode == 0                                                   # a warning, never a failure
-    assert done.stdout.strip() == WARNING and done.stderr == ""                   # the same text for every one: no password, no length
-    assert "14 characters" in WARNING and "fewer than" in WARNING
-
-
-@needs_bash
-@pytest.mark.parametrize("password", ["12345678901234", "correct horse battery staple", "x" * 200, "$(echo hacked) and more", "- - - - - - - -"])
-def test_a_password_of_14_characters_or_more_is_not_warned_about(tmp_path, password):
-    done = run_step(SHORT, tmp_path, {"SITE_PASSWORD": password})
-    assert done.returncode == 0 and done.stdout == "" and done.stderr == ""
-
-
-@needs_bash
-def test_a_missing_password_is_left_to_the_step_that_needs_it(tmp_path):
-    """"SITE_PASSWORD secret is missing" is an error of the encrypting step; this one stays quiet and does not fail."""
-    for env in ({}, {"SITE_PASSWORD": ""}):
-        done = run_step(SHORT, tmp_path, env)
-        assert done.returncode == 0 and done.stdout == ""
-    assert "SITE_PASSWORD secret is missing" in step(DEPLOY, "Encrypt and assemble site")
+def test_no_step_of_the_deploy_says_anything_about_the_site_password():
+    """A public repository's Actions logs and annotations are public. A step that warned "SITE_PASSWORD has fewer than 14
+    characters" told everyone, on every run, that the password was short. `purrfessor init` tells the owner instead, in their
+    own terminal (tests/test_cli.py). The only thing a log may say is that the secret is missing."""
+    code = "\n".join(x for x in DEPLOY.splitlines() if not x.lstrip().startswith("#"))              # not the comments
+    assert "${#" not in code                                                       # nothing takes the length of anything
+    said = [x.strip() for x in code.splitlines() if re.search(r"::(warning|notice|error)::", x) and re.search(r"password", x, re.I)]
+    assert len(said) == 1 and "SITE_PASSWORD secret is missing" in said[0], said
+    assert "Warn when the site password is short" not in DEPLOY
 
 
 def test_only_the_steps_that_need_the_password_get_it():
-    """The warning step sees the secret, as the encrypting and decrypting steps do; no step takes it at the job level."""
-    assert "SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}" in step(DEPLOY, SHORT)
+    """The steps that decrypt and encrypt see the secret, and no other; no step takes it at the job level."""
+    names = re.findall(r"^      - name: (.+)$", DEPLOY, re.M)
+    with_it = [n for n in names if "SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}" in step(DEPLOY, n)]
+    assert with_it == ["Restore last snapshot", "Encrypt and assemble site", "Check the page opens with the password"]
     assert not re.search(r"^    env:\n(?:      .*\n)*      SITE_PASSWORD", DEPLOY, re.M)
 
 
 def test_short_stays_because_staticrypt_without_it_asks_a_question_nobody_can_answer():
     """Checked with 3.5.4 in a shell with no keyboard: below 14 characters it prints "Do you want to still want to use the
     shorter password? [y/N]", gets no answer, writes no page and still exits 0, so the deploy would stop one step later on a
-    missing file. The warning step above is what tells the owner instead."""
+    missing file. `purrfessor init` is what tells the owner about a short password instead."""
     assert re.search(r'-p "\$SITE_PASSWORD" --short --remember 30', step(DEPLOY, "Encrypt and assemble site"))
 
 

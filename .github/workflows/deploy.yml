@@ -83,19 +83,6 @@ jobs:
           test -n "$PURRFESSOR_CONFIG" || { echo "::error::PURRFESSOR_CONFIG secret is missing — run 'purrfessor init'"; exit 1; }
           printf '%s\n' "$PURRFESSOR_CONFIG" > purrfessor.toml
 
-      # The page and its 30 snapshots are public files: anyone can try passwords on them offline, and the site password is all
-      # that protects them. Staticrypt's own warning about a short password is switched off below (--short, see why there),
-      # so it is said here. A warning only (a short password works), and neither the password nor its length is printed.
-      # 页面和 30 份快照都是公开文件，任何人都可以离线试口令，网站口令是唯一的防线。Staticrypt 自己的短口令提醒在下面被
-      # --short 关掉了（原因写在那里），所以在这里提醒。只提醒，不会失败（短口令照样能用）；口令和它的长度都不打印。
-      - name: Warn when the site password is short
-        env:
-          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
-        run: |
-          if [ -n "$SITE_PASSWORD" ] && [ "${#SITE_PASSWORD}" -lt 14 ]; then
-            echo "::warning::SITE_PASSWORD has fewer than 14 characters. The encrypted page and its snapshots are public files, so anyone can try passwords on them offline: use a longer one (a few random words), then run 'gh secret set SITE_PASSWORD'."
-          fi
-
       - name: Setup Pages
         id: pages
         uses: actions/configure-pages@v6
@@ -157,10 +144,13 @@ jobs:
       # Files in site/ (a home page, other pages…) are published as they are, next to the dashboard.
       # --short has to stay: below 14 characters Staticrypt asks "Do you want to still want to use the shorter password? [y/N]",
       # and with nobody to answer (checked with 3.5.4, no keyboard) it writes no page and still exits 0, so the deploy would
-      # stop a step later on a missing file. The step "Warn when the site password is short" is what tells the owner.
+      # stop a step later on a missing file. A short password is told to the owner by `purrfessor init`, in their own terminal:
+      # nothing in this log may say it, because the Actions log of a public repository is public (a warning here told everyone
+      # the password was short).
       # site/ 目录里的文件（主页、其他页面……）原样发布，和今日页面放在一起。
       # --short 不能去掉：口令不到 14 个字符时 Staticrypt 会问 [y/N]，没人回答时（用 3.5.4 试过）它不生成页面、退出码还是 0，
-      # 部署会在下一步因为找不到文件而失败。短口令由"Warn when the site password is short"那一步提醒。
+      # 部署会在下一步因为找不到文件而失败。短口令由 `purrfessor init` 在你自己的终端里提醒：这份日志里不能提醒，公开仓库的
+      # Actions 日志是公开的（原来在这里提醒，等于告诉所有人这个口令很短）。
       - name: Encrypt and assemble site
         env:
           SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
