@@ -11,6 +11,7 @@ import subprocess
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -42,10 +43,32 @@ def run_script(block: str) -> str:
 
 # ---------------------------------------------------------------- the deploy gate and the network tests
 
-def test_the_deploy_gate_leaves_out_the_tests_that_need_the_cdn_and_the_test_workflow_runs_all():
+def test_the_deploy_gate_leaves_out_the_tests_that_need_the_cdn():
     """A jsDelivr hiccup on the runner cancelled four scheduled deploys (2026-10-07, 10-28, 11-05, 11-08)."""
     assert run_script(step(DEPLOY, "Test")) == 'pytest -m "not network"'
-    assert re.search(r"^\s+- run: pytest\s*$", TESTS_YML, re.M) and "-m" not in TESTS_YML
+
+
+def commands_of_the_tests_workflow(event: str, enabled: str) -> list[str]:
+    """What the Tests workflow runs for `event` in a copy whose repository variable PURRFESSOR_ENABLED is `enabled` ("" = not
+    set): the `if` of each step is a GitHub expression, which is Python once && and || are spelled out."""
+    assert not re.search(r"^    if:", TESTS_YML, re.M), "a condition on the job would hide the steps' own"
+    ns = {"github": SimpleNamespace(event_name=event), "vars": SimpleNamespace(PURRFESSOR_ENABLED=enabled)}
+    steps = re.findall(r"^      - name: .+\n        if: (.+)\n        run: (pytest.*)$", TESTS_YML, re.M)
+    return [run for cond, run in steps if eval(cond.replace("&&", " and ").replace("||", " or "), {"__builtins__": {}}, ns)]  # noqa: S307
+
+
+@pytest.mark.parametrize("event", ["push", "pull_request", "workflow_dispatch"])
+@pytest.mark.parametrize("enabled", ["", "false"])
+def test_the_template_and_a_copy_that_does_not_deploy_run_every_test_on_every_event(event, enabled):
+    assert commands_of_the_tests_workflow(event, enabled) == ["pytest"]
+
+
+def test_a_deployed_copy_runs_every_test_on_a_pull_request_and_a_manual_run_and_the_ones_the_deploy_leaves_out_on_a_push():
+    """On a push the Deploy workflow runs the gate, which leaves out the `network` tests: they ran nowhere there. They now run
+    here, alone (a red mark on this workflow, not a lost deploy), and together the two cover the whole suite."""
+    assert commands_of_the_tests_workflow("pull_request", "true") == ["pytest"] and commands_of_the_tests_workflow("workflow_dispatch", "true") == ["pytest"]
+    assert commands_of_the_tests_workflow("push", "true") == ["pytest -m network"]
+    assert run_script(step(DEPLOY, "Test")) == 'pytest -m "not network"'
 
 
 def test_the_network_marker_is_registered():

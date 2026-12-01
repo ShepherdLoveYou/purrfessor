@@ -39,5 +39,6 @@ packages = ["purrfessor"]
 testpaths = ["tests"]
 addopts = "-q"
 # `network` = needs files from the real CDN (jsDelivr). The deploy gate runs `pytest -m "not network"`: a CDN hiccup on the
-# runner cancelled four scheduled deploys (2026-10-07, 10-28, 11-05, 11-08). The Tests workflow runs everything.
+# runner cancelled four scheduled deploys (2026-10-07, 10-28, 11-05, 11-08). The Tests workflow runs them (on a push to a
+# deployed copy it runs only these).
 markers = ['network: needs the real CDN (jsDelivr): the deploy gate leaves these out (pytest -m "not network")']

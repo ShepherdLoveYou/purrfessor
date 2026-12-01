@@ -1,5 +1,6 @@
-# Tests on every pull request (Dependabot upgrades included) and on pushes to the template itself.
-# No secrets, no deploy. 每个 PR（包括 Dependabot 的升级）都先跑测试；不接触任何 Secret，也不部署。
+# Tests on every pull request (Dependabot upgrades included) and on pushes to the template itself. In a deployed copy a push
+# runs only the tests the deploy leaves out (see the last step). No secrets, no deploy.
+# 每个 PR（包括 Dependabot 的升级）都先跑测试；不接触任何 Secret，也不部署。已部署的仓库 push 时只补跑部署前不跑的那些测试（见最后一步）。
 name: Tests
 
 on:
@@ -12,8 +13,6 @@ permissions:
 
 jobs:
   test:
-    # a deployed copy already tests before every deploy / 已部署的仓库在部署前会测试，push 时不重复跑
-    if: github.event_name != 'push' || vars.PURRFESSOR_ENABLED != 'true'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -26,4 +25,16 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: pip install ".[test]"
-      - run: pytest
+      # A push to a deployed copy also starts the Deploy workflow, whose gate runs everything except the `network` tests (they
+      # need the real CDN, and one hiccup there cancelled four deploys). So there only those run here: they run somewhere, and
+      # a failure is a red mark on this workflow, not a lost deploy. Everywhere else (the template, pull requests, a manual
+      # run) every test runs.
+      # 推送到已部署的仓库时，Deploy 工作流的闸门跑除了 `network` 之外的全部测试（那些要用真的 CDN，CDN 抖一下就取消过 4 次部署）。
+      # 所以那里这一步只补跑 `network` 测试：它们总有地方跑，失败只是这个工作流上的红叉，不会丢掉一次部署。
+      # 其他情况（模板本身、PR、手动运行）跑全部测试。
+      - name: Tests
+        if: github.event_name != 'push' || vars.PURRFESSOR_ENABLED != 'true'
+        run: pytest
+      - name: Tests the deploy leaves out
+        if: github.event_name == 'push' && vars.PURRFESSOR_ENABLED == 'true'
+        run: pytest -m network

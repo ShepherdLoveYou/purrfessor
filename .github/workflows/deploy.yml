@@ -69,9 +69,11 @@ jobs:
 
       # The whole state machine is tested with fake data first. Failing tests → no deploy; the live page stays as is.
       # Tests marked `network` need the real CDN (jsDelivr) and are left out here: a CDN hiccup on the runner cancelled
-      # four scheduled deploys (2026-10-07, 10-28, 11-05, 11-08). The Tests workflow still runs everything.
+      # four scheduled deploys (2026-10-07, 10-28, 11-05, 11-08). The Tests workflow runs them: with all the others on a pull
+      # request, a manual run and in the template, and alone on a push to a deployed copy (a red mark, not a lost deploy).
       # 先用假数据把状态机全测一遍；测试不过就不部署，线上保留上一个好的版本。标了 `network` 的测试要用真的 CDN
-      # （jsDelivr），这里不跑：CDN 抖一下就取消过 4 次定时部署；Tests 工作流仍然跑全部。
+      # （jsDelivr），这里不跑：CDN 抖一下就取消过 4 次定时部署；它们由 Tests 工作流跑：PR、手动运行和模板本身连同其他测试
+      # 一起跑，推送到已部署的仓库时单独跑（失败只是一个红叉，不会丢掉一次部署）。
       - name: Test
         run: pytest -m "not network"
 
