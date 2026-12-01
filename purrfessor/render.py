@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from .i18n import JS, T
+from .icons import ICONS
 from .model import Task, as_date
 from .schedule import classes_on, classify, label, week_number
 
@@ -32,6 +33,21 @@ URGENCY_BADGE = {"u-over": "bg-red-lt", "u-24": "bg-red-lt", "u-72": "bg-orange-
 
 def esc(s) -> str:
     return html.escape(str(s), quote=True)
+
+
+def svg_icon(name: str, cls: str = "") -> str:
+    """An inline icon (Tabler Icons, see icons.py; the page's CSS, svg.ti, sizes and draws it like the font glyph it replaced).
+    An unknown name is a KeyError at build time, so a typo cannot reach the page. 内联图标；名字写错会在生成页面时直接报错。"""
+    if name not in ICONS:
+        raise KeyError(f"no icon called {name!r}: add it where it is used and run scripts/gen_icons.py")
+    return f'<svg class="ti ti-{name}{" " + cls if cls else ""}" viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>'
+
+
+def icon(name: str, cls: str = "") -> str:
+    """svg_icon for a call in the code: the name has to be a string literal, because scripts/gen_icons.py (and
+    tests/test_icons.py) find the icons the page needs by reading the code. A name that is only known at run time goes through
+    svg_icon, and has to be found some other way (the page template's {{icon:name}} is). 写在代码里的图标：名字必须是字符串字面量。"""
+    return svg_icon(name, cls)
 
 
 def same_words(s: str) -> str:
@@ -70,9 +86,9 @@ def where_html(c: dict, t: T) -> str:
     where, url = c.get("where", ""), c.get("link", "")
     if where.startswith("http"):
         where, url = "", where
-    parts = [f'<i class="ti ti-map-pin"></i> {esc(where)}'] if where else []
+    parts = [f'{icon("map-pin")} {esc(where)}'] if where else []
     if url:
-        parts.append(f'<a href="{esc(url)}" target="_blank" rel="noopener"><i class="ti ti-video"></i> '
+        parts.append(f'<a href="{esc(url)}" target="_blank" rel="noopener">{icon("video")} '
                      f'{t("zoom") if "zoom" in url else t("link")}</a>')
     return " · ".join(parts)
 
@@ -113,9 +129,9 @@ def task_html(task: Task, now: datetime, colors: dict, t: T, state: str = "") ->
     text.append(when)
     meta = course_badge(task.course, colors) + f'<span>{" · ".join(text)}</span>'     # no text node starts with a "·"
     if task.check:         # a date a program or the AI read from an announcement: the warning is not part of the clamped quote
-        meta += f'<span class="badge bg-yellow-lt"><i class="ti ti-calendar-question"></i> {esc(task.check)}</span>'
+        meta += f'<span class="badge bg-yellow-lt">{icon("calendar-question")} {esc(task.check)}</span>'
     if task.feedback:      # the comment itself stays on Canvas: the badge only links to where it is
-        meta += link_badge(f'<i class="ti ti-message-dots"></i> {t("has_feedback")}', task.url, "bg-blue-lt")
+        meta += link_badge(f'{icon("message-dots")} {t("has_feedback")}', task.url, "bg-blue-lt")
     # the weekly homework is the same title every week: the name a screen reader says carries the course and the due date too
     name = t("tick_title", title=task.display_title, course=task.course, when=t.when(task.due))
     lead = (f'<label class="tick-hit"><input class="form-check-input m-0 tick" type="checkbox" data-key="{esc(task.id)}" '
@@ -126,14 +142,14 @@ def task_html(task: Task, now: datetime, colors: dict, t: T, state: str = "") ->
     note = expandable(task.note, "mt-1 preview-2") if task.note else ""       # a long quote from an announcement: two lines, tap for the rest
     window = task.late_window(now)           # past the due time but Canvas still takes the work
     if task.done:
-        badge = f'<span class="badge bg-green-lt cd-done"><i class="ti ti-check"></i> {t("submitted")}</span>'
+        badge = f'<span class="badge bg-green-lt cd-done">{icon("check")} {t("submitted")}</span>'
     elif window and task.due <= now:
         badge = f'<span class="badge bg-orange-lt cd">{esc(t("late_open", t=t.countdown(window - now)))}</span>'
     else:
         badge = f'<span class="badge {URGENCY_BADGE[urgency(task.due - now)]} cd">{esc(t.countdown(task.due - now))}</span>'
     lock = f' data-lock="{window.isoformat()}"' if window else ""
     manual = ' data-manual="1"' if task.manual else ""     # not on Canvas: the page script never calls it overdue
-    lock_note = (f'<div class="text-secondary small mt-1 lock-note"><i class="ti ti-lock-open"></i> '
+    lock_note = (f'<div class="text-secondary small mt-1 lock-note">{icon("lock-open")} '
                  f'{esc(t("late_until", when=t.when(window)))}</div>' if window else "")
     return (f'<div class="list-group-item task{" done" if task.done else ""}" data-due="{task.due.isoformat()}" '
             f'data-id="{esc(task.id)}" data-state="{state}"{lock}{manual}>'
@@ -150,7 +166,7 @@ def undated_row(u: dict, colors: dict, t: T) -> str:
     """Work with no due date: no tick box and no countdown (it is not a deadline); a date found in the
     description is shown as a hint to check, never as a fact."""
     pts = t("pts", p=f"{u['points']:g}")
-    hints = "".join(f'<div class="text-secondary small mt-1"><i class="ti ti-calendar-question"></i> '
+    hints = "".join(f'<div class="text-secondary small mt-1">{icon("calendar-question")} '
                     f'{esc(t("undated_hint", when=t.when(h["due"]), quote=shorten(h["quote"], 140)))}</div>' for h in u["hints"])
     return (f'<div class="list-group-item undated-item"><div class="fw-medium title">{link(u["title"], u["url"])}</div>'
             f'<div class="text-secondary small mt-1 d-flex flex-wrap gap-2 align-items-center">'
@@ -177,7 +193,7 @@ def undated_html(items: list[dict], colors: dict, t: T, min_points: float) -> st
 
 def class_html(c: dict, colors: dict, t: T) -> str:
     warn = (f' <a class="badge bg-orange-lt" href="{esc(c["warn_url"])}" target="_blank" rel="noopener">'
-            f'<i class="ti ti-alert-triangle"></i> {t("maybe_cancelled")}</a>' if c.get("warn_url") else "")
+            f'{icon("alert-triangle")} {t("maybe_cancelled")}</a>' if c.get("warn_url") else "")
     note = class_note(c, t)
     return (f'<div class="list-group-item cls" data-start="{c["start_dt"].isoformat()}" data-end="{c["end_dt"].isoformat()}">'
             f'<div class="row align-items-center g-3">'
@@ -189,19 +205,19 @@ def class_html(c: dict, colors: dict, t: T) -> str:
             f'<div class="col-auto"><span class="badge bg-secondary-lt cd"></span></div></div></div>')
 
 
-def stat_card(icon: str, color: str, value: int, label_: str, href: str, key: str = "") -> str:
+def stat_card(glyph: str, color: str, value: int, label_: str, href: str, key: str = "") -> str:
     # the counters the script updates are polite live regions (they change when a task is ticked or its time passes);
     # not inline: a nested same-type quote is a syntax error before Python 3.12
     stat = f' data-stat="{key}" aria-live="polite" aria-atomic="true"' if key else ""
     return (f'<div class="col-6 col-lg-3"><a class="card card-sm card-link text-reset" href="{href}"><div class="card-body">'
             f'<div class="row align-items-center"><div class="col-auto"><span class="bg-{color} text-white avatar">'
-            f'<i class="ti ti-{icon} fs-2"></i></span></div><div class="col"><div class="h1 mb-0 lh-1"{stat}>{value}</div>'
+            f'{glyph}</span></div><div class="col"><div class="h1 mb-0 lh-1"{stat}>{value}</div>'
             f'<div class="text-secondary small">{esc(label_)}</div></div></div></div></a></div>')
 
 
-def next_card(id_: str, label_: str, icon: str, t: T) -> str:
+def next_card(id_: str, label_: str, glyph: str, t: T) -> str:
     return (f'<div class="col-md-6"><div class="card next" id="{id_}"><div class="card-status-start"></div>'
-            f'<div class="card-body"><div class="subheader"><i class="ti ti-{icon}"></i> {esc(label_)}</div>'
+            f'<div class="card-body"><div class="subheader">{glyph} {esc(label_)}</div>'
             f'<div class="h1 my-2 next-big">—</div><div class="fw-medium next-title">{t("loading")}</div>'
             f'<div class="text-secondary small next-meta"></div></div></div></div>')
 
@@ -268,9 +284,9 @@ def brief_card(brief, tasks: list[Task], colors: dict, memory: dict, t: T) -> st
         f'<div class="fw-medium d-flex flex-wrap align-items-center gap-2">{course_badge(by_id[p.task_id].course, colors)}'
         f'<span>{link(by_id[p.task_id].display_title, by_id[p.task_id].url)}</span></div>'
         f'<div class="text-secondary mt-2">{esc(p.why)}</div>'
-        f'<div class="brief-step mt-2"><i class="ti ti-arrow-right"></i><span>{esc(p.first_step)}</span></div>'
+        f'<div class="brief-step mt-2">{icon("arrow-right")}<span>{esc(p.first_step)}</span></div>'
         f'</div></div></div>' for i, p in enumerate(brief.priorities, 1) if p.task_id in by_id)
-    lessons = "".join(f'<div class="list-group-item"><div class="brief-step"><i class="ti ti-bulb"></i>'
+    lessons = "".join(f'<div class="list-group-item"><div class="brief-step">{icon("bulb")}'
                       f'<span>{esc(x)}</span></div></div>' for x in memory.get("lessons", []))
     last = (memory.get("feedback") or [None])[-1]
     follow = ""
@@ -279,21 +295,21 @@ def brief_card(brief, tasks: list[Task], colors: dict, memory: dict, t: T) -> st
                  done=last["done"], missed=last["missed"], open=last["open"])
         if last.get("unverifiable"):
             text += t("brief_follow_unv", n=last["unverifiable"])
-        follow = f'<div class="list-group-item text-secondary small"><i class="ti ti-checklist me-1"></i>{esc(text)}</div>'
-    risks = "".join(f'<div class="alert alert-warning mb-2"><i class="ti ti-alert-triangle me-1"></i>{esc(r)}</div>'
+        follow = f'<div class="list-group-item text-secondary small">{icon("checklist", "me-1")}{esc(text)}</div>'
+    risks = "".join(f'<div class="alert alert-warning mb-2">{icon("alert-triangle", "me-1")}{esc(r)}</div>'
                     for r in brief.risks)
     groups = ""
     if pri:
-        groups += f'<div class="brief-section"><i class="ti ti-target"></i>{t("brief_first")}</div>{pri}'
+        groups += f'<div class="brief-section">{icon("target")}{t("brief_first")}</div>{pri}'
     if lessons or follow:
-        groups += f'<div class="brief-section"><i class="ti ti-bulb"></i>{t("brief_lessons")}</div>{follow}{lessons}'
+        groups += f'<div class="brief-section">{icon("bulb")}{t("brief_lessons")}</div>{follow}{lessons}'
     return (f'<div class="col-12"><section id="brief" class="card" aria-labelledby="brief-title"><div class="card-header">'
-            f'<h2 class="card-title" id="brief-title"><i class="ti ti-compass me-1"></i>{t("brief")}</h2>'
+            f'<h2 class="card-title" id="brief-title">{icon("compass", "me-1")}{t("brief")}</h2>'
             f'<div class="card-actions"><span class="badge bg-purple-lt">{t("brief_badge")}</span></div></div>'
             f'<div class="card-body"><p class="brief-headline">{esc(brief.headline)}</p></div>'
             + (f'<div class="list-group list-group-flush">{groups}</div>' if groups else "")
             + (f'<div class="card-body">{risks}</div>' if risks else "")
-            + (f'<div class="card-footer text-secondary"><i class="ti ti-history me-1"></i>{esc(brief.changes)}</div>'
+            + (f'<div class="card-footer text-secondary">{icon("history", "me-1")}{esc(brief.changes)}</div>'
                if brief.changes else "")
             + '</section></div>')
 
@@ -319,33 +335,33 @@ def changes_card(changes: dict, colors: dict, t: T) -> str:
         return t.when(datetime.fromisoformat(iso))
     rows = []
     for x in changes.get("new_tasks", []):
-        rows.append(("plus", "green", t("ch_new"), f'{course_badge(x["course"], colors)} {esc(x["title"])} · {esc(t("due_on", when=when(x["due"])))}'))
+        rows.append((icon("plus"), "green", t("ch_new"), f'{course_badge(x["course"], colors)} {esc(x["title"])} · {esc(t("due_on", when=when(x["due"])))}'))
     for x in changes.get("completed", []):
-        rows.append(("check", "green", t("ch_done"), f'{course_badge(x["course"], colors)} {esc(x["title"])}'))
+        rows.append((icon("check"), "green", t("ch_done"), f'{course_badge(x["course"], colors)} {esc(x["title"])}'))
     for x in changes.get("due_changed", []):
-        rows.append(("calendar-event", "orange", t("ch_due"),
+        rows.append((icon("calendar-event"), "orange", t("ch_due"),
                      f'{course_badge(x["course"], colors)} {esc(x["title"])} · {esc(when(x["old_due"]))} → <b>{esc(when(x["due"]))}</b>'))
     graded = sorted(changes.get("graded", []), key=lambda x: (-(x.get("points") or 0), x["course"], x["title"]))
     for x in graded[:GRADED_SHOWN]:
-        rows.append(("award", "green", t("ch_graded"), f'{course_badge(x["course"], colors)} {esc(x["title"])}{grade_html(x, t)}'))
+        rows.append((icon("award"), "green", t("ch_graded"), f'{course_badge(x["course"], colors)} {esc(x["title"])}{grade_html(x, t)}'))
     if len(graded) > GRADED_SHOWN:
-        rows.append(("award", "green", t("ch_graded"), esc(t("ch_graded_more", n=len(graded) - GRADED_SHOWN))))
+        rows.append((icon("award"), "green", t("ch_graded"), esc(t("ch_graded_more", n=len(graded) - GRADED_SHOWN))))
     for x in changes.get("removed", []):
-        rows.append(("trash", "secondary", t("ch_removed"), f'{course_badge(x["course"], colors)} {esc(x["title"])}'))
+        rows.append((icon("trash"), "secondary", t("ch_removed"), f'{course_badge(x["course"], colors)} {esc(x["title"])}'))
     for a in changes.get("new_announcements", []):
-        rows.append(("speakerphone", "blue", t("ch_news"), f'{course_badge(a["course"], colors)} {esc(a["title"])}'))
+        rows.append((icon("speakerphone"), "blue", t("ch_news"), f'{course_badge(a["course"], colors)} {esc(a["title"])}'))
     for c in changes.get("classes_added", []):
-        rows.append(("calendar-plus", "orange", t("ch_class_add"), esc(c.replace("|", " · "))))
+        rows.append((icon("calendar-plus"), "orange", t("ch_class_add"), esc(c.replace("|", " · "))))
     for c in changes.get("classes_removed", []):
-        rows.append(("calendar-minus", "orange", t("ch_class_del"), esc(c.replace("|", " · "))))
+        rows.append((icon("calendar-minus"), "orange", t("ch_class_del"), esc(c.replace("|", " · "))))
     if not rows:
         return ""
     since = t("changes_since", when=when(changes["since"])) if changes.get("since") else ""
     items = "".join(f'<div class="list-group-item py-2"><div class="row g-2 align-items-center"><div class="col-auto">'
-                    f'<span class="badge bg-{c}-lt"><i class="ti ti-{i}"></i> {esc(lbl)}</span></div>'
-                    f'<div class="col min-w-0 small">{body}</div></div></div>' for i, c, lbl, body in rows)
+                    f'<span class="badge bg-{c}-lt">{g} {esc(lbl)}</span></div>'
+                    f'<div class="col min-w-0 small">{body}</div></div></div>' for g, c, lbl, body in rows)
     return (f'<div class="col-12"><section id="changes" class="card" aria-labelledby="changes-title"><div class="card-header"><h2 class="card-title" id="changes-title">'
-            f'<i class="ti ti-arrows-diff me-1"></i>{t("changes")}</h2><div class="card-actions card-note text-secondary small">'
+            f'{icon("arrows-diff", "me-1")}{t("changes")}</h2><div class="card-actions card-note text-secondary small">'
             f'{esc(since)}</div></div><div class="list-group list-group-flush">{items}</div></section></div>')
 
 
@@ -389,7 +405,7 @@ def grades_card(grades: list[dict], colors: dict, t: T) -> str:
                     f'<span class="text-secondary small text-nowrap">{t("grade_rate")}</span>{rate}</div>'
                     f'{bar}</div></div>')
     return (f'<div class="col-12"><section id="grades" class="card" aria-labelledby="grades-title"><div class="card-header"><h2 class="card-title" id="grades-title">'
-            f'<i class="ti ti-chart-bar me-1"></i>{t("grades")}</h2><div class="card-actions card-note text-secondary small">'
+            f'{icon("chart-bar", "me-1")}{t("grades")}</h2><div class="card-actions card-note text-secondary small">'
             f'{t("grades_aside")}</div></div><div class="list-group list-group-flush">{"".join(rows)}</div></section></div>')
 
 
@@ -405,7 +421,7 @@ def freshness(now: datetime, state: dict | None, tz, t: T) -> str:
     except (KeyError, TypeError, ValueError):
         at = now
     return (f'<div class="fresh small mt-2" id="fresh" data-at="{at.isoformat()}" data-hours="{FRESH_HOURS}">'
-            f'<i class="ti ti-clock" aria-hidden="true"></i> <span>{esc(t("fresh_at", when=t.stamp(at)))}</span>'
+            f'{icon("clock")} <span>{esc(t("fresh_at", when=t.stamp(at)))}</span>'
             f'<span class="fresh-age"></span></div>')
 
 
@@ -441,24 +457,24 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
          f'aria-valuemax="100"><div class="progress-bar" style="width:{term_pct}%"></div></div>'
          f'</div></div></div>']
     p.append(freshness(now, state, tz, t))
-    p += [f'<div class="alert alert-warning mt-3 mb-0" role="alert"><i class="ti ti-alert-triangle"></i> {esc(w)}</div>'
+    p += [f'<div class="alert alert-warning mt-3 mb-0" role="alert">{icon("alert-triangle")} {esc(w)}</div>'
           for w in warnings]
-    nav = [("#todo", "checklist", "nav_todo"), ("#today", "sun", "nav_today"), ("#grades", "chart-bar", "nav_grades"),
-           ("#timetable", "calendar-week", "nav_timetable"), ("#news", "speakerphone", "nav_news")]
-    links = "".join(f'<a class="nav-link" href="{h}"><i class="ti ti-{i}"></i> {t(k)}</a>' for h, i, k in nav)
+    nav = [("#todo", icon("checklist"), "nav_todo"), ("#today", icon("sun"), "nav_today"), ("#grades", icon("chart-bar"), "nav_grades"),
+           ("#timetable", icon("calendar-week"), "nav_timetable"), ("#news", icon("speakerphone"), "nav_news")]
+    links = "".join(f'<a class="nav-link" href="{h}">{g} {t(k)}</a>' for h, g, k in nav)
     if home_url:
-        links += f'<a class="nav-link" href="{esc(home_url)}"><i class="ti ti-home"></i> {t("nav_home")}</a>'
+        links += f'<a class="nav-link" href="{esc(home_url)}">{icon("home")} {t("nav_home")}</a>'
     p.append(f'<nav class="nav-sticky"><div class="nav nav-pills">{links}</div></nav>')
 
     p.append('<div class="row row-cards">')
-    p.append(stat_card("school", "blue", len(today_cls), t("stat_classes"), "#today"))
+    p.append(stat_card(icon("school", "fs-2"), "blue", len(today_cls), t("stat_classes"), "#today"))
     ahead = [x for x in pending if x.due >= now]     # off-Canvas work stays 12 h after its time, counted nowhere (as in the script)
-    p.append(stat_card("alarm", "red", sum(x.due.date() == today for x in ahead), t("stat_due_today"), "#todo", "due_today"))
-    p.append(stat_card("hourglass-high", "orange", sum(x.due - now <= timedelta(days=3) for x in ahead),
+    p.append(stat_card(icon("alarm", "fs-2"), "red", sum(x.due.date() == today for x in ahead), t("stat_due_today"), "#todo", "due_today"))
+    p.append(stat_card(icon("hourglass-high", "fs-2"), "orange", sum(x.due - now <= timedelta(days=3) for x in ahead),
                        t("stat_due_3d"), "#todo", "due_3d"))
-    p.append(stat_card("alert-triangle", "red" if overdue else "green", len(overdue), t("stat_overdue"), "#todo", "overdue"))
-    p.append(next_card("next-class", t("next_class"), "clock", t))
-    p.append(next_card("next-due", t("next_due"), "flag", t))
+    p.append(stat_card(icon("alert-triangle", "fs-2"), "red" if overdue else "green", len(overdue), t("stat_overdue"), "#todo", "overdue"))
+    p.append(next_card("next-class", t("next_class"), icon("clock"), t))
+    p.append(next_card("next-due", t("next_due"), icon("flag"), t))
     meme_html, meme_data = meme_card(now, t, tz) if S.on("meme") else ("", {})
     p.append(meme_html)
     if brief:
@@ -471,10 +487,10 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
     tmr_html = ("、" if t.lang == "zh" else ", ").join(
         f'{c["start_dt"]:%H:%M} {esc(c["course"])} {esc(label(c, t))}' for c in tmr) if tmr else t("no_classes")
     today_html = (f'<div class="col-12"><section id="today" class="card" aria-labelledby="today-title"><div class="card-header"><h2 class="card-title" id="today-title">'
-             f'<i class="ti ti-sun me-1"></i>{t("today_classes")}</h2><div class="card-actions text-secondary small">'
+             f'{icon("sun", "me-1")}{t("today_classes")}</h2><div class="card-actions text-secondary small">'
              f'{esc(t("classes_count", weekday=t.weekday(today), n=len(today_cls)))}</div></div>'
              f'<div class="list-group list-group-flush">{rows}</div>'
-             f'<div class="card-footer text-secondary small"><i class="ti ti-arrow-right"></i> {t("tomorrow", items=tmr_html)}</div>'
+             f'<div class="card-footer text-secondary small">{icon("arrow-right")} {t("tomorrow", items=tmr_html)}</div>'
              f'</section></div>')
 
     # The "overdue" heading is always there (hidden while empty): the page script moves a row under it when its time passes.
@@ -497,7 +513,7 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
         extra += (f'<details class="card-footer"><summary class="text-success fw-medium">{t("done_n", n=len(done))}</summary>'
                   f'<div class="list-group list-group-flush mt-2">{"".join(task_html(x, now, colors, t, "done") for x in done)}</div></details>')
     p.append(f'<div class="col-12"><section id="todo" class="card" aria-labelledby="todo-title"><div class="card-header"><h2 class="card-title" id="todo-title">'
-             f'<i class="ti ti-checklist me-1"></i>{t("todo_title")}</h2><div class="card-actions card-note text-secondary small">'
+             f'{icon("checklist", "me-1")}{t("todo_title")}</h2><div class="card-actions card-note text-secondary small">'
              f'{t("todo_aside")}</div></div><div class="list-group list-group-flush">{"".join(body)}</div>{extra}</section></div>')
     p.append(today_html)   # what is due comes first; today's classes sit right below it
 
@@ -506,9 +522,9 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
     online_note = ""
     if online:
         names = ("、" if t.lang == "zh" else ", ").join(sorted({f'{c["course"]} {label(c, t)}' for c in online}))
-        online_note = f'<div class="card-footer text-secondary small"><i class="ti ti-world"></i> {esc(t("online_note", names=names))}</div>'
+        online_note = f'<div class="card-footer text-secondary small">{icon("world")} {esc(t("online_note", names=names))}</div>'
     p.append(f'<div class="col-12"><section id="timetable" class="card" aria-labelledby="timetable-title"><div class="card-header"><h2 class="card-title" id="timetable-title">'
-             f'<i class="ti ti-calendar-week me-1"></i>{t("timetable")}</h2><div class="card-actions card-note text-secondary small">'
+             f'{icon("calendar-week", "me-1")}{t("timetable")}</h2><div class="card-actions card-note text-secondary small">'
              f'{t("timetable_aside" if from_banner else "timetable_manual")}</div></div>'
              f'<div class="card-body"><div id="calendar"></div></div>{online_note}</section></div>')
 
@@ -520,7 +536,7 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
         summary = (f'<div class="mt-2">{esc(a["summary"])}</div>'
                    + (f'<div class="text-secondary small mt-1 original">{esc(t("orig_title", title=a["title"]))}</div>'
                       if a.get("ai_title") and a["ai_title"] != a["title"] else "")) if a.get("summary") else ""
-        mentions = "".join(f'<div class="alert alert-warning py-2 px-3 mb-0 mt-2 small"><i class="ti ti-calendar-due"></i> '
+        mentions = "".join(f'<div class="alert alert-warning py-2 px-3 mb-0 mt-2 small">{icon("calendar-due")} '
                            f'<b>{esc(t.when(m["due"]))}</b>　{esc(m["what"] or m["quote"])}</div>' for m in a["mentions"])
         items.append(f'<div class="list-group-item"><div class="row g-3"><div class="col-auto pt-1"><span class="{dot} d-block" aria-hidden="true"></span></div>'
                      f'<div class="col min-w-0"><div class="fw-medium">{link(a.get("ai_title") or a["title"], a["url"])}{unread}</div>'
@@ -529,12 +545,12 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
                      f'{expandable(a["preview"], "mt-2") if a["preview"] else ""}{mentions}</div></div></div>')
     if items:
         p.append(f'<div class="col-12"><section id="news" class="card" aria-labelledby="news-title"><div class="card-header"><h2 class="card-title" id="news-title">'
-                 f'<i class="ti ti-speakerphone me-1"></i>{t("news")}</h2><div class="card-actions card-note text-secondary small">'
+                 f'{icon("speakerphone", "me-1")}{t("news")}</h2><div class="card-actions card-note text-secondary small">'
                  f'{t("news_aside")}</div></div><div class="list-group list-group-flush">{"".join(items)}</div></section></div>')
     p.append('</div>')
     if archive:
         snaps = " · ".join(f'<a href="{esc(archive_base)}{d}.html">{int(d[5:7])}/{int(d[8:10])}</a>' for d in archive[:14])
-        p.append(f'<div class="text-center small mt-4"><i class="ti ti-history"></i> {t("history")} {snaps}</div>')
+        p.append(f'<div class="text-center small mt-4">{icon("history")} {t("history")} {snaps}</div>')
     foot = [t("footer_updated", when=f"{now:%m/%d %H:%M}", tz=now.tzname()), t("footer_auto"), t("footer_live")]
     if ai_model:
         foot.append(t("footer_ai", model=ai_model))
@@ -558,7 +574,8 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
         "calendar": calendar_payload(today, S.term, classes, tasks, colors, holidays, tz, t),
         "meme": meme_data, "state": state or {},
     }
-    page = TEMPLATE.read_text(encoding="utf-8")
+    page = re.sub(r"\{\{icon:([a-z0-9-]+)\}\}", lambda m: svg_icon(m.group(1)),       # before the body goes in: a title may say {{icon:x}}
+                  TEMPLATE.read_text(encoding="utf-8"))
     return (page.replace("{{LANG}}", t("html_lang")).replace("{{FAVICON}}", logo).replace("{{TITLE}}", esc(t("page_title", name=S.name)))
                 .replace("{{FC_LOCALE_SCRIPT}}", "" if t.lang == "en" else
                          f'<script src="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.0/locales/{t("fc_locale")}/global.js"></script>')

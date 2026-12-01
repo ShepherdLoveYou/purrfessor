@@ -272,7 +272,7 @@ def parse(html: str) -> Page:
     today = html[html.index('id="today"'):].split("</section>")[0]
     today_classes = [text(m.group(1)) for m in re.finditer(
         r'<div class="col min-w-0"><div class="fw-medium">(.*?)</div>', today)]
-    tomorrow = text(re.search(r'<i class="ti ti-arrow-right"></i> (.*?)</div>', today).group(1))
+    tomorrow = text(re.search(r'<svg class="ti ti-arrow-right[^>]*>.*?</svg> (.*?)</div>', today).group(1))
     news = html[html.index('id="news"'):] if 'id="news"' in html else ""
     anns = [text(m.group(1)) for m in re.finditer(r'<div class="fw-medium"><a[^>]*>(.*?)</a>', news)]
     week = re.search(r"Week (\d+) / (\d+)", html).group(0)

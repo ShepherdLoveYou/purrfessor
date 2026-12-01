@@ -9,6 +9,7 @@ from datetime import timedelta
 import pytest
 from browser import needs_chrome, run_page
 from conftest import CONFIG, FakeCanvas, announcement, item, pt
+from purrfessor.render import icon
 
 NOW = pt("2026-10-09 12:00")
 
@@ -91,8 +92,8 @@ def test_the_check_warning_sits_beside_the_date_not_at_the_end_of_the_clamped_qu
     opened: the warning is a badge in the meta line, and the clamped text is the quote alone."""
     zh, en = (row(build(NOW, FakeCanvas(announcements=ANN), lang=lang), "ann-51-1012") for lang in ("zh", "en"))
     (zh_meta, zh_quote), (en_meta, en_quote) = parts(zh), parts(en)
-    assert f'<span class="{CHECK}"><i class="ti ti-calendar-question"></i> 自动读的，请核对</span>' in zh_meta
-    assert f'<span class="{CHECK}"><i class="ti ti-calendar-question"></i> Auto-read, please check</span>' in en_meta
+    assert f'<span class="{CHECK}">{icon("calendar-question")} 自动读的，请核对</span>' in zh_meta
+    assert f'<span class="{CHECK}">{icon("calendar-question")} Auto-read, please check</span>' in en_meta
     for quote in (zh_quote, en_quote):
         assert quote.startswith("“") and quote.endswith("”") and "final survey is due 10/12" in quote and "check" not in quote and "核对" not in quote
     assert not re.search(r"[一-鿿]", en)

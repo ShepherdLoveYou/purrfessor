@@ -319,7 +319,7 @@ def test_frontend_late_window_follows_the_clock(build, tmp_path):
         return re.search(rf'<div class="list-group-item task[^"]*"[^>]*data-id="canvas-assignment-{n}".*?</div></div></div>',
                          dom, re.S).group(0)
     assert "已逾期" in row(21) and "还能交 ·" not in row(21) and 'class="text-secondary small mt-1 lock-note" hidden' in row(21)
-    assert "还能交 ·" in row(22) and "bg-orange-lt" in row(22) and "hidden" not in row(22)
+    assert "还能交 ·" in row(22) and "bg-orange-lt" in row(22) and 'lock-note" hidden' not in row(22)
 
 
 def test_every_unfinished_task_can_be_ticked(build):
