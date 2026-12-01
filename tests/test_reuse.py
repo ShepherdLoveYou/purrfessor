@@ -153,6 +153,45 @@ def test_a_stale_to_do_list_has_the_same_rows_with_their_links_and_badges(build)
     assert "有评语" in rows(failed)["canvas-assignment-4"]
 
 
+AI = {"model": "test-model", "tasks": [{"id": "canvas-assignment-3", "title": "DEMO 002A：明天要交的"}]}     # one task translated
+
+
+def test_a_canvas_failure_keeps_the_canvas_name_under_a_translated_title(build):
+    """With the AI translating titles (a Chinese page and a Gemini key) a row shows the translation and, under it, the name
+    the student searches for on Canvas. A build that cannot read Canvas used to show the translation alone."""
+    good = build(GOOD, canvas(), ai=AI)
+    assert "明天要交的" in rows(good)["canvas-assignment-3"] and "Tomorrow" in rows(good)["canvas-assignment-3"]
+    failed = build(GOOD, FakeCanvas(fail=503), ai=AI, prev=good)
+    assert "Tomorrow" in rows(failed)["canvas-assignment-3"]
+    assert rows(failed) == rows(good)
+    assert failed.data["state"]["tasks"] == good.data["state"]["tasks"] and failed.data["state"]["detail"] == good.data["state"]["detail"]
+    second = build(LATER, FakeCanvas(fail=503), ai=AI, prev=failed)               # and through another failed build
+    assert "Tomorrow" in rows(second)["canvas-assignment-3"] and second.data["state"]["detail"] == good.data["state"]["detail"]
+
+
+def test_the_state_keeps_the_canvas_name_only_where_a_translation_made_it_differ(build):
+    good = build(GOOD, canvas(), ai=AI).data["state"]
+    assert good["tasks"]["canvas-assignment-3"]["title"] == "明天要交的"           # what the diff and the agent read, as before
+    assert good["detail"]["canvas-assignment-3"]["orig"] == "Tomorrow"
+    assert not any("orig" in d for tid, d in good["detail"].items() if tid != "canvas-assignment-3")
+    plain = build(GOOD, canvas()).data["state"]
+    assert not any("orig" in d for d in plain["detail"].values())                    # no AI, nothing to keep
+    same = build(GOOD, canvas(), ai={"model": "m", "tasks": [{"id": "canvas-assignment-3", "title": "Tomorrow"}]}).data["state"]
+    assert "orig" not in same["detail"]["canvas-assignment-3"]                       # a translation that changed nothing
+    translate_what_it_gets = lambda now, tasks, anns, lang: {"model": "m", "tasks": [{"id": x.id, "title": "译名"} for x in tasks]}  # noqa: E731
+    english = build(GOOD, canvas(), lang="en", ai=translate_what_it_gets).data["state"]        # an English page hands it no task
+    assert not any("orig" in d for d in english["detail"].values())
+    assert any("orig" in d for d in build(GOOD, canvas(), ai=translate_what_it_gets).data["state"]["detail"].values())
+
+
+def test_a_state_from_before_the_canvas_name_was_kept_still_gives_the_translated_row(build):
+    from purrfessor.i18n import T
+    state = json.loads(json.dumps(build(GOOD, canvas(), ai=AI).data["state"]))
+    state["detail"]["canvas-assignment-3"].pop("orig")
+    row = next(x for x in sn.tasks_from_state(state, GOOD.tzinfo, T("zh")) if x.id == "canvas-assignment-3")
+    assert (row.title, row.translated, row.display_title) == ("明天要交的", "", "明天要交的")        # no original line, as before
+
+
 def test_a_canvas_failure_in_english(build):
     good = build(GOOD, canvas(), lang="en")
     failed = build(LATER, FakeCanvas(fail=503), lang="en", prev=good)

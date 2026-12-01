@@ -63,9 +63,12 @@ def make_state(now, tasks, announcements, classes, schedule=None, data_at=None) 
 def task_detail(t: Task) -> dict:
     """What the page shows about a task beyond what the diff compares, so that a build which cannot read Canvas can show the
     task again. Only what is set: the state is in every page and every snapshot. The feedback itself is private and is
-    never kept: only the fact that there is some."""
+    never kept: only the fact that there is some. `orig` is the Canvas title under a translated one (the state's own title is
+    what the page shows, the translation): the row says both, and the student searches Canvas for the second.
+    页面上除了对比用的内容之外还显示的东西；读不到 Canvas 的那次生成靠它把任务再显示出来。orig 是译名下面那行 Canvas 原标题。"""
     given = {"url": t.url, "kind": "" if t.kind == "assignment" else t.kind, "feedback": t.feedback,
-             "lock": t.lock_at.isoformat() if t.lock_at else "", "note": t.note, "ai": t.ai_note}
+             "lock": t.lock_at.isoformat() if t.lock_at else "", "note": t.note, "ai": t.ai_note,
+             "orig": t.title if t.translated and t.translated != t.title else ""}
     return {k: v for k, v in given.items() if v}
 
 
@@ -78,14 +81,17 @@ def data_time(prev: dict, tz) -> datetime | None:
 
 
 def tasks_from_state(prev: dict, tz, t) -> list[Task]:
-    """The tasks of the last build, as that build stored them (an old state has no `detail`: no link, the plain kind).
-    An entry that cannot be read is left out: a build never fails because of the state it fell back on."""
+    """The tasks of the last build, as that build stored them (an old state has no `detail`: no link, the plain kind, and no
+    Canvas title under a translated one). An entry that cannot be read is left out: a build never fails because of the
+    state it fell back on."""
     out = []
     for tid, e in (prev.get("tasks") or {}).items():
         try:
             d = (prev.get("detail") or {}).get(tid, {})
+            orig = str(d.get("orig") or "")            # the stored title is the translation: the Canvas one goes back under it
             out.append(Task(
-                id=tid, title=e["title"], course=e["course"], due=datetime.fromisoformat(e["due"]).astimezone(tz),
+                id=tid, title=orig or e["title"], translated=e["title"] if orig else "", course=e["course"],
+                due=datetime.fromisoformat(e["due"]).astimezone(tz),
                 url=d.get("url", ""), source=e["source"], kind=d.get("kind", "assignment"), points=e.get("points"),
                 done=bool(e.get("done")), note=d.get("note", ""), ai_note=bool(d.get("ai")),
                 check=t("ann_check_ai" if d.get("ai") else "ann_check_rule") if e["source"] == "announcement" else "",
