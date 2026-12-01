@@ -127,9 +127,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--vendor-base", default="", help="where the page finds Tabler and FullCalendar on its own site, as an absolute "
                     "path ('/repo/today/vendor/'); empty = the pinned jsDelivr URLs")
     args = ap.parse_args(argv)
-    if args.vendor_base and not re.match(r"(/|https://)", args.vendor_base):
-        ap.error("--vendor-base must be an absolute path or an https URL: the archive pages are one folder deeper, "
-                 "a relative path would be wrong for one of them")
+    if args.vendor_base and not re.match(r"/(?!/)|https://", args.vendor_base):
+        ap.error("--vendor-base must be an absolute path ('/repo/today/vendor/') or an https URL: the archive pages are one "
+                 "folder deeper, a relative path would be wrong for one of them")
 
     S = load(args.config)
     t = T(S.language)

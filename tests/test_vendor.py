@@ -68,12 +68,17 @@ def test_the_base_may_or_may_not_end_with_a_slash(build):
     assert links(build(NOW, vendor_base=BASE).html) == links(build(NOW, vendor_base=BASE.rstrip("/")).html)
 
 
-def test_a_snapshot_page_is_the_page_one_folder_deeper_so_its_links_must_not_be_relative(build, tmp_path):
+def test_a_snapshot_page_is_the_page_one_folder_deeper_so_its_links_are_absolute(build):
     """archive/<day>.html is a copy of index.html: an absolute path resolves from both, a relative one from only one."""
     got = links(build(NOW, vendor_base=BASE).html)
-    assert not [u for u in got if not u.startswith("/")]
-    with pytest.raises(SystemExit):
-        bt.main(["--config", str(tmp_path / "x.toml"), "--out", str(tmp_path / "o.html"), "--vendor-base", "vendor/"])
+    assert got and not [u for u in got if not u.startswith("/")]
+
+
+@pytest.mark.parametrize("base", ["vendor/", "../vendor/", "./vendor", "//other.example/vendor/", "http://x.example/vendor/"])
+def test_a_base_that_is_relative_or_leaves_the_site_is_refused(tmp_path, base, capsys):
+    with pytest.raises(SystemExit) as e:
+        bt.main(["--config", str(tmp_path / "x.toml"), "--out", str(tmp_path / "o.html"), "--vendor-base", base])
+    assert e.value.code == 2 and "--vendor-base must be an absolute path" in capsys.readouterr().err
 
 
 def test_scripts_are_deferred_stylesheets_are_not(build):
