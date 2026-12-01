@@ -10,12 +10,19 @@ on:
   push:
     branches: ["main"]
   schedule:
-    # UTC. These are 00:05 / 06:00 / 12:00 / 18:00 in US Pacific (daylight time); shift them for your time zone.
-    # UTC 时间，对应美西夏令时 00:05 / 06:00 / 12:00 / 18:00；别的时区可以自己调整。
-    - cron: "5 7 * * *"
-    - cron: "0 13 * * *"
-    - cron: "0 19 * * *"
-    - cron: "0 1 * * *"
+    # UTC, four runs a day. Not on the round minutes: GitHub starts scheduled runs late when many are queued at once, and the
+    # start of an hour is the busiest (here they started 8 minutes to 6 hours late, 2 hours on the median).
+    # A UTC time is a different clock time in summer and in winter. For US Pacific:
+    #   01:43 / 07:17 / 13:43 / 19:17 UTC
+    #   = 18:43 / 00:17 / 06:43 / 12:17 in summer (PDT, UTC-7) and 17:43 / 23:17 / 05:43 / 11:17 in winter (PST, UTC-8).
+    # Shift them for your time zone, and keep the minutes off the multiples of 5.
+    # UTC 时间，每天 4 次。不放在整点附近：同一时刻排队的任务多，GitHub 就会推迟启动，整点最挤（这里晚了 8 分钟到 6 小时，
+    # 中位数约 2 小时）。同一个 UTC 时间在夏令时和冬令时对应不同的钟点（上面分别写了美西夏令时和冬令时）；
+    # 别的时区自己调整，分钟数不要选 5 的倍数。
+    - cron: "17 7 * * *"
+    - cron: "43 13 * * *"
+    - cron: "17 19 * * *"
+    - cron: "43 1 * * *"
   workflow_dispatch:
 
 permissions:

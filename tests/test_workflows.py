@@ -9,13 +9,16 @@ import re
 import shutil
 import subprocess
 import tomllib
+from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = (ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
 TESTS_YML = (ROOT / ".github" / "workflows" / "test.yml").read_text(encoding="utf-8")
+PACIFIC = ZoneInfo("America/Los_Angeles")
 
 
 def step(text: str, name: str) -> str:
@@ -133,3 +136,42 @@ def test_a_page_that_cannot_be_decrypted_skips_only_the_comparison(tmp_path):
     """A changed password is not a failed fetch: the build goes on without a previous page."""
     done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": "exit 1"})
     assert done.returncode == 0 and "Could not decrypt the previous snapshot" in done.stdout
+
+
+# ---------------------------------------------------------------- the schedule
+
+def run_times() -> list[tuple[int, int]]:
+    """(hour, minute) in UTC of every cron line, in the order of the day."""
+    return sorted((int(h), int(m)) for m, h in re.findall(r'^\s+- cron: "(\d+) (\d+) \* \* \*"$', DEPLOY, re.M))
+
+
+def comment_above_the_cron_lines() -> str:
+    m = re.search(r"^  schedule:\n((?:\s+#.*\n)+)\s+- cron:", DEPLOY, re.M)
+    assert m, "no comment above the cron lines"
+    return m.group(1)
+
+
+def test_four_runs_a_day_spread_over_the_day():
+    runs = run_times()
+    assert len(runs) == 4 and len({h for h, _ in runs}) == 4
+    gaps = [(runs[(i + 1) % 4][0] * 60 + runs[(i + 1) % 4][1] - h * 60 - m) % 1440 for i, (h, m) in enumerate(runs)]
+    assert sum(gaps) == 1440 and min(gaps) >= 5 * 60                             # no two runs less than 5 hours apart
+
+
+def test_the_runs_are_off_the_marks_where_every_other_schedule_starts():
+    """GitHub starts scheduled runs late when many are queued for the same minute: :00 and :05 started up to 6 hours late
+    (median 136 minutes). Nothing on a multiple of five."""
+    assert all(m % 5 for _, m in run_times()), run_times()
+
+
+def test_the_comment_gives_the_clock_times_for_summer_and_for_winter():
+    """01:43 UTC is 18:43 in summer and 17:43 in winter: the old comment gave the summer times only, and since November they
+    were an hour off. The times in the comment are computed here from the cron lines."""
+    def local(day: str) -> str:
+        y, mo, d = map(int, day.split("-"))
+        return " / ".join(f"{datetime(y, mo, d, h, m, tzinfo=timezone.utc).astimezone(PACIFIC):%H:%M}" for h, m in run_times())
+
+    comment = comment_above_the_cron_lines()
+    assert " / ".join(f"{h:02d}:{m:02d}" for h, m in run_times()) + " UTC" in comment
+    assert f"{local('2026-07-01')} in summer (PDT, UTC-7)" in comment
+    assert f"{local('2026-12-01')} in winter (PST, UTC-8)" in comment
