@@ -312,3 +312,44 @@ def test_the_retry_after_a_failed_deployment_is_still_wired():
     assert "continue-on-error" not in retry
     assert "url: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}" in DEPLOY
     assert DEPLOY.index("name: Wait until the artifact is listed") < DEPLOY.index("id: deployment")
+
+
+# ---------------------------------------------------------------- the front-end files are published with the page
+
+def steps(text: str) -> list[str]:
+    """The names of the steps (the action for one with no name), in order."""
+    return [a or b for a, b in re.findall(r"^      - (?:name: (.+)|uses: (.+))$", text, re.M)]
+
+
+def test_the_workflow_fetches_the_front_end_files_after_it_knows_the_site_layout_and_before_the_build():
+    order = steps(DEPLOY)
+    assert order.index("Site layout and salt") < order.index("Fetch the front-end files") < order.index("Build")
+    assert run_script(step(DEPLOY, "Fetch the front-end files")) == 'purrfessor vendor fetch --out "_site/${PAGE}vendor"'
+
+
+def test_the_build_gets_the_absolute_base_the_files_are_served_from():
+    assert '--vendor-base "$VENDOR_BASE"' in run_script(step(DEPLOY, "Build"))
+    assert "VENDOR_BASE" in run_script(step(DEPLOY, "Site layout and salt")) or "ci-env" in run_script(step(DEPLOY, "Site layout and salt"))
+
+
+def test_the_workflow_checks_the_files_the_built_page_links_to_before_it_uploads_anything():
+    block = run_script(step(DEPLOY, "Check the front-end files the page links to"))
+    assert block == 'purrfessor vendor check --out "_site/${PAGE}vendor" --page _build/index.html --base "$VENDOR_BASE"'
+    order = steps(DEPLOY)
+    assert order.index("Encrypt and assemble site") < order.index("Check the front-end files the page links to") < order.index("actions/upload-pages-artifact@v5")
+
+
+@needs_bash
+def test_a_failed_fetch_of_the_front_end_files_fails_the_step_so_nothing_is_published(tmp_path):
+    env = {"PAGE": "today/"}
+    assert run_step("Fetch the front-end files", tmp_path, env, {"purrfessor": "exit 1"}).returncode != 0
+    done = run_step("Fetch the front-end files", tmp_path, env, {"purrfessor": "exit 0"})
+    assert done.returncode == 0 and calls(tmp_path)[-1] == "purrfessor vendor fetch --out _site/today/vendor"
+
+
+@needs_bash
+def test_a_failed_check_of_the_front_end_files_fails_the_step(tmp_path):
+    env = {"PAGE": "", "VENDOR_BASE": "/repo/vendor/"}
+    assert run_step("Check the front-end files the page links to", tmp_path, env, {"purrfessor": "exit 1"}).returncode != 0
+    done = run_step("Check the front-end files the page links to", tmp_path, env, {"purrfessor": "exit 0"})
+    assert calls(tmp_path)[-1] == "purrfessor vendor check --out _site/vendor --page _build/index.html --base /repo/vendor/"

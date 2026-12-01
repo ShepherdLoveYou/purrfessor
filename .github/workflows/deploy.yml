@@ -99,6 +99,16 @@ jobs:
           REPO_ID: ${{ github.repository_id }}
         run: purrfessor ci-env --config purrfessor.toml --base-url "$BASE_URL" --repo-id "$REPO_ID" | tee -a "$GITHUB_ENV"
 
+      # Tabler's CSS and FullCalendar (its theme, its Chinese file) are served from the site itself, next to the page, not from
+      # jsDelivr: a CDN that stalls (it is unreliable in mainland China) used to hold the whole page. `npm pack` gets the pinned
+      # versions (purrfessor/vendor.py), only the files the page needs are kept, and FullCalendar is minified (864 KB → 326 KB).
+      # A missing file fails this step, so a page without its styles is never published; the live site keeps its last good one.
+      # Tabler 的样式和 FullCalendar（主题、中文语言包）放在网站自己这里，不再从 jsDelivr 取：CDN 卡住（大陆访问不稳定）会让整页卡住。
+      # `npm pack` 取钉死版本（purrfessor/vendor.py），只留页面要用的文件，FullCalendar 压缩（864 KB → 326 KB）。缺任何一个文件这一步就
+      # 失败，不会发布没有样式的页面；线上保留上一个好的版本。
+      - name: Fetch the front-end files
+        run: purrfessor vendor fetch --out "_site/${PAGE}vendor"
+
       # Snapshots live on the site itself: fetch the previous (encrypted) page and the archive, decrypt it here,
       # only to compute "since last update" and carry the agent's memory.
       # `snapshot fetch` tries a hiccup again 3 times and treats a 404 as "none yet" (the first deploy). Any other failure
@@ -141,7 +151,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}   # optional / 可选
         run: |
           purrfessor build --config purrfessor.toml --out _build/index.html --prev _prev/plain/index.html \
-            --archive-dates _prev/archive.json --archive-base "$ARCHIVE_BASE" --home-url "$HOME_URL"
+            --archive-dates _prev/archive.json --archive-base "$ARCHIVE_BASE" --home-url "$HOME_URL" --vendor-base "$VENDOR_BASE"
 
       # Files in site/ (a home page, other pages…) are published as they are, next to the dashboard.
       # --short has to stay: below 14 characters Staticrypt asks "Do you want to still want to use the shorter password? [y/N]",
@@ -174,6 +184,11 @@ jobs:
           npx --yes "$STATICRYPT" "_site/${PAGE}index.html" --decrypt -c false --salt "$SALT" -p "$SITE_PASSWORD" -d _check >/dev/null
           cmp -s _check/index.html _build/index.html || { echo "::error::the encrypted page does not decrypt back to the built page"; exit 1; }
           echo "page decrypts with the site password"
+
+      # Every file the page links to under VENDOR_BASE is in the folder that is about to be published, and not empty.
+      # 页面链接到的每个前端文件都在即将发布的文件夹里，而且不是空的。
+      - name: Check the front-end files the page links to
+        run: purrfessor vendor check --out "_site/${PAGE}vendor" --page _build/index.html --base "$VENDOR_BASE"
 
       - uses: actions/upload-pages-artifact@v5
         with:

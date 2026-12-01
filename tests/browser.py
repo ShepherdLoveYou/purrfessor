@@ -10,10 +10,11 @@ import shutil
 import subprocess
 import urllib.request
 from functools import lru_cache
-from pathlib import Path
 
 import pytest
 from conftest import CONFIG
+
+from purrfessor import vendor
 
 CHROME = next((p for p in ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
                            shutil.which("google-chrome") or "", shutil.which("chromium") or ""]
@@ -35,10 +36,9 @@ def render_dom(html: str, tmp_path, name: str = "p.html") -> str:
 needs_chrome = pytest.mark.skipif(CHROME is None, reason="no Chrome")
 
 
-PAGE_TEMPLATE = Path(__file__).resolve().parent.parent / "purrfessor" / "templates" / "page.html"
-# every file the page takes from a CDN, read from the template so that a version bump needs no change here
-CDN_URLS = re.findall(r'(?:href|src)="(https://[^"]+)"', PAGE_TEMPLATE.read_text(encoding="utf-8"))
-TABLER_CSS = next(u for u in CDN_URLS if u.endswith("/tabler.min.css"))
+# every file the page takes from a CDN, from the table the page's <head> is made from, so that a version bump needs no change here
+CDN_URLS = vendor.all_urls()
+TABLER_CSS = vendor.url("tabler", "dist/css/tabler.min.css")
 
 
 @lru_cache(maxsize=1)
@@ -80,7 +80,7 @@ def framed(doc: str, width: int, height: int) -> str:
 
 def hermetic(page: str) -> str:
     """The page without its CDN files (no FullCalendar, no Tabler CSS): the script copes with a missing calendar."""
-    return re.sub(r'<link rel="stylesheet" href="https://[^"]+">|<script src="https://[^"]+"></script>', "", page)
+    return re.sub(r'<link rel="stylesheet" href="(?:https://|/)[^"]+">|<script defer src="(?:https://|/)[^"]+"></script>', "", page)
 
 
 def run_page(page, tmp_path, now, probe="null", steps=(), blocked_storage=False, size=None, cdn=False, init="", css="",

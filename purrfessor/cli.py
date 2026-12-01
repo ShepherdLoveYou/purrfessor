@@ -7,6 +7,7 @@
   purrfessor snapshot ...     used by the workflow (fetch / add)
   purrfessor lock-args        used by the workflow: Staticrypt password-page texts in the configured language
   purrfessor ci-env ...       used by the workflow: where the page goes ([site] path) and the Staticrypt salt
+  purrfessor vendor ...       used by the workflow: fetch Tabler and FullCalendar onto the site (fetch / check)
 
 Secrets are read with getpass (never echoed) and handed to `gh secret set` on stdin. 口令和 token 不回显，经 stdin 交给 gh。
 Running init again keeps the secrets you already set (press Enter). 再次运行 init 时，已设置的 secret 回车即可保留。
@@ -215,7 +216,8 @@ def site_salt(repo_id: str, config: Path = Path(".staticrypt.json")) -> str:
 
 
 def ci_env(argv: list[str]) -> None:
-    """KEY=value lines for $GITHUB_ENV. PAGE is "" (site root) or "today/" ([site] path)."""
+    """KEY=value lines for $GITHUB_ENV. PAGE is "" (site root) or "today/" ([site] path); ARCHIVE_BASE and VENDOR_BASE are
+    the absolute paths of the snapshots and of the front-end files, under the site's own path ("/repo/today/archive/")."""
     ap = argparse.ArgumentParser(prog="purrfessor ci-env")
     ap.add_argument("--config", default=str(CONFIG))
     ap.add_argument("--base-url", required=True, help="the Pages URL, from actions/configure-pages")
@@ -230,6 +232,7 @@ def ci_env(argv: list[str]) -> None:
     print(f"PAGE={page}")
     print(f"PAGE_URL={base}/{page}")
     print(f"ARCHIVE_BASE={root}/{page}archive/")
+    print(f"VENDOR_BASE={root}/{page}vendor/")           # absolute, like ARCHIVE_BASE: the snapshots are one folder deeper
     print(f"HOME_URL={root + '/' if S.site.get('home') else ''}")
 
 
@@ -253,6 +256,9 @@ def main(argv: list[str] | None = None) -> None:
     elif cmd == "snapshot":
         from .snapshot import cli as snapshot
         snapshot(rest)
+    elif cmd == "vendor":
+        from .vendor import cli as vendor
+        vendor(rest)
     else:
         print(__doc__)
 

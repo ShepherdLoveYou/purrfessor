@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .i18n import JS, T
 from .icons import ICONS
+from .vendor import head_tags
 from .model import Task, as_date
 from .schedule import classes_on, classify, label, week_number
 
@@ -427,7 +428,8 @@ def freshness(now: datetime, state: dict | None, tz, t: T) -> str:
 
 def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: list[Task], announcements: list[dict],
            warnings: list[str], ai_model: str = "", brief=None, changes=None, state=None, archive=(),
-           archive_base: str = "archive/", grades=(), undated=(), home_url: str = "", from_banner: bool = True) -> str:
+           archive_base: str = "archive/", grades=(), undated=(), home_url: str = "", from_banner: bool = True,
+           vendor_base: str = "") -> str:
     t, tz, today = T(S.language), S.tz, now.date()
     holidays = {str(h) for h in S.term.get("holidays", [])}
     colors = course_colors([c["course"] for c in classes + online] + [x.course for x in tasks]
@@ -559,6 +561,8 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
     p.append(f'<footer class="text-center text-secondary small mt-4">{esc(" · ".join(foot))}<br>{built} · '
              f'<a href="https://github.com/ShepherdLoveYou/purrfessor" target="_blank" rel="noopener">{t("footer_project")}</a></footer>')
 
+    template = TEMPLATE.read_text(encoding="utf-8")
+    script_icons = sorted(set(re.findall(r'\bicon\("([a-z0-9-]+)"', template)))              # the page script draws these itself
     upcoming = []
     for i in range(8):
         upcoming += classes_on(today + timedelta(days=i), classes, holidays, tz)
@@ -572,13 +576,12 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
         "tasks": [{"id": x.id, "title": x.display_title, "course": x.course, "due": x.due.isoformat(), "url": x.url,
                    "manual": x.manual, "color": HEX[colors.get(x.course, "secondary")]} for x in pending],
         "calendar": calendar_payload(today, S.term, classes, tasks, colors, holidays, tz, t),
-        "meme": meme_data, "state": state or {},
+        "meme": meme_data, "state": state or {}, "icons": {n: ICONS[n] for n in script_icons},
     }
     page = re.sub(r"\{\{icon:([a-z0-9-]+)\}\}", lambda m: svg_icon(m.group(1)),       # before the body goes in: a title may say {{icon:x}}
-                  TEMPLATE.read_text(encoding="utf-8"))
+                  template)
     return (page.replace("{{LANG}}", t("html_lang")).replace("{{FAVICON}}", logo).replace("{{TITLE}}", esc(t("page_title", name=S.name)))
-                .replace("{{FC_LOCALE_SCRIPT}}", "" if t.lang == "en" else
-                         f'<script src="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.0/locales/{t("fc_locale")}/global.js"></script>')
+                .replace("{{ASSETS}}", head_tags(t("fc_locale"), vendor_base))
                 .replace("{{SNAP_LATEST}}", esc(t("snapshot_latest")))
                 .replace("{{BODY}}", "\n".join(p))
                 .replace("{{DATA}}", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")))

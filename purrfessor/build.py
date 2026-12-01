@@ -123,7 +123,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--archive-dates", help='JSON {"dates": [...]} of snapshots already online')
     ap.add_argument("--archive-base", default="archive/")
     ap.add_argument("--home-url", default="", help="optional link back to a home page")
+    ap.add_argument("--vendor-base", default="", help="where the page finds Tabler and FullCalendar on its own site, as an absolute "
+                    "path ('/repo/today/vendor/'); empty = the pinned jsDelivr URLs")
     args = ap.parse_args(argv)
+    if args.vendor_base and not re.match(r"(/|https://)", args.vendor_base):
+        ap.error("--vendor-base must be an absolute path or an https URL: the archive pages are one folder deeper, "
+                 "a relative path would be wrong for one of them")
 
     S = load(args.config)
     t = T(S.language)
@@ -225,7 +230,8 @@ def main(argv: list[str] | None = None) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render(now, S, classes, online, tasks, announcements, warnings, ai_model, brief=brief,
                           changes=changes, state=state, archive=archive, archive_base=args.archive_base,
-                          grades=grades, undated=undated, home_url=args.home_url, from_banner=from_banner),
+                          grades=grades, undated=undated, home_url=args.home_url, from_banner=from_banner,
+                          vendor_base=args.vendor_base),
                    encoding="utf-8")
     count = lambda src: sum(x.source == src for x in tasks)  # noqa: E731
     print(f"✓ {out} · {S.school} · {S.language} · Canvas {count('Canvas')} · from announcements {count('announcement')}"

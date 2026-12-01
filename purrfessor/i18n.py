@@ -171,14 +171,18 @@ JS = {
            "rel": ["Today", "Tomorrow"], "greet": ["Up late — get some rest", "Good morning", "Good afternoon",
                                                     "Good afternoon", "Good evening"],
            "elapsed": "{w} weeks {d} days into {year}", "freshNow": "just now", "freshAgo": "{t} ago",
-           "freshOld": "{t} ago · over {n} hours old, it may be out of date"},
+           "freshOld": "{t} ago · over {n} hours old, it may be out of date",
+           "fcFailed": "The calendar could not be loaded, so this is the week as a list (a refresh usually fixes it).",
+           "fcNothing": "No classes or deadlines this week."},
     "zh": {"d": "天", "h": "小时", "m": "分", "s": "秒", "startsIn": "{t} 后开始", "inClass": "上课中 · 还剩 {t}",
            "noMore": "这周没有更多课了", "left": "还剩 {t}", "nothingDue": "近期没有要交的 🎉",
            "due": "截止", "overdueBy": "已逾期 {t}", "unitD": ["天", "天"], "unitH": ["小时", "小时"],
            "unitM": ["分钟", "分钟"], "in": "{t}后", "live": "上课中", "ended": "已结束",
            "rel": ["今天", "明天", "后天"], "greet": ["夜深了，早点休息", "早上好", "中午好", "下午好", "晚上好"],
            "elapsed": "今年已过 {w} 周 {d} 天", "freshNow": "刚刚", "freshAgo": "{t}前",
-           "freshOld": "{t}前 · 已超过 {n} 小时，可能不是最新的"},
+           "freshOld": "{t}前 · 已超过 {n} 小时，可能不是最新的",
+           "fcFailed": "日历没有加载出来，先用列表显示这一周的安排（刷新一下通常就好了）。",
+           "fcNothing": "这一周没有课，也没有要交的。"},
 }
 
 

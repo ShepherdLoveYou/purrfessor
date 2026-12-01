@@ -284,7 +284,7 @@ def build(monkeypatch, tmp_path):
     """build(now, canvas=None, ai=None, banner=None, config=CONFIG, lang="zh", ...) → Page"""
     def run(now: datetime, canvas: FakeCanvas | None = None, ai=None, banner=None, config: str | None = CONFIG,
             lang: str = "zh", banner_fail=False, token=True, model=None, prev: Page | None = None, archive=None,
-            home_url: str = "") -> Page:
+            home_url: str = "", vendor_base: str = "") -> Page:
         canvas = canvas or FakeCanvas()
         monkeypatch.delenv("GEMINI_API_KEY", raising=False)          # tests never call a real model
         monkeypatch.setattr(ag, "default_model", lambda: model)
@@ -304,6 +304,8 @@ def build(monkeypatch, tmp_path):
         argv = ["--out", str(out), "--config", str(cfg), "--now", now.isoformat()]
         if home_url:
             argv += ["--home-url", home_url]
+        if vendor_base:
+            argv += ["--vendor-base", vendor_base]
         if prev is not None:
             (tmp_path / "prev.html").write_text(prev.html, encoding="utf-8")
             argv += ["--prev", str(tmp_path / "prev.html")]

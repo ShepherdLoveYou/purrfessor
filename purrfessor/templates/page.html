@@ -21,14 +21,9 @@
     if (q && q.addEventListener) q.addEventListener("change", apply);
   })();
 </script>
-<!-- Open-source kits: Tabler (MIT), FullCalendar (MIT); the icons are Tabler Icons (MIT), inline in the page -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.6.1/dist/css/tabler.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.0/skeleton.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.0/themes/forma/theme.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.0/themes/forma/palettes/blue.css">
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.0/all/global.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@7.1.0/themes/forma/global.js"></script>
-{{FC_LOCALE_SCRIPT}}
+<!-- Open-source kits: Tabler (MIT), FullCalendar (MIT); the icons are Tabler Icons (MIT), inline in the page.
+     Their files come from the site itself or from jsDelivr (purrfessor/vendor.py) -->
+{{ASSETS}}
 <style>
   /* Only what Tabler doesn't cover */
   /* Small coloured text. Tabler writes it in the plain palette colour on a pale wash of the same colour (2-4:1 for
@@ -175,6 +170,11 @@
   var D = { classes: [], tasks: [], calendar: { events: [] }, i18n: {} };
   try { D = JSON.parse(document.getElementById("data").textContent); } catch (e) {}
   var L = D.i18n || {}, TZ = D.tz || undefined;
+  // The icons the script draws are the page's own table (render.icon writes the same markup for the server's)
+  function icon(name, cls) {
+    var d = (D.icons || {})[name];
+    return d ? '<svg class="ti ti-' + name + (cls ? " " + cls : "") + '" viewBox="0 0 24 24" aria-hidden="true">' + d + "</svg>" : "";
+  }
   var BADGES = ["bg-red-lt", "bg-orange-lt", "bg-blue-lt", "bg-secondary-lt", "bg-green-lt"];
   var ls = null; try { ls = window.localStorage; } catch (e) {}
   function get(k) { try { return ls && ls.getItem(k); } catch (e) { return null; } }
@@ -312,6 +312,7 @@
   }
   function tick() {
     var now = Date.now();
+    startCalendar();
     renderMeme(now);
     renderFresh(now);
     regroup(now);
@@ -386,8 +387,45 @@
     document.querySelectorAll("section[id]").forEach(function (s) { io.observe(s); });
   }
 
-  var el = document.getElementById("calendar");
-  if (el && window.FullCalendar) {
+  // The calendar. FullCalendar, its theme and its language come in deferred files, so nothing above waits for them (a stalled
+  // CDN used to hold the whole page): it is started, from tick(), when they have all loaded or failed. If FullCalendar itself is
+  // missing then (or has not come after 8 seconds), this week's classes and deadlines are listed from the page's own data
+  // instead of an empty card; if it arrives after all, it replaces the list.
+  var el = document.getElementById("calendar"), calendarMade = false, calendarFrom = Date.now(),
+      files = document.querySelectorAll("script[defer][src]"), settled = 0;
+  function settle(e) { if (e.target && e.target.tagName === "SCRIPT" && e.target.defer) settled++; }
+  document.addEventListener("load", settle, true);
+  document.addEventListener("error", settle, true);        // these two events do not bubble: listen on the way down
+  function weekList() {
+    var box = document.createElement("div"), today = YMD.format(new Date()), t0 = Date.parse(today + "T00:00:00Z"),
+        monday = t0 - ((new Date(t0).getUTCDay() + 6) % 7) * 864e5, any = false,
+        names = new Intl.DateTimeFormat(D.lang === "zh" ? "zh-CN" : "en-US", { timeZone: "UTC", weekday: "short", month: "numeric", day: "numeric" }),
+        note = document.createElement("p"), events = (D.calendar && D.calendar.events) || [];
+    note.className = "text-secondary small mb-1"; note.textContent = L.fcFailed; box.appendChild(note);
+    for (var i = 0; i < 7; i++) {
+      var day = new Date(monday + i * 864e5), key = day.toISOString().slice(0, 10), head = null;
+      events.filter(function (e) { return (e.allDay ? String(e.start).slice(0, 10) : YMD.format(new Date(e.start))) === key; })
+        .sort(function (a, b) { return (b.allDay ? 1 : 0) - (a.allDay ? 1 : 0) || Date.parse(a.start) - Date.parse(b.start); })
+        .forEach(function (e) {
+          if (!head) { head = document.createElement("div"); head.className = "fw-medium mt-3" + (key === today ? " text-primary" : "");
+            head.textContent = names.format(day); box.appendChild(head); any = true; }
+          var row = document.createElement("div"), text = document.createElement(e.url ? "a" : "span");
+          row.className = "calfb-row d-flex gap-2 align-items-baseline ps-2 mt-1"; row.style.borderLeft = "3px solid " + (e.color || "currentColor");
+          row.innerHTML = (e.allDay ? icon("flag") : icon("school")) + " ";
+          text.textContent = e.allDay ? L.fcDue + " · " + e.title : hhmm(e.start) + "–" + hhmm(e.end) + " " + e.title;
+          if (e.url) { text.href = e.url; text.target = "_blank"; text.rel = "noopener"; text.className = "text-reset"; }
+          row.appendChild(text); box.appendChild(row);
+        });
+    }
+    if (!any) { var none = document.createElement("p"); none.className = "mt-3 mb-0"; none.textContent = L.fcNothing; box.appendChild(none); }
+    return box;
+  }
+  function startCalendar() {
+    if (!el || calendarMade) return;
+    var ready = settled >= files.length || Date.now() - calendarFrom > 8000;
+    if (!ready) return;
+    if (!window.FullCalendar) { if (!el.firstChild) el.appendChild(weekList()); return; }
+    calendarMade = true; el.textContent = "";
     var cal = D.calendar || {}, narrow = window.matchMedia("(max-width: 640px)").matches;
     new FullCalendar.Calendar(el, {
       locale: D.fcLocale || "en", timeZone: TZ,

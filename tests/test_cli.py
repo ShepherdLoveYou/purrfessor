@@ -162,20 +162,20 @@ def test_ci_env_site_root(tmp_path, monkeypatch, capsys):
     env, _ = ci_env(tmp_path, monkeypatch, capsys, 'preset = "ucr"\n')
     assert env == {"SALT": hashlib.sha256(b"purrfessor-123").hexdigest()[:32], "PAGE": "",
                    "PAGE_URL": "https://someone.github.io/my-today/", "ARCHIVE_BASE": "/my-today/archive/",
-                   "HOME_URL": ""}
+                   "VENDOR_BASE": "/my-today/vendor/", "HOME_URL": ""}
 
 
 def test_ci_env_subpath_with_home_link(tmp_path, monkeypatch, capsys):
     env, _ = ci_env(tmp_path, monkeypatch, capsys, '[site]\npath = "/today/"\nhome = true\n')
-    assert (env["PAGE"], env["PAGE_URL"], env["ARCHIVE_BASE"], env["HOME_URL"]) == (
-        "today/", "https://someone.github.io/my-today/today/", "/my-today/today/archive/", "/my-today/")
+    assert (env["PAGE"], env["PAGE_URL"], env["ARCHIVE_BASE"], env["VENDOR_BASE"], env["HOME_URL"]) == (
+        "today/", "https://someone.github.io/my-today/today/", "/my-today/today/archive/", "/my-today/today/vendor/", "/my-today/")
 
 
 def test_ci_env_user_site_at_domain_root(tmp_path, monkeypatch, capsys):
     env, _ = ci_env(tmp_path, monkeypatch, capsys, '[site]\npath = "today"\nhome = true\n',
                     base="https://someone.github.io")
-    assert (env["PAGE_URL"], env["ARCHIVE_BASE"], env["HOME_URL"]) == (
-        "https://someone.github.io/today/", "/today/archive/", "/")
+    assert (env["PAGE_URL"], env["ARCHIVE_BASE"], env["VENDOR_BASE"], env["HOME_URL"]) == (
+        "https://someone.github.io/today/", "/today/archive/", "/today/vendor/", "/")
 
 
 def test_ci_env_warns_when_the_dashboard_would_replace_a_home_page(tmp_path, monkeypatch, capsys):
