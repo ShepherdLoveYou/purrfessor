@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from .i18n import JS, T
+from .changelog import Entry
 from .icons import ICONS
 from .vendor import head_tags
 from .model import Task, as_date
@@ -410,6 +411,41 @@ def grades_card(grades: list[dict], colors: dict, t: T) -> str:
             f'{t("grades_aside")}</div></div><div class="list-group list-group-flush">{"".join(rows)}</div></section></div>')
 
 
+# ---------------------------------------------------------------- what's new
+
+WHATSNEW_DAYS = 14      # an entry is "new" for a device that has not seen it for this many days after the day it was written
+FRESH_SHOWN = 3         # the strip names at most this many new entries, and counts the rest
+HISTORY_SHOWN = 30      # the full list: the newest 30 entries
+TAG_BADGE = {"new": "bg-green-lt", "fix": "bg-orange-lt", "tweak": "bg-blue-lt", "infra": "bg-secondary-lt"}
+
+
+def whatsnew_card(entries: list[Entry], built: date, t: T) -> str:
+    """The changelog strip (an <aside>, not a <section>: the nav's scroll tracking watches section[id]): one quiet line, built
+    that way for everybody. The page script knows what this device has seen, and for entries it has not seen (the newest
+    FRESH_SHOWN of them, written within WHATSNEW_DAYS of the day the page was built) it shows a panel above the line that
+    says so and has a "Got it" button. Only the page's language is written. A snapshot page keeps the strip of its own day.
+    页面顶部的更新日志条：默认只有一行；有这台设备没看过的新条目时，由页面脚本在上面展开一个带“知道了”的面板。"""
+    if not entries:
+        return ""
+    shown, lang = entries[:HISTORY_SHOWN], t.lang
+    day = lambda e: f"{e.date.month}/{e.date.day}"  # noqa: E731
+    tag = lambda e: f'<span class="badge {TAG_BADGE[e.tag]}">{esc(t("wn_tag_" + e.tag))}</span>' if e.tag else ""  # noqa: E731
+    fresh = [e for e in shown if e.counts and (built - e.date).days <= WHATSNEW_DAYS][:FRESH_SHOWN]
+    titles = "".join(f'<li data-id="{e.id}">{tag(e)}<span>{esc(e.title(lang))}</span></li>' for e in fresh)
+    rows = "".join(f'<details class="wn-entry" data-id="{e.id}" data-tag="{e.tag}"><summary><span class="wn-date">{day(e)}</span>'
+                   f'{tag(e)}<span class="wn-et">{esc(e.title(lang))}</span></summary>'
+                   f'<div class="wn-text small text-secondary">{esc(e.body(lang))}</div></details>' for e in shown)
+    return (f'<aside id="whatsnew" data-built="{built.isoformat()}" data-window="{WHATSNEW_DAYS}" data-latest="{shown[0].id}" '
+            f'aria-label="{esc(t("wn_aria"))}">'
+            f'<div class="wn-fresh" hidden><div class="d-flex align-items-center gap-2"><span class="badge bg-blue">{esc(t("wn_new"))}</span>'
+            f'<b class="wn-count flex-fill"></b><button type="button" class="btn btn-sm btn-primary wn-ack">{esc(t("wn_ack"))}</button></div>'
+            f'<ul class="wn-list">{titles}</ul><div class="wn-rest text-secondary small" hidden></div></div>'
+            f'<details class="wn-hist"><summary class="wn-sum">{icon("sparkles")}<b class="wn-name">{esc(t("wn_title"))}</b>'
+            f'<span class="wn-last">{day(shown[0])} {esc(shown[0].title(lang))}</span>{icon("chevron-down", "wn-chev")}</summary>'
+            f'<div class="wn-all"><div class="wn-all-head small text-secondary">{esc(t("wn_all", n=len(entries)))}</div>{rows}</div>'
+            f'</details></aside>')
+
+
 # ---------------------------------------------------------------- page
 
 def freshness(now: datetime, state: dict | None, tz, t: T) -> str:
@@ -429,7 +465,7 @@ def freshness(now: datetime, state: dict | None, tz, t: T) -> str:
 def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: list[Task], announcements: list[dict],
            warnings: list[str], ai_model: str = "", brief=None, changes=None, state=None, archive=(),
            archive_base: str = "archive/", grades=(), undated=(), home_url: str = "", from_banner: bool = True,
-           vendor_base: str = "") -> str:
+           vendor_base: str = "", changelog=()) -> str:
     t, tz, today = T(S.language), S.tz, now.date()
     holidays = {str(h) for h in S.term.get("holidays", [])}
     colors = course_colors([c["course"] for c in classes + online] + [x.course for x in tasks]
@@ -461,6 +497,7 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
     p.append(freshness(now, state, tz, t))
     p += [f'<div class="alert alert-warning mt-3 mb-0" role="alert">{icon("alert-triangle")} {esc(w)}</div>'
           for w in warnings]
+    p.append(whatsnew_card(list(changelog), today, t))        # between the warnings and the nav: not a <section>, not .alert
     nav = [("#todo", icon("checklist"), "nav_todo"), ("#today", icon("sun"), "nav_today"), ("#grades", icon("chart-bar"), "nav_grades"),
            ("#timetable", icon("calendar-week"), "nav_timetable"), ("#news", icon("speakerphone"), "nav_news")]
     links = "".join(f'<a class="nav-link" href="{h}">{g} {t(k)}</a>' for h, g, k in nav)

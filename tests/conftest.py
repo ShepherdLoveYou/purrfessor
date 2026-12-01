@@ -281,16 +281,18 @@ def parse(html: str) -> Page:
 
 @pytest.fixture
 def build(monkeypatch, tmp_path):
-    """build(now, canvas=None, ai=None, banner=None, config=CONFIG, lang="zh", ...) → Page"""
+    """build(now, canvas=None, ai=None, banner=None, config=CONFIG, lang="zh", changelog=None, ...) → Page"""
     def run(now: datetime, canvas: FakeCanvas | None = None, ai=None, banner=None, config: str | None = CONFIG,
             lang: str = "zh", banner_fail=False, token=True, model=None, prev: Page | None = None, archive=None,
-            home_url: str = "", vendor_base: str = "") -> Page:
+            home_url: str = "", vendor_base: str = "", changelog=None) -> Page:
         canvas = canvas or FakeCanvas()
         monkeypatch.delenv("GEMINI_API_KEY", raising=False)          # tests never call a real model
         monkeypatch.setattr(ag, "default_model", lambda: model)
         monkeypatch.setattr(bt, "make_canvas", lambda S: canvas)
         monkeypatch.setattr(bn, "opener", lambda: FakeOpener(BANNER if banner is None else banner, banner_fail))
         monkeypatch.setattr(bt, "enrich", (lambda *a: ai(*a)) if callable(ai) else (lambda *a: ai))
+        if changelog is not None:                 # entries of the test's own; None = the real purrfessor/changelog.toml
+            monkeypatch.setattr(bt, "load_changelog", lambda: list(changelog))
         if token:
             monkeypatch.setenv("CANVAS_TOKEN", "test")
         else:

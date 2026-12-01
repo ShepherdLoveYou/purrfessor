@@ -1,0 +1,167 @@
+# What changed on the page itself, in words a student reads: shown in the strip at the top of the page ("What's new") and in
+# its full list. NEWEST FIRST. One entry for each change someone would notice, written in the same commit as the change.
+# 页面本身有什么变化，用学生看得懂的话写：显示在页面顶部的"更新日志"条和它的完整列表里。最新的写在最上面；
+# 每个别人会注意到的改动写一条，和改动放在同一个提交里。
+#
+#   id   YYYY-MM-DD.NN: the day it was made and a number for that day (they sort as text; a newer entry has a bigger id)
+#   tag  optional. new | fix | tweak | infra. "infra" = behind the scenes: listed in the history, but it never makes the strip
+#        say "new" (nobody can see it on the page). Without a tag an entry still counts as new.
+#   zh / en  both are required, one title and one body each; the page shows the language it was built in.
+#        Short: a title of up to 24 / 56 characters, a body of up to 140 / 260. No private names (this file is public).
+# tests/test_changelog.py checks all of this. 文件格式由 tests/test_changelog.py 检查。
+
+[[entry]]
+id = "2026-12-01.06"
+tag = "new"
+zh = { title = "页面顶部有了“更新日志”", body = "页面本身有什么变化，会在这里用一两句话告诉你。有新的会标出“新”，点“知道了”就收起来；想回头看，点开“全部更新记录”。" }
+en = { title = "A changelog at the top of the page", body = "Changes to the page itself are listed here in a sentence or two. New ones are flagged; tap \"Got it\" to fold them away, or open \"All updates\" to look back." }
+
+[[entry]]
+id = "2026-12-01.05"
+tag = "tweak"
+zh = { title = "任务行之间的空隙小了一点", body = "页面用的样式库 Tabler 升级到 1.7.5，每个任务行上下各少了 4 像素，一屏能多看到一点；颜色、字和对比度不变。" }
+en = { title = "A little less space between task rows", body = "The page's style library, Tabler, is now 1.7.5: each task row has 4 px less above and below, so a screen shows a bit more. Colours, type and contrast are the same." }
+
+[[entry]]
+id = "2026-12-01.04"
+tag = "fix"
+zh = { title = "样式和日历不再依赖外面的服务器", body = "样式和日历文件放在页面自己的网站上，国内网络不稳定时不会卡住整页；日历文件没加载出来时，会用列表显示这一周的课和截止。" }
+en = { title = "Styles and calendar no longer wait for another server", body = "The style and calendar files now come from the page's own site, so a slow network cannot hold the whole page. If the calendar still fails to load, this week's classes and deadlines are shown as a list." }
+
+[[entry]]
+id = "2026-12-01.03"
+tag = "tweak"
+zh = { title = "图标直接写在页面里", body = "以前要先下载约 500 KB 的图标字体，图标才会出现；现在图标就在页面里，第一次打开少下载约 500 KB，也不会再出现一格格空白的图标。" }
+en = { title = "Icons are part of the page", body = "The page used to download a 500 KB icon font before its icons appeared. The icons are now in the page itself: about 500 KB less on the first visit, and no empty boxes while it loads." }
+
+[[entry]]
+id = "2026-12-01.02"
+tag = "fix"
+zh = { title = "只有公告读不到时，待办不缺项", body = "公告读不到、其他数据正常时，从公告里读出的截止日期沿用上一次的，页面顶部会说明；没有 Canvas 的那一次，中文页面也会同时显示英文原标题。" }
+en = { title = "Deadlines from announcements are kept", body = "When the announcements cannot be read but everything else can, the deadlines taken from them stay as they were, and the top of the page says so. A page built without Canvas shows the original title under a translated one." }
+
+[[entry]]
+id = "2026-12-01.01"
+tag = "infra"
+zh = { title = "自动更新更稳了", body = "取回上一份页面、解密它失败时会自动重试；定时任务避开整点；加密工具的版本固定；依赖外部网络的测试不再挡住部署。" }
+en = { title = "More reliable automatic updates", body = "Fetching and decrypting the previous page is tried again after a hiccup, scheduled runs avoid the busy round minutes, the encryption tool's version is pinned, and tests that need an outside network no longer block a deploy." }
+
+[[entry]]
+id = "2026-11-27.14"
+tag = "new"
+zh = { title = "页头写明数据是什么时候读的", body = "页头下面写“数据更新于 11/27 15:11 PST · 3 小时前”，超过 8 小时会变成琥珀色，提醒这一页可能不是最新的。" }
+en = { title = "The header says when the data was read", body = "Under the header: \"Data updated 11/27 15:11 PST · 3 hours ago\". After 8 hours it turns amber, to tell you the page may be out of date." }
+
+[[entry]]
+id = "2026-11-27.13"
+tag = "fix"
+zh = { title = "出错时沿用上一次的好数据", body = "选课系统或 Canvas 读不到时，页面用上一次读到的课表、学期日期和待办，并在顶部写明是什么时候读的，不再变成“第 1 周”，也不会藏起最早的逾期作业。" }
+en = { title = "A failed read falls back on the last good data", body = "When the class registry or Canvas cannot be read, the page uses the schedule, term dates and to-dos from the last good read and says when that was. It no longer shows \"Week 1\" or hides the oldest overdue work." }
+
+[[entry]]
+id = "2026-11-27.12"
+tag = "fix"
+zh = { title = "开着页面时，过了截止的任务自动变逾期", body = "不用刷新：任务过了截止时间会自己移到“逾期未交”，三个计数跟着时钟变化；浏览器不让存数据时，打勾在这次访问里仍然有效。" }
+en = { title = "A task that passes its time moves to overdue by itself", body = "No refresh needed: when a task's time passes it moves to \"Overdue\" and the three counters follow the clock. If the browser refuses to store data, ticks still work for that visit." }
+
+[[entry]]
+id = "2026-11-27.11"
+tag = "new"
+zh = { title = "读屏和键盘更好用", body = "每个打勾框的名字里有任务、课程和截止时间，进度条有数值，每张卡片有标题；只有真的被截断的文字才能点开，键盘也能展开。" }
+en = { title = "Better for screen readers and keyboards", body = "Every tick box is named with its task, course and due time, progress bars have values and each card has a heading. Only text that is really cut off can be opened, and it opens from the keyboard too." }
+
+[[entry]]
+id = "2026-11-27.10"
+tag = "tweak"
+zh = { title = "公告预览改为正文，读出的日期要核对", body = "公告预览显示正文开头（约 600 字），不再只是问候语；从公告里读出的截止日期旁边有“请核对”标记。" }
+en = { title = "Announcement previews show the message", body = "An announcement preview shows the start of the message (about 600 characters) instead of just the greeting. A deadline read out of an announcement carries a \"please check\" badge." }
+
+[[entry]]
+id = "2026-11-27.09"
+tag = "tweak"
+zh = { title = "逾期的作业写明日期和逾期多久", body = "逾期行写“10/5 周一 12:30”和“已逾期 53 天”，一眼分清是昨晚还是上个月；任务行去掉了多余的小点，长引用最多显示两行。" }
+en = { title = "Overdue rows give the date and how long ago", body = "An overdue row reads \"Mon 10/5 12:30\" and \"overdue 53 days\", so last night and last month look different. Task rows lost a stray dot, and a long quote shows two lines." }
+
+[[entry]]
+id = "2026-11-27.08"
+tag = "tweak"
+zh = { title = "成绩卡：每门课一条进度条", body = "每门课有总成绩、得分率和一条得分率进度条，数字都保留一位小数；加分的进度条最多到 100%，总成绩不会进位成 100%；手机上每行一样高。" }
+en = { title = "Grades card: a bar for each course", body = "Each course has its total, its rate and a bar for the rate, all with one decimal. Extra credit stops at 100% in the bar, a total never rounds up to 100%, and on a phone every row is the same height." }
+
+[[entry]]
+id = "2026-11-27.07"
+tag = "fix"
+zh = { title = "周末有课或有截止时，日历显示周六周日", body = "以前周末没课，日历就藏起周六周日，周末截止的作业只在待办里有。现在周末有课，或这两周内有周末截止的作业时，周六周日都会显示。" }
+en = { title = "The calendar shows the weekend when something is on", body = "The calendar used to hide Saturday and Sunday when no class met then, so a weekend deadline was only on the to-do list. Now both days show when a class meets or a deadline falls on one in the next two weeks." }
+
+[[entry]]
+id = "2026-11-27.06"
+tag = "fix"
+zh = { title = "手机上标题一行显示，不再左右滚动", body = "页头标题不再挤成两行，顶部导航不会比屏幕宽；导航栏右边还有内容时，右边缘会渐隐，提示可以滑动。" }
+en = { title = "On a phone: one-line title, no sideways scrolling", body = "The header title no longer wraps into two lines and the nav bar is never wider than the screen. When more links are off to the right, its edge fades out to say you can swipe." }
+
+[[entry]]
+id = "2026-11-27.05"
+tag = "tweak"
+zh = { title = "小字在浅色、深色下都看得清", body = "彩色小字的对比度都在 4.5:1 以上；深色模式下日历用和卡片一样的底色、表情包调暗，页面会跟着手机的日夜模式实时切换。" }
+en = { title = "Small text reads clearly in light and dark", body = "Coloured small text now has at least 4.5:1 contrast. In dark mode the calendar uses the card's colours and the meme is dimmed, and the page follows your phone's day and night switch while it is open." }
+
+[[entry]]
+id = "2026-11-27.04"
+tag = "new"
+zh = { title = "过了截止时间还能交的，写明几点关闭", body = "有些作业过了截止时间 Canvas 仍然收，待办里会写“还能交 · 到几点关闭”（晚交可能扣分）。" }
+en = { title = "Work you can still hand in late says until when", body = "Canvas still takes some work after its due time. The to-do list now says \"Still open\" and until when it closes (late work may lose points)." }
+
+[[entry]]
+id = "2026-11-27.03"
+tag = "new"
+zh = { title = "出分了会提醒，有评语会标出来", body = "新出的成绩写在“和上次比”里（例如 Lab 5 出分了：144/150），一次出很多时只列最大的五项；老师留了评语的作业有“有评语”标记，点一下去 Canvas 看。" }
+en = { title = "New grades are announced, feedback is flagged", body = "New grades appear under \"Since last update\" (\"Lab 5 graded: 144/150\"); when many come at once the five biggest are listed. Work with a teacher's comment gets a \"Feedback\" badge that opens it in Canvas." }
+
+[[entry]]
+id = "2026-11-27.02"
+tag = "new"
+zh = { title = "没有截止日期的大作业也列出来", body = "Canvas 里没写截止日期、分值较高的作业，会折叠在待办卡片里（“还没设截止日期 · N 项”）；作业说明里写到的日期只当提示，请点开核对。" }
+en = { title = "Big work with no due date is listed too", body = "Work worth many points that Canvas lists without a due date is folded into the to-do card (\"No due date yet · N\"). A date found in its description is only a hint: open the item to check." }
+
+[[entry]]
+id = "2026-11-27.01"
+tag = "infra"
+zh = { title = "每门课的 Canvas 数据只读一次", body = "成绩、缺交和没有截止日期的作业原来各读一遍 Canvas，现在每门课只读一次，更新更快，对 Canvas 的请求也少了。" }
+en = { title = "Each course is read from Canvas once", body = "Grades, missing work and work with no due date each used to read Canvas separately. Each course is now read once and shared: faster updates and fewer requests to Canvas." }
+
+[[entry]]
+id = "2026-11-23.05"
+tag = "infra"
+zh = { title = "自动更新更稳了", body = "GitHub 偶尔会在最后一步“部署”时报错，那一次更新就没发布出来。现在会先等产物就绪，失败后自动再试一次。" }
+en = { title = "More reliable automatic updates", body = "GitHub sometimes fails at the last step, the deploy, and that update never goes live. The workflow now waits until the build is listed and retries the deploy once." }
+
+[[entry]]
+id = "2026-11-23.04"
+tag = "fix"
+zh = { title = "打勾框变大，不容易点错", body = "框本身变大，周围留出一圈只响应打勾的区域（手机上约 44 像素），手指不会再误点到作业链接。" }
+en = { title = "Bigger tick boxes, fewer mis-taps", body = "The box is bigger and wrapped in a tap area that only ticks (about 44 px on a phone), so a thumb no longer opens the assignment link by mistake." }
+
+[[entry]]
+id = "2026-11-23.03"
+tag = "tweak"
+zh = { title = "待办挪到“今天的课”上面", body = "打开页面最常看的是要交什么，所以待办列表现在排在今天的课前面，顶部导航的顺序也跟着换了。" }
+en = { title = "To-do now sits above today's classes", body = "What is due is what you open the page for, so the to-do list now comes before today's classes, and the nav bar follows the same order." }
+
+[[entry]]
+id = "2026-11-23.02"
+tag = "new"
+zh = { title = "三个计数会跟着打勾变化", body = "“今天截止”“3 天内截止”“逾期未交”不再把你打过勾的算进去，打勾时数字当场更新；历史快照页保留生成当时的数字。" }
+en = { title = "The counters follow your ticks", body = "\"Due today\", \"Due in 3 days\" and \"Overdue\" skip what you ticked and update the moment you tick. Snapshot pages keep the numbers they were built with." }
+
+[[entry]]
+id = "2026-11-23.01"
+tag = "fix"
+zh = { title = "老师批改过的作业不再算逾期", body = "课堂作业、老师直接录入分数的作业，Canvas 里没有“提交”记录，以前会一直显示逾期。现在只要批改过、而且没被标成缺交，就算已完成。" }
+en = { title = "Graded work no longer counts as overdue", body = "In-class work and grades a teacher typed in have no submission in Canvas, so they used to stay overdue. Anything graded and not marked missing now counts as done." }
+
+[[entry]]
+id = "2026-11-04.01"
+tag = "new"
+zh = { title = "每个没交的作业都能手动打勾", body = "以前只有 Canvas 之外的任务能打勾，现在每个没交的都有打勾框；Canvas 同步慢或出错时也不会一直挂着。打勾只存在这台设备上，“最近的截止”会跳过打过勾的。" }
+en = { title = "Tick off any unfinished task", body = "Before, only tasks from outside Canvas had a tick box. Now every unfinished task has one, so work Canvas has not marked yet can be cleared. The tick stays on this device and \"Next deadline\" skips it." }

@@ -113,6 +113,34 @@
      give the calendar the card's own colours (and a readable grey for its hour labels) in both themes */
   #calendar { --fc-forma-background: var(--tblr-bg-surface); --fc-forma-border: var(--tblr-border-color);
     --fc-forma-foreground: var(--tblr-body-color); --fc-forma-muted-foreground: var(--tblr-secondary-color); }
+  /* What's new: one quiet line under the header; for entries this device has not seen, a panel above it (the page script
+     shows it). The line is small and grey like the "data updated" line, and the nav below it sits closer to make room. */
+  #whatsnew { margin-top: .25rem; }
+  #whatsnew + .nav-sticky { margin-top: .25rem; }
+  .wn-sum { display: flex; align-items: center; gap: .5rem; min-height: 2rem; cursor: pointer; list-style: none;
+    color: var(--tblr-secondary-color); }
+  .wn-sum::-webkit-details-marker { display: none; }
+  .wn-sum .wn-name { font-weight: 600; flex: none; }
+  .wn-sum .wn-last { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wn-chev { transition: transform .15s; }
+  .wn-hist[open] .wn-chev { transform: rotate(180deg); }
+  .wn-sum:focus-visible, .wn-entry summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+  .wn-fresh { margin: .25rem 0 .5rem; padding: .75rem 1rem; background: var(--tblr-bg-surface); border: 1px solid var(--tblr-border-color);
+    border-left: 4px solid var(--tblr-blue); border-radius: var(--tblr-border-radius); }
+  .wn-fresh .badge.bg-blue { color: #fff; }
+  .wn-list { margin: .5rem 0 0; padding: 0; list-style: none; }
+  .wn-list li { display: flex; gap: .5rem; align-items: baseline; padding: .25rem 0; }
+  .wn-list li[hidden], .wn-rest[hidden] { display: none; }
+  .wn-ack { min-height: 2.75rem; min-width: 2.75rem; }       /* a thumb: the one control of the panel */
+  .wn-all { margin: .25rem 0 .5rem; background: var(--tblr-bg-surface); border: 1px solid var(--tblr-border-color);
+    border-radius: var(--tblr-border-radius); }
+  .wn-all-head { padding: .5rem .75rem; }
+  .wn-entry { border-top: 1px solid var(--tblr-border-color); }
+  .wn-entry summary { display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: baseline; padding: .625rem .75rem; cursor: pointer; }
+  .wn-entry .wn-date { color: var(--tblr-secondary-color); font-variant-numeric: tabular-nums; }
+  .wn-entry .wn-et { flex: 1 1 12rem; min-width: 0; }
+  .wn-text { padding: 0 .75rem .75rem; }
+  @media (prefers-reduced-motion: reduce) { .wn-chev { transition: none; } }
   .term-progress { width: 9rem; }
   .term-week { margin-bottom: .25rem; }
   .brand-logo { display: block; }
@@ -166,6 +194,23 @@
 </div>
 <script type="application/json" id="data">{{DATA}}</script>
 <script>
+// What is new on this page? Two pure functions, with no page and no storage in them (tests/test_changelog.py runs them on a table
+// of cases). entries: [{id, tag}], newest first, ids like "2026-11-23.04"; seen: what this device stored (any string, or null);
+// built: the day the page was built, "YYYY-MM-DD"; days: how long after its day an entry can still be new.
+// An entry is new when it is not "infra" (behind the scenes), is not older than the window, and is newer than `seen`. A `seen`
+// that is not an id (an old or foreign value, or nothing, or a store the browser would not open) counts as nothing seen: the window decides.
+function whatsNew(entries, seen, built, days) {
+  var ok = /^\d{4}-\d{2}-\d{2}\.\d{2}$/.test(seen || ""),
+      from = new Date(Date.parse(built + "T00:00:00Z") - days * 864e5).toISOString().slice(0, 10);
+  return entries.filter(function (e) { return e.tag !== "infra" && e.id.slice(0, 10) >= from && (!ok || e.id > seen); });
+}
+// The id "Got it" stores: the newest on the page. null when the stored one is already that or a newer one (an older page, a snapshot):
+// the stored id never goes down.
+function whatsNewAck(seen, latest) {
+  return /^\d{4}-\d{2}-\d{2}\.\d{2}$/.test(seen || "") && seen >= latest ? null : latest;
+}
+</script>
+<script>
 (function () {
   var D = { classes: [], tasks: [], calendar: { events: [] }, i18n: {} };
   try { D = JSON.parse(document.getElementById("data").textContent); } catch (e) {}
@@ -218,6 +263,30 @@
   var greet = document.getElementById("greet");
   if (greet && L.greet) { var h = new Date().getHours();
     greet.textContent = L.greet[h < 5 ? 0 : h < 11 ? 1 : h < 13 ? 2 : h < 18 ? 3 : 4]; }
+
+  // What's new. The strip is built quiet; here it learns what this device has seen. "Got it" stores the newest id of the page under
+  // one key (put() only stores "1", so setv), never a smaller one. A snapshot page is the page of its day: nothing read, nothing written.
+  var SEEN = "purrfessor-whatsnew-seen";
+  function setv(k, v) { try { ls.setItem(k, v); } catch (e) {} }
+  function renderWhatsNew() {
+    var box = document.getElementById("whatsnew"); if (!box || snap) return;
+    try {
+      var rows = [].map.call(box.querySelectorAll(".wn-entry"), function (e) { return { id: e.dataset.id, tag: e.dataset.tag }; }),
+          news = whatsNew(rows, get(SEEN), box.dataset.built, +box.dataset.window), panel = box.querySelector(".wn-fresh");
+      if (!news.length) return;
+      var ids = {}, shown = 0, rest = panel.querySelector(".wn-rest");
+      news.forEach(function (e) { ids[e.id] = true; });
+      [].forEach.call(panel.querySelectorAll(".wn-list li"), function (li) { li.hidden = !ids[li.dataset.id]; shown += li.hidden ? 0 : 1; });
+      panel.querySelector(".wn-count").textContent = fill(L.wnNew, { n: news.length });
+      rest.textContent = news.length > shown ? fill(L.wnMore, { n: news.length - shown }) : ""; rest.hidden = news.length <= shown;
+      panel.hidden = false;
+      panel.querySelector(".wn-ack").addEventListener("click", function () {
+        var id = whatsNewAck(get(SEEN), box.dataset.latest); if (id) setv(SEEN, id);
+        panel.hidden = true;
+      });
+    } catch (e) {}
+  }
+  renderWhatsNew();
 
   function setNext(id, color, big, title, url, meta, tone) {
     var el = document.getElementById(id); if (!el) return;

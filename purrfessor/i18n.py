@@ -74,6 +74,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "lock_title": "{name}'s Today · Purrfessor", "lock_instructions": "Enter the password to see today's plan",
         "lock_button": "Open", "lock_placeholder": "Password", "lock_remember": "Remember me for 30 days",
         "lock_error": "Wrong password",
+        "wn_title": "What's new", "wn_aria": "What changed on this page", "wn_new": "NEW", "wn_ack": "Got it",
+        "wn_all": "All updates · {n}", "wn_tag_new": "New", "wn_tag_fix": "Fix", "wn_tag_tweak": "Change",
+        "wn_tag_infra": "Reliability",
     },
     "zh": {
         "html_lang": "zh-CN", "fc_locale": "zh-cn", "page_title": "{name} 的今日",
@@ -135,6 +138,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "tick_title": "标记为已完成：{title}（{course}），{when} 截止", "term_progress": "学期进度：第 {n} 周，共 {total} 周",
         "lock_title": "{name} 的今日 · 喵教授", "lock_instructions": "输入口令查看今天要做的事",
         "lock_button": "打开", "lock_placeholder": "口令", "lock_remember": "30 天内记住我", "lock_error": "口令不对",
+        "wn_title": "更新日志", "wn_aria": "这个页面有什么变化", "wn_new": "新", "wn_ack": "知道了",
+        "wn_all": "全部更新记录 · {n}", "wn_tag_new": "新功能", "wn_tag_fix": "修正", "wn_tag_tweak": "调整",
+        "wn_tag_infra": "稳定性",
     },
 }
 
@@ -173,7 +179,8 @@ JS = {
            "elapsed": "{w} weeks {d} days into {year}", "freshNow": "just now", "freshAgo": "{t} ago",
            "freshOld": "{t} ago · over {n} hours old, it may be out of date",
            "fcFailed": "The calendar could not be loaded, so this is the week as a list (a refresh usually fixes it).",
-           "fcNothing": "No classes or deadlines this week."},
+           "fcNothing": "No classes or deadlines this week.",
+           "wnNew": "{n} new", "wnMore": "and {n} more"},
     "zh": {"d": "天", "h": "小时", "m": "分", "s": "秒", "startsIn": "{t} 后开始", "inClass": "上课中 · 还剩 {t}",
            "noMore": "这周没有更多课了", "left": "还剩 {t}", "nothingDue": "近期没有要交的 🎉",
            "due": "截止", "overdueBy": "已逾期 {t}", "unitD": ["天", "天"], "unitH": ["小时", "小时"],
@@ -182,7 +189,8 @@ JS = {
            "elapsed": "今年已过 {w} 周 {d} 天", "freshNow": "刚刚", "freshAgo": "{t}前",
            "freshOld": "{t}前 · 已超过 {n} 小时，可能不是最新的",
            "fcFailed": "日历没有加载出来，先用列表显示这一周的安排（刷新一下通常就好了）。",
-           "fcNothing": "这一周没有课，也没有要交的。"},
+           "fcNothing": "这一周没有课，也没有要交的。",
+           "wnNew": "有 {n} 项新更新", "wnMore": "还有 {n} 项"},
 }
 
 

@@ -18,6 +18,7 @@ from pathlib import Path
 
 from . import agent as brief_agent
 from . import banner, canvas
+from .changelog import as_of, load_safe as load_changelog
 from .config import Settings, load
 from .enrich import enrich, parse_due
 from .i18n import T
@@ -223,6 +224,11 @@ def main(argv: list[str] | None = None) -> None:
         f"; {last['brief_date']} follow-through: done {last['done']} · missed {last['missed']} · open {last['open']}"
         if last else ""))
 
+    changelog = load_changelog() if S.on("whatsnew") else []
+    if args.now:
+        changelog = as_of(changelog, now.date())             # a page built for a day in the past knows only the entries of its day
+    print(f"  · changelog: {len(changelog)} entries")
+
     archive = []
     if args.archive_dates and Path(args.archive_dates).exists():
         archive = [d for d in json.loads(Path(args.archive_dates).read_text()).get("dates", []) if d != today]
@@ -231,7 +237,7 @@ def main(argv: list[str] | None = None) -> None:
     out.write_text(render(now, S, classes, online, tasks, announcements, warnings, ai_model, brief=brief,
                           changes=changes, state=state, archive=archive, archive_base=args.archive_base,
                           grades=grades, undated=undated, home_url=args.home_url, from_banner=from_banner,
-                          vendor_base=args.vendor_base),
+                          vendor_base=args.vendor_base, changelog=changelog),
                    encoding="utf-8")
     count = lambda src: sum(x.source == src for x in tasks)  # noqa: E731
     print(f"✓ {out} · {S.school} · {S.language} · Canvas {count('Canvas')} · from announcements {count('announcement')}"
