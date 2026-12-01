@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date
+from datetime import date, timedelta
 from importlib import resources
 from pathlib import Path
 
@@ -43,10 +43,28 @@ def test_the_real_changelog_is_valid_and_has_both_languages():
     assert {e.tag for e in entries} <= {*changelog.TAGS, ""}
 
 
+def dated_in_the_future(entries: list[Entry]) -> list[str]:
+    """The ids dated after tomorrow on the real clock: a typo (2026-12-17 for 12-07). Tomorrow is allowed because the day of
+    whoever wrote the entry can be a day ahead of the runner's (UTC). The clock is the real one, not a date written into this
+    file: this test is part of the deploy gate, and a fixed bound would stop every deploy at the first entry dated after it."""
+    return [e.id for e in entries if e.date > date.today() + timedelta(days=1)]
+
+
 def test_the_real_changelog_covers_every_day_the_work_was_done_and_nothing_is_dated_in_the_future():
-    days = {e.date for e in changelog.load()}
-    assert {date(2026, 11, 4), date(2026, 11, 23), date(2026, 11, 27), date(2026, 12, 1)} <= days
-    assert max(days) <= date(2026, 12, 1)
+    entries = changelog.load()
+    assert {date(2026, 11, 4), date(2026, 11, 23), date(2026, 11, 27), date(2026, 12, 1)} <= {e.date for e in entries}
+    assert dated_in_the_future(entries) == []
+
+
+def test_an_entry_added_today_on_top_of_the_real_file_passes_the_same_checks_and_a_typo_in_the_date_does_not(tmp_path):
+    """The README tells whoever changes the template to add an entry in the same commit: the first one dated after the file was
+    written must not stop the deploy (it did, while the check had a date written into it)."""
+    today, real = date.today(), changelog.FILE.read_text(encoding="utf-8")
+    entries = changelog.load(write(tmp_path, one(id_=f"{today.isoformat()}.99") + real))
+    assert entries[0].id == f"{today.isoformat()}.99" and dated_in_the_future(entries) == []
+    ahead = f"{(today + timedelta(days=10)).isoformat()}.01"
+    assert dated_in_the_future(changelog.load(write(tmp_path, one(id_=ahead) + real))) == [ahead]
+    assert dated_in_the_future(changelog.load(write(tmp_path, one(id_=f"{(today + timedelta(days=1)).isoformat()}.01") + real))) == []
 
 
 def test_the_changelog_file_is_inside_the_package_so_that_a_plain_pip_install_ships_it():
