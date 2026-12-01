@@ -44,6 +44,13 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PYDANTIC_AI_NO_BANNER: "1"
+      # The one Staticrypt release that encrypts and decrypts (every `npx` below reads it from here). `staticrypt@3` took
+      # whatever 3.x was newest on every run, with the site password on its command line. Dependabot cannot see npx: to
+      # upgrade, check `npm view staticrypt version`, change it here, and the "Check the page opens" step tells you if it works.
+      # 加密、解密用的 Staticrypt 版本钉死在这一处（下面每个 `npx` 都从这里读）。原来的 `staticrypt@3` 每次都用当时最新的
+      # 3.x，而且口令就在它的命令行上。Dependabot 看不到 npx：要升级就先查 `npm view staticrypt version`，改这里，
+      # "Check the page opens" 那一步会告诉你新版本能不能用。
+      STATICRYPT: "staticrypt@3.5.4"
     steps:
       - uses: actions/checkout@v7
 
@@ -76,6 +83,19 @@ jobs:
           test -n "$PURRFESSOR_CONFIG" || { echo "::error::PURRFESSOR_CONFIG secret is missing — run 'purrfessor init'"; exit 1; }
           printf '%s\n' "$PURRFESSOR_CONFIG" > purrfessor.toml
 
+      # The page and its 30 snapshots are public files: anyone can try passwords on them offline, and the site password is all
+      # that protects them. Staticrypt's own warning about a short password is switched off below (--short, see why there),
+      # so it is said here. A warning only (a short password works), and neither the password nor its length is printed.
+      # 页面和 30 份快照都是公开文件，任何人都可以离线试口令，网站口令是唯一的防线。Staticrypt 自己的短口令提醒在下面被
+      # --short 关掉了（原因写在那里），所以在这里提醒。只提醒，不会失败（短口令照样能用）；口令和它的长度都不打印。
+      - name: Warn when the site password is short
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        run: |
+          if [ -n "$SITE_PASSWORD" ] && [ "${#SITE_PASSWORD}" -lt 14 ]; then
+            echo "::warning::SITE_PASSWORD has fewer than 14 characters. The encrypted page and its snapshots are public files, so anyone can try passwords on them offline: use a longer one (a few random words), then run 'gh secret set SITE_PASSWORD'."
+          fi
+
       - name: Setup Pages
         id: pages
         uses: actions/configure-pages@v6
@@ -103,7 +123,7 @@ jobs:
         run: |
           purrfessor snapshot fetch --base "$PAGE_URL" --prev-dir _prev --archive-dir "_site/${PAGE}archive"
           if [ -f _prev/index.html ]; then
-            if npx --yes staticrypt@3 _prev/index.html --decrypt -c false --salt "$SALT" -p "$SITE_PASSWORD" -d _prev/plain >/dev/null 2>&1; then
+            if npx --yes "$STATICRYPT" _prev/index.html --decrypt -c false --salt "$SALT" -p "$SITE_PASSWORD" -d _prev/plain >/dev/null 2>&1; then
               echo "previous snapshot decrypted"
             else
               echo "Could not decrypt the previous snapshot (password changed?) — skipping the comparison"
@@ -119,7 +139,12 @@ jobs:
             --archive-dates _prev/archive.json --archive-base "$ARCHIVE_BASE" --home-url "$HOME_URL"
 
       # Files in site/ (a home page, other pages…) are published as they are, next to the dashboard.
+      # --short has to stay: below 14 characters Staticrypt asks "Do you want to still want to use the shorter password? [y/N]",
+      # and with nobody to answer (checked with 3.5.4, no keyboard) it writes no page and still exits 0, so the deploy would
+      # stop a step later on a missing file. The step "Warn when the site password is short" is what tells the owner.
       # site/ 目录里的文件（主页、其他页面……）原样发布，和今日页面放在一起。
+      # --short 不能去掉：口令不到 14 个字符时 Staticrypt 会问 [y/N]，没人回答时（用 3.5.4 试过）它不生成页面、退出码还是 0，
+      # 部署会在下一步因为找不到文件而失败。短口令由"Warn when the site password is short"那一步提醒。
       - name: Encrypt and assemble site
         env:
           SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
@@ -127,7 +152,7 @@ jobs:
           test -n "$SITE_PASSWORD" || { echo "::error::SITE_PASSWORD secret is missing — run 'purrfessor init'"; exit 1; }
           if [ -d site ]; then cp -R site/. _site/; fi
           mapfile -t LOCK < <(purrfessor lock-args --config purrfessor.toml)
-          npx --yes staticrypt@3 _build/index.html -d "_site/$PAGE" -c false --salt "$SALT" \
+          npx --yes "$STATICRYPT" _build/index.html -d "_site/$PAGE" -c false --salt "$SALT" \
             -p "$SITE_PASSWORD" --short --remember 30 "${LOCK[@]}"
           touch _site/.nojekyll
           purrfessor snapshot add --site-dir "_site/$PAGE" --config purrfessor.toml --keep 30
@@ -138,7 +163,7 @@ jobs:
         env:
           SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
         run: |
-          npx --yes staticrypt@3 "_site/${PAGE}index.html" --decrypt -c false --salt "$SALT" -p "$SITE_PASSWORD" -d _check >/dev/null
+          npx --yes "$STATICRYPT" "_site/${PAGE}index.html" --decrypt -c false --salt "$SALT" -p "$SITE_PASSWORD" -d _check >/dev/null
           cmp -s _check/index.html _build/index.html || { echo "::error::the encrypted page does not decrypt back to the built page"; exit 1; }
           echo "page decrypts with the site password"
 
@@ -189,4 +214,8 @@ jobs:
     permissions:
       actions: write
     steps:
-      - uses: liskin/gh-workflow-keepalive@v1
+      # A third-party action with write access to Actions, so it is pinned to a commit, not to a tag that can be moved: this is
+      # v1.2.1 (the commit `v1` points to). Dependabot's github-actions updater moves the commit and this comment together.
+      # 第三方 action 有写 Actions 的权限，所以钉在具体的提交上，而不是可以被挪动的标签：这是 v1.2.1（`v1` 指向的提交）。
+      # Dependabot 的 github-actions 更新会把提交和这行注释一起更新。
+      - uses: liskin/gh-workflow-keepalive@f72ff1a1336129f29bf0166c0fd0ca6cf1bcb38c # v1.2.1

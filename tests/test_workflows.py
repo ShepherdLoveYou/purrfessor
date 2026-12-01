@@ -102,7 +102,9 @@ def calls(tmp_path: Path) -> list[str]:
     return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
 
 
-RESTORE_ENV = {"PAGE_URL": "https://someone.github.io/repo/today", "PAGE": "today/", "SALT": "salt", "SITE_PASSWORD": "a long password"}
+JOB_ENV = dict(re.findall(r'^      ([A-Z_]+): "([^"]*)"$', DEPLOY.split("    steps:")[0], re.M))              # what every step of the job gets
+RESTORE_ENV = {**JOB_ENV, "PAGE_URL": "https://someone.github.io/repo/today", "PAGE": "today/", "SALT": "salt",
+               "SITE_PASSWORD": "a long password"}
 FETCH_OK = "mkdir -p _prev"
 FETCH_OK_WITH_A_PAGE = "mkdir -p _prev && echo encrypted > _prev/index.html"
 
@@ -128,7 +130,7 @@ def test_a_previous_page_is_decrypted_with_the_site_password(tmp_path):
     done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": "exit 0"})
     assert done.returncode == 0 and "previous snapshot decrypted" in done.stdout
     decrypt = calls(tmp_path)[1]
-    assert "staticrypt" in decrypt and "_prev/index.html --decrypt" in decrypt and "-p a long password" in decrypt
+    assert decrypt.startswith("npx --yes staticrypt@3.5.4 _prev/index.html --decrypt") and "-p a long password" in decrypt
 
 
 @needs_bash
@@ -175,3 +177,88 @@ def test_the_comment_gives_the_clock_times_for_summer_and_for_winter():
     assert " / ".join(f"{h:02d}:{m:02d}" for h, m in run_times()) + " UTC" in comment
     assert f"{local('2026-07-01')} in summer (PDT, UTC-7)" in comment
     assert f"{local('2026-12-01')} in winter (PST, UTC-8)" in comment
+
+
+# ---------------------------------------------------------------- what the workflows install and call is pinned
+
+def test_staticrypt_is_one_exact_release_and_every_call_uses_it():
+    """`npx staticrypt@3` took whatever 3.x was newest on every run, with the site password on its command line, and Dependabot
+    cannot see npx. The release is named once (the job's env) and every call reads it from there."""
+    pins = re.findall(r'^\s+STATICRYPT: "(staticrypt@\d+\.\d+\.\d+)"$', DEPLOY, re.M)
+    assert len(pins) == 1
+    code = "\n".join(x for x in DEPLOY.splitlines() if not x.lstrip().startswith("#"))          # not the comments about it
+    calls = re.findall(r"\bnpx (.*)", code)
+    assert len(calls) == 3 and all(c.split()[:2] == ["--yes", '"$STATICRYPT"'] for c in calls), calls
+    assert re.findall(r"staticrypt@[\w.]+", code) == pins                          # no other spelling of it anywhere
+
+
+def test_an_action_from_outside_github_is_pinned_to_a_commit_with_its_release_in_a_comment():
+    """The keepalive job may write to Actions: a tag can be moved, a commit cannot. Dependabot's github-actions updater moves the
+    commit and the comment together. Actions published by GitHub itself (actions/…) keep their major tag."""
+    pinned = 0
+    for name, text in (("deploy.yml", DEPLOY), ("test.yml", TESTS_YML)):
+        for owner, ref, rest in re.findall(r"uses: ([\w.-]+)/[\w./-]+@(\S+)(.*)", text):
+            if owner == "actions":
+                continue
+            assert re.fullmatch(r"[0-9a-f]{40}", ref) and re.fullmatch(r" # v\d+\.\d+\.\d+", rest), (name, owner, ref, rest)
+            pinned += 1
+    assert pinned >= 1 and re.search(r"uses: liskin/gh-workflow-keepalive@[0-9a-f]{40} # v\d+\.\d+\.\d+$", DEPLOY, re.M)
+
+
+# ---------------------------------------------------------------- a short site password is said, not hidden
+
+SHORT = "Warn when the site password is short"
+WARNING = re.search(r'echo "(::warning::[^"]+)"', run_script(step(DEPLOY, SHORT))).group(1)
+
+
+@needs_bash
+@pytest.mark.parametrize("password", ["a", "short", "hunter2", "1234567890123", "p@ss w0rd!", "$(echo hack)", '"; exit 1; "',
+                                      "`id`", "-n", "!", "(", "*", "%s%s", "a\nb"])
+def test_a_password_under_14_characters_is_warned_about_and_never_printed(tmp_path, password):
+    done = run_step(SHORT, tmp_path, {"SITE_PASSWORD": password})
+    assert done.returncode == 0                                                   # a warning, never a failure
+    assert done.stdout.strip() == WARNING and done.stderr == ""                   # the same text for every one: no password, no length
+    assert "14 characters" in WARNING and "fewer than" in WARNING
+
+
+@needs_bash
+@pytest.mark.parametrize("password", ["12345678901234", "correct horse battery staple", "x" * 200, "$(echo hacked) and more", "- - - - - - - -"])
+def test_a_password_of_14_characters_or_more_is_not_warned_about(tmp_path, password):
+    done = run_step(SHORT, tmp_path, {"SITE_PASSWORD": password})
+    assert done.returncode == 0 and done.stdout == "" and done.stderr == ""
+
+
+@needs_bash
+def test_a_missing_password_is_left_to_the_step_that_needs_it(tmp_path):
+    """"SITE_PASSWORD secret is missing" is an error of the encrypting step; this one stays quiet and does not fail."""
+    for env in ({}, {"SITE_PASSWORD": ""}):
+        done = run_step(SHORT, tmp_path, env)
+        assert done.returncode == 0 and done.stdout == ""
+    assert "SITE_PASSWORD secret is missing" in step(DEPLOY, "Encrypt and assemble site")
+
+
+def test_only_the_steps_that_need_the_password_get_it():
+    """The warning step sees the secret, as the encrypting and decrypting steps do; no step takes it at the job level."""
+    assert "SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}" in step(DEPLOY, SHORT)
+    assert not re.search(r"^    env:\n(?:      .*\n)*      SITE_PASSWORD", DEPLOY, re.M)
+
+
+def test_short_stays_because_staticrypt_without_it_asks_a_question_nobody_can_answer():
+    """Checked with 3.5.4 in a shell with no keyboard: below 14 characters it prints "Do you want to still want to use the
+    shorter password? [y/N]", gets no answer, writes no page and still exits 0, so the deploy would stop one step later on a
+    missing file. The warning step above is what tells the owner instead."""
+    assert re.search(r'-p "\$SITE_PASSWORD" --short --remember 30', step(DEPLOY, "Encrypt and assemble site"))
+
+
+def test_the_retry_after_a_failed_deployment_is_still_wired():
+    """What the deploy had before: the first try may fail without failing the run, a pause, and one more try that does not
+    upload again. The page's address comes from whichever of the two ran."""
+    first = step(DEPLOY, "Deploy to GitHub Pages")
+    assert "id: deployment" in first and "continue-on-error: true" in first and "uses: actions/deploy-pages@" in first
+    pause = step(DEPLOY, "Pause before the retry")
+    assert "if: steps.deployment.outcome == 'failure'" in pause and "sleep 20" in pause
+    retry = step(DEPLOY, "Deploy to GitHub Pages (retry)")
+    assert "id: retry" in retry and "if: steps.deployment.outcome == 'failure'" in retry and "uses: actions/deploy-pages@" in retry
+    assert "continue-on-error" not in retry
+    assert "url: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}" in DEPLOY
+    assert DEPLOY.index("name: Wait until the artifact is listed") < DEPLOY.index("id: deployment")
