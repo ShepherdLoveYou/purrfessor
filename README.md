@@ -65,12 +65,15 @@ that uses Canvas**, and **UC Riverside** is the first built-in preset.
 | | |
 |---|---|
 | ☀️ **Today · 今天** | Today's and tomorrow's classes, with live countdowns to the next class and the next deadline.<br>今天和明天的课；离下一节课、下一个截止还有多久（实时倒计时）。 |
-| ✅ **To-do · 待办** | Everything due in the next two weeks, grouped by day; overdue and just-submitted work shown separately. Weekly tasks outside Canvas (Top Hat, homework sites…) get a checkbox you tick yourself.<br>两周内要交的作业按天分组，逾期和刚交掉的单独列出；Canvas 之外每周固定的任务（Top Hat、网上作业系统等）自己打勾。 |
+| ✅ **To-do · 待办** | Everything due in the next two weeks, grouped by day; overdue work (with the date and how long ago) and just-submitted work shown separately, and big work with no due date folded in below. Every unfinished task, in Canvas or not, has a checkbox you tick yourself (kept on this device only); "next deadline" and the counters follow it. Work the teacher has graded counts as done, work Canvas still takes late says until when, and a task whose time passes while the page is open moves to overdue by itself.<br>两周内要交的作业按天分组；逾期的写明日期和逾期多久，刚交掉的单独列出，没有截止日期的大作业折叠在下面。每个没交的任务（不管在不在 Canvas 上）都有一个自己打勾的框（只存在这台设备上），"最近的截止"和计数会跟着变。老师批改过的算已完成；过了截止时间 Canvas 还收的会写明几点关闭；页面开着时过了截止的任务会自己移到"逾期未交"。 |
 | 🗓️ **Timetable · 课程表** | A full-term calendar. Class times, rooms and instructors come from the school's class schedule; each day's deadlines sit in the top row.<br>整个学期的日历。上课时间、教室、老师从学校选课系统读取，每天最上面一行是当天的截止。 |
 | 📣 **Announcements · 公告** | Recent announcements. Deadlines mentioned in them ("survey due next Friday") become to-dos.<br>最近的公告；公告里提到的截止（如"下周五前填问卷"）会自动变成待办。 |
-| 📊 **Grades · 成绩** | The grade per course (when the instructor shows it), a points rate from graded work, missing and late counts.<br>每门课的总成绩（老师公开时）、已批改作业的得分率，以及缺交、晚交数量。 |
+| 📊 **Grades · 成绩** | The grade per course (when the instructor shows it), a points rate from graded work with a bar, missing and late counts.<br>每门课的总成绩（老师公开时）、已批改作业的得分率（带进度条），以及缺交、晚交数量。 |
 | 🧠 **Today's brief · 今日简报** | An AI agent picks what to do first and why, with a concrete first step. It checks whether yesterday's advice was followed and learns from it.<br>AI 智能体告诉你今天先做什么、为什么、第一步做什么；它还会核对昨天的建议有没有被执行，并从中总结经验。 |
-| 🔁 **Since last update · 和上次比** | New assignments, submissions, moved deadlines, withdrawn work, new announcements, timetable changes. One snapshot a day is kept for 30 days.<br>新作业、刚交的、截止改了的、被撤下的、新公告、课表变化；每天存一份快照，保留 30 天。 |
+| 🔁 **Since last update · 和上次比** | New assignments, submissions, new grades (the five biggest, "Lab 5 graded: 144/150"), moved deadlines, withdrawn work, new announcements, timetable changes. A "Feedback" badge marks work with a teacher's comment. One snapshot a day is kept for 30 days.<br>新作业、刚交的、新出的成绩（只列最大的五项，如"Lab 5 出分了：144/150"）、截止改了的、被撤下的、新公告、课表变化；有老师评语的作业有"有评语"标记。每天存一份快照，保留 30 天。 |
+| 🕒 **Data time · 数据时间** | Under the header: when Canvas was last read ("Data updated 11/27 15:11 PST · 3 hours ago"), amber after 8 hours. When Canvas or the class schedule cannot be read, the page keeps the last good schedule, term dates and to-dos, and says so at the top.<br>页头下面写数据是什么时候读的（"数据更新于 11/27 15:11 PST · 3 小时前"），超过 8 小时变琥珀色。Canvas 或选课系统读不到时，页面沿用上一次读到的课表、学期日期和待办，并在顶部说明。 |
+| 🆕 **What's new · 更新日志** | One quiet line under the header; when the page has changed since you last looked, it says so, names the newest three, and "Got it" folds it away (remembered on this device). The full list is one tap away. See [the changelog](#whatsnew).<br>页头下面一行小字；页面自从你上次看过之后有变化时，会标出"新"、列出最新的三条，点"知道了"就收起来（记在这台设备上），完整列表点一下就能展开。见[更新日志](#whatsnew)。 |
+| 📱 **Made for a phone · 为手机设计** | Phone first: a one-line title, nothing scrolls sideways, tick boxes with a 44 px tap area, dark mode that follows the system (also while the page is open), text contrast of at least 4.5:1, and names for screen readers.<br>手机优先：标题一行、不会左右滚动、打勾框的点击区域约 44 像素、深色模式跟随系统（页面开着时也会切换）、文字对比度不低于 4.5:1，读屏软件也有名字可读。 |
 | 🧙 **The wizard cat · 巫师猫** | *"Tip: in 2026, you've wasted 38 weeks"*: whole weeks since January 1, live.<br>"小提示：你已经在 2026 浪费了 38 个星期了"——从 1 月 1 日算起的整周数，实时更新。 |
 
 ---
@@ -153,6 +156,65 @@ About 10 minutes. You need a GitHub account, Python 3.11 or newer, and the [GitH
 
 ---
 
+<a id="options"></a>
+
+## 🎛️ Options / 可选开关
+
+Everything is on by default. Turn a part off in your `purrfessor.toml` (then run `purrfessor config-upload`):<br>
+默认全部开启。想关掉哪一块，在你的 `purrfessor.toml` 里改（然后运行 `purrfessor config-upload`）：
+
+```toml
+[features]
+agent = true        # today's brief by the AI agent (needs GEMINI_API_KEY) / 今日简报
+meme = true         # the wizard-cat year counter / 巫师猫表情包
+grades = true       # the grades card / 成绩卡片
+undated = true      # the folded list of big work with no due date / 折叠的"没有截止日期"列表
+# undated_min_points = 25   # only work worth at least this many points is listed / 至少多少分才列出
+translate = true    # Chinese UI only: translate assignment titles / 仅中文界面：翻译作业标题
+whatsnew = true     # the "What's new" strip under the header / 页面顶部的"更新日志"条
+```
+
+---
+
+<a id="whatsnew"></a>
+
+## 🆕 The changelog / 更新日志
+
+The strip under the header tells you what changed **on the page itself** (not in your Canvas data: that is "Since last update"). It
+is one quiet line; when there are entries this device has not seen, written within 14 days of the page's build day, it shows a *NEW* panel
+with the newest three and a **Got it** button. "Got it" stores the newest entry's id in this browser (`purrfessor-whatsnew-seen`, never a
+smaller one; a value that is not an id counts as nothing seen; with the browser's storage blocked the 14-day window decides). "behind the
+scenes" entries are listed in the full list but never make the strip say *new*. A snapshot page keeps the list of its own day and stores nothing.
+Turn it off with `whatsnew = false`.<br>
+页头下面的这一条告诉你**页面本身**有什么变化（Canvas 数据的变化在"和上次比"里）。平时只有一行；有这台设备没看过的、在页面生成当天之前 14 天内写的条目时，
+会展开一个标着"新"的面板，列出最新的三条，并有一个**知道了**按钮。点"知道了"会把最新条目的 id 记在这个浏览器里（`purrfessor-whatsnew-seen`，只增不减；
+存的值不是 id 就当没看过；浏览器不让存数据时，由 14 天的窗口决定）。"幕后"类的条目只出现在完整列表里，不会让这一条写"新"。历史快照保留它那一天的列表，不会存任何东西。
+想关掉就设 `whatsnew = false`。
+
+**For template users / 用模板的人.** The entries are in [`purrfessor/changelog.toml`](purrfessor/changelog.toml), inside the package, so
+`git pull --no-rebase upstream main` brings the entries together with the code they describe. Do not add your own entries in a copy
+that keeps pulling (both sides write at the top of the file, which conflicts), and keep private names out of it: the template is public.<br>
+条目写在 [`purrfessor/changelog.toml`](purrfessor/changelog.toml)，放在包里，所以 `git pull --no-rebase upstream main` 会把条目连同它们描述的代码一起拿到。
+会一直拉取更新的副本里不要自己加条目（两边都写在文件最上面，会冲突），也不要写私人名字：模板是公开的。
+
+**For whoever changes the template / 改模板的人.** Add one entry for each change someone would notice, newest first, **in the same commit**:<br>
+每个别人会注意到的改动写一条，最新的写在最上面，**和改动放在同一个提交里**：
+
+```toml
+[[entry]]
+id = "2026-12-01.07"      # the day and a number for that day; newer = bigger / 日期加当天的序号，越新越大
+tag = "fix"               # new | fix | tweak | infra (optional; "infra" never makes the strip say "new") / 可选
+zh = { title = "……", body = "……" }
+en = { title = "…", body = "…" }
+```
+
+A title is up to 24 (zh) / 56 (en) characters and a body up to 140 / 260; `tests/test_changelog.py` checks the format, the order, both
+languages and that the English text has no Chinese in it. A build that cannot read the file only loses the strip.<br>
+标题最多 24（中文）/ 56（英文）个字符，正文最多 140 / 260；`tests/test_changelog.py` 检查格式、顺序、两种语言，以及英文里没有汉字。
+文件读不出来时，页面只是没有这一条，其他照常。
+
+---
+
 ## 🔒 Privacy and cost / 隐私与费用
 
 - **Free.** Public repositories get unlimited GitHub Actions minutes; four runs a day take about 3 minutes each.
@@ -163,6 +225,9 @@ About 10 minutes. You need a GitHub account, Python 3.11 or newer, and the [GitH
   deploy, the workflow checks that the page decrypts back to exactly what was built.<br>
   **加密。** 页面用 [Staticrypt](https://github.com/robinmoisson/staticrypt)（AES-256）加密，在浏览器里解密。
   网址是公开的，但没有口令什么也看不到。每次发布前，工作流都会验证页面能用口令解密回原样。
+- **No third party sees you open it.** The deployed page loads its styles, calendar and icons from its own site (see
+  [front-end files](#front-end)), so no CDN learns your address or when you look.<br>
+  **没有第三方知道你打开了页面。** 部署后的页面从自己的网站加载样式、日历和图标（见[前端文件](#front-end)），没有任何 CDN 知道你的地址和打开时间。
 - **Nothing personal in the repo.** Your token, password and config live in GitHub Secrets. Workflow logs contain
   only counts, never titles or text. Snapshots live inside the encrypted page itself: no database, no commits.<br>
   **仓库里没有任何个人信息。** token、口令、配置都存在 GitHub Secrets；运行日志只记数量，不记标题和内容。
@@ -177,12 +242,15 @@ About 10 minutes. You need a GitHub account, Python 3.11 or newer, and the [GitH
 
 ---
 
+<a id="how-it-works"></a>
+
 ## ⚙️ How it works / 工作原理
 
 ```mermaid
 flowchart LR
   cron["⏰ GitHub Actions<br>4× a day · 每天 4 次"] --> test["🧪 pytest<br>fake data · 假数据"]
-  test --> prev["📥 last page · 上一份页面<br>decrypted on the runner<br>在临时机器上解密"]
+  test --> files["📦 front-end files · 前端文件<br>npm pack, on the site itself<br>放在本站，不用 CDN"]
+  files --> prev["📥 last page · 上一份页面<br>decrypted on the runner<br>在临时机器上解密"]
   canvas[("🎓 Canvas API")] --> build
   banner[("🗓️ Class schedule<br>选课系统 (Banner)")] --> build
   prev --> build["🛠️ purrfessor build"]
@@ -204,6 +272,65 @@ Failing tests block the deploy, so the live page keeps the last good version. Wh
 Gemini is down, the page is still built and shows the reason at the top.
 
 测试不通过就不部署，线上保留上一个正常的版本。Canvas、选课系统或 Gemini 出问题时，页面照常生成，并在顶部说明原因。
+
+**When it runs / 什么时候运行.** The four daily runs are at 01:43, 07:17, 13:43 and 19:17 UTC: off the round minutes on purpose,
+because GitHub starts scheduled runs late when many are queued at once, and the start of an hour is the busiest (here they started
+8 minutes to 6 hours late, 2 hours on the median). A UTC time is a different clock time in summer and in winter: for US Pacific it
+is 18:43 / 00:17 / 06:43 / 12:17 in summer (PDT) and 17:43 / 23:17 / 05:43 / 11:17 in winter (PST). For another time zone, change the four
+`cron` lines in `.github/workflows/deploy.yml` and keep the minutes off the multiples of 5. The comment above them has the same table.<br>
+每天 4 次，UTC 时间 01:43、07:17、13:43、19:17：故意不放在整点附近，因为同一时刻排队的任务多，GitHub 就会推迟启动，整点最挤（这里晚了
+8 分钟到 6 小时，中位数约 2 小时）。同一个 UTC 时间在夏令时和冬令时对应不同的钟点：美西夏令时（PDT）是 18:43 / 00:17 / 06:43 / 12:17，冬令时
+（PST）是 17:43 / 23:17 / 05:43 / 11:17。别的时区请修改 `.github/workflows/deploy.yml` 里的四行 `cron`，分钟数不要选 5 的倍数；上面的注释里有同样的对照表。
+
+**When something hiccups / 偶尔出错时.** Fetching the previous page and decrypting it are tried up to 3 times, and a deploy that GitHub
+refuses ("Deployment failed, try again later") is tried once more; a failed fetch fails the run, so a site is never published without its
+archive. Staticrypt and the keepalive action are pinned to exact versions.<br>
+取回上一份页面、解密它都最多试 3 次；GitHub 拒绝部署（"Deployment failed, try again later"）时再试一次；取回失败会让这次运行失败，所以不会发布一个没有历史归档的网站。
+Staticrypt 和 keepalive 动作都钉在确切的版本上。
+
+---
+
+<a id="front-end"></a>
+
+## 📦 Front-end files and icons / 前端文件和图标
+
+The page is plain HTML with [Tabler](https://tabler.io) (styles), [FullCalendar](https://fullcalendar.io) (the timetable) and
+[Tabler Icons](https://tabler.io/icons). It does not load any of them from a CDN once it is deployed, and a visitor makes no
+request to a third party.<br>
+页面是普通的 HTML，用 [Tabler](https://tabler.io)（样式）、[FullCalendar](https://fullcalendar.io)（课程表）和 [Tabler Icons](https://tabler.io/icons)（图标）。
+部署之后，这些都不再从 CDN 加载，访问者也不会向任何第三方发请求。
+
+- **Self-hosted.** The workflow step *Fetch the front-end files* runs `purrfessor vendor fetch`: `npm pack` at the exact versions in
+  [`purrfessor/vendor.py`](purrfessor/vendor.py), keeps only the 7 files the page needs (and FullCalendar's licence), and minifies FullCalendar (its npm package has no
+  minified file: 864 KB becomes 326 KB, as jsDelivr does on the fly, with a pinned `terser`). They are published beside the page, in
+  `<page>/vendor/<name>-<version>/`. A missing or empty file fails the run, so a page without its styles is never published; a second step
+  checks that every file the built page links to is on the site. The page links to them with an **absolute path** (`--vendor-base`, which
+  `purrfessor ci-env` prints as `VENDOR_BASE`): a snapshot is one folder deeper than the page, and a relative path would be right for only one
+  of them. Without `--vendor-base` (a local run, the tests) the page links to the same pinned jsDelivr URLs.<br>
+  **放在本站。** 工作流的 *Fetch the front-end files* 一步运行 `purrfessor vendor fetch`：按 [`purrfessor/vendor.py`](purrfessor/vendor.py)
+  里的确切版本 `npm pack`，只留页面要用的 7 个文件（和 FullCalendar 的许可证），再把 FullCalendar 压缩（它的 npm 包里没有压缩版：864 KB 压成 326 KB，jsDelivr 也是现场压缩，
+  这里用钉死版本的 `terser`），放在页面旁边的 `<页面>/vendor/<名字>-<版本>/`。缺文件或文件是空的，这次运行就失败，不会发布没有样式的页面；
+  后面还有一步检查构建出来的页面链接到的每个文件都在网站上。页面用**绝对路径**链接它们（`--vendor-base`，`purrfessor ci-env` 输出的 `VENDOR_BASE`）：
+  历史快照比页面深一层，相对路径只能对其中一个。不加 `--vendor-base`（本地运行、测试）时，页面链接到同样版本的 jsDelivr。
+- **Never held up by a file.** The scripts are deferred, so the countdowns, ticks and counters do not wait for them. If FullCalendar fails
+  to load, or has not come after 8 seconds, the timetable card lists this week's classes and deadlines instead of staying empty (and gives
+  way to the calendar if it arrives late).<br>
+  **不会被文件卡住。** 脚本是 defer 的，倒计时、打勾和计数不用等它们。FullCalendar 加载失败，或 8 秒还没到，课程表卡片会改用列表显示这一周的课和截止，
+  不会一直是空的（它晚到了就换回日历）。
+- **Icons are part of the page.** Each icon is an entry of [`purrfessor/icons.py`](purrfessor/icons.py), made by `scripts/gen_icons.py` from
+  `@tabler/icons` at a pinned version (MIT) and written into the page by `render.icon("name")`: no 504 KB icon font, no empty boxes while it
+  loads, and a misspelled name is an error when the page is built.<br>
+  **图标就在页面里。** 每个图标是 [`purrfessor/icons.py`](purrfessor/icons.py) 里的一项，由 `scripts/gen_icons.py` 从钉死版本的 `@tabler/icons`（MIT）
+  生成，用 `render.icon("名字")` 写进页面：不用下载 504 KB 的图标字体，加载时也没有空白方框，名字写错在生成页面时就报错。
+- **The trade-off.** The files now come from GitHub Pages (cached for 10 minutes) instead of a CDN (cached for a year), so a repeat visit
+  asks again; in return nothing depends on a second server. After you change a pinned version, snapshots older than the change still point
+  at the old folder, which is no longer published: they lose their styles until they age out (30 days).<br>
+  **代价。** 文件现在来自 GitHub Pages（缓存 10 分钟）而不是 CDN（缓存一年），所以再次访问要重新确认；换来的是不依赖第二个服务器。
+  改了钉死的版本之后，比这次改动更早的历史快照还指向已经不再发布的旧文件夹：它们在 30 天内过期之前会没有样式。
+- **Upgrading.** Change the version in `purrfessor/vendor.py` (Tabler 1.7.5, FullCalendar 7.1.0 and terser are pinned there) or `VERSION` in
+  `scripts/gen_icons.py`, run the tests and look at the page in light and dark. Dependabot cannot see these.<br>
+  **升级。** 改 `purrfessor/vendor.py` 里的版本（Tabler 1.7.5、FullCalendar 7.1.0 和 terser 都钉在那里），或 `scripts/gen_icons.py` 里的 `VERSION`，
+  跑测试，再在浅色和深色下看一眼页面。Dependabot 看不到这些。
 
 ---
 
@@ -268,11 +395,16 @@ mise run setup && mise run test      # or / 或者: pip install -e '.[test]' && 
 The tests use a fake Canvas, a fake Banner and a scripted model (`FunctionModel`). They step through time to cover
 the task state machine, page invariants, time-zone and DST edge cases, both languages, every agent guardrail, the
 self-improvement loop, the `init` wizard and a headless-Chrome smoke test. Dependabot proposes upgrades weekly, and
-tests run on every PR.
+tests run on every PR. The deploy gate runs `pytest -m "not network"`: tests that need the real CDN (jsDelivr) are left out of it, because a
+hiccup there once cancelled four scheduled deploys; the Tests workflow runs them (all of them on a PR, and alone on a push to a deployed copy,
+where a failure is a red mark and not a lost deploy). `python scripts/gen_icons.py --check` says whether `purrfessor/icons.py` is what the code
+needs.
 
 测试使用假 Canvas、假选课系统和脚本化的模型（`FunctionModel`），通过"时间快进"覆盖：作业状态机、页面不变量、
 时区和夏令时边界、中英两种语言、智能体的每一条护栏、自改进闭环、`init` 向导，以及无头 Chrome 冒烟测试。
-Dependabot 每周提出依赖升级，每个 PR 都会先跑测试。
+Dependabot 每周提出依赖升级，每个 PR 都会先跑测试。部署前的闸门运行 `pytest -m "not network"`：需要真的 CDN（jsDelivr）的测试不在其中，
+因为 CDN 抖一下就取消过 4 次定时部署；这些测试由 Tests 工作流运行（PR 上跑全部，推送到已部署的仓库时单独跑，失败只是一个红叉，不会丢掉一次部署）。
+`python scripts/gen_icons.py --check` 会告诉你 `purrfessor/icons.py` 是不是代码需要的那一份。
 
 ---
 
@@ -281,9 +413,10 @@ Dependabot 每周提出依赖升级，每个 PR 都会先跑测试。
 - Canvas tokens expire according to your school's policy. The page then says so: create a new token and run
   `gh secret set CANVAS_TOKEN`.<br>
   Canvas token 会按学校的规定过期。过期后页面会提示：生成新 token，然后运行 `gh secret set CANVAS_TOKEN`。
-- GitHub may delay scheduled runs at busy times. The cron times are UTC; adjust them for your time zone in
-  `.github/workflows/deploy.yml`.<br>
-  GitHub 在高峰时段可能推迟定时任务。cron 用的是 UTC 时间，别的时区请修改 `.github/workflows/deploy.yml`。
+- GitHub may delay scheduled runs at busy times (by 2 hours on the median here). The cron times are UTC and sit off the round minutes; for
+  your time zone, see [when it runs](#how-it-works) and change `.github/workflows/deploy.yml`.<br>
+  GitHub 在高峰时段可能推迟定时任务（这里中位数晚 2 小时）。cron 用的是 UTC 时间，而且避开了整点；别的时区请看上面的"什么时候运行"，并修改
+  `.github/workflows/deploy.yml`。
 - Many instructors hide course totals; the grades card then shows the points rate of graded work instead.<br>
   很多老师不公开总成绩，这时成绩卡片显示已批改作业的得分率。
 - Purrfessor isn't affiliated with Instructure, Ellucian, Google or any university.<br>
@@ -293,8 +426,8 @@ Dependabot 每周提出依赖升级，每个 PR 都会先跑测试。
 
 ## 💐 Credits / 致谢
 
-[Tabler](https://tabler.io) · [FullCalendar](https://fullcalendar.io) ·
-[Staticrypt](https://github.com/robinmoisson/staticrypt) · [PydanticAI](https://ai.pydantic.dev) ·
+[Tabler](https://tabler.io) · [Tabler Icons](https://tabler.io/icons) · [FullCalendar](https://fullcalendar.io) ·
+[Staticrypt](https://github.com/robinmoisson/staticrypt) · [terser](https://terser.org) · [PydanticAI](https://ai.pydantic.dev) ·
 [google-genai](https://github.com/googleapis/python-genai) ·
 [gh-workflow-keepalive](https://github.com/liskin/gh-workflow-keepalive) · [shields.io](https://shields.io)
 
