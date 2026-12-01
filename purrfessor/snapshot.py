@@ -102,6 +102,16 @@ def tasks_from_state(prev: dict, tz, t) -> list[Task]:
     return out
 
 
+def announcement_tasks_from_state(prev: dict, tz, t, canvas_tasks: list[Task], now: datetime) -> list[Task]:
+    """The to-dos the last build took from announcements, for a build that read the tasks but not the announcements: they
+    would be gone from the page and from the state for one build. The rules are those of canvas.announcement_tasks: the
+    deadline is still ahead, and Canvas has no task of the same course that day.
+    上一次从公告读出的待办：这次读到了任务却没读到公告时用它们顶上，规则和新读的一样（还没过期，同一天同一门课 Canvas 没有任务）。"""
+    taken = {(x.course, x.due.date()) for x in canvas_tasks}
+    return [x for x in tasks_from_state(prev, tz, t)
+            if x.source == "announcement" and x.due >= now and (x.course, x.due.date()) not in taken]
+
+
 def _plain(v):
     return v.isoformat() if isinstance(v, date) else v
 

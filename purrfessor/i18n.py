@@ -67,6 +67,8 @@ STRINGS: dict[str, dict[str, str]] = {
                               "last successful read ({when})",
         "warn_canvas_reused": "The to-do list is from the last successful read of Canvas ({when}). Anything that "
                               "changed since is not here yet; announcements and grades are missing for now",
+        "warn_news_reused": "Couldn't read the announcements: the deadlines taken from announcements are from the last "
+                            "successful read, and newer announcements are not here yet",
         "snapshot_note": "This is the snapshot from {date}; it no longer updates.", "snapshot_latest": "See the latest →",
         "tick_title": "Mark as done: {title} ({course}), due {when}", "term_progress": "Term progress: week {n} of {total}",
         "lock_title": "{name}'s Today · Purrfessor", "lock_instructions": "Enter the password to see today's plan",
@@ -128,6 +130,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "warn_banner": "没读到选课系统的课表（{err}），课表只显示配置里手填的部分",
         "warn_banner_reused": "没读到选课系统的课表（{err}），先用 {when} 最后一次读到的课表和学期日期",
         "warn_canvas_reused": "待办用的是 {when} 最后一次读到的 Canvas 数据，之后的变化这里还看不到；公告和成绩暂时没有",
+        "warn_news_reused": "公告没读到：待办里从公告读出的截止日期用的是上一次读到的，之后新发的公告这里还看不到",
         "snapshot_note": "这是 {date} 的历史快照，内容不会再更新。", "snapshot_latest": "查看最新的 →",
         "tick_title": "标记为已完成：{title}（{course}），{when} 截止", "term_progress": "学期进度：第 {n} 周，共 {total} 周",
         "lock_title": "{name} 的今日 · 喵教授", "lock_instructions": "输入口令查看今天要做的事",

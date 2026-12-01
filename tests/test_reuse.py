@@ -340,6 +340,65 @@ def test_announcements_that_cannot_be_read_are_not_reported_as_new_when_they_com
     assert "新公告" not in back.html
 
 
+def with_a_deadline(**kw) -> FakeCanvas:
+    """canvas() and an announcement that names a deadline: the page makes a to-do of it (source "announcement")."""
+    c = canvas(**kw)
+    c.announcements.append(announcement(91, 1001, "Homework news", "Homework 5 is due 12/2 at 11:59 pm.", GOOD - timedelta(hours=2)))
+    return c
+
+
+DEADLINE = "ann-91-1202"
+NEWS_LOST = "公告没读到：待办里从公告读出的截止日期用的是上一次读到的，之后新发的公告这里还看不到"
+
+
+def test_a_to_do_taken_from_an_announcement_stays_when_only_the_announcements_cannot_be_read(build):
+    """The tasks were read, the announcements were not: the deadlines read out of announcements used to vanish for a build
+    (from the page and from the state) and come back on the next good one."""
+    good = build(GOOD, with_a_deadline())
+    assert DEADLINE in good.states
+    partial = build(GOOD, NoNews(planner=canvas().planner), prev=good)
+    assert partial.states == good.states and rows(partial) == rows(good)
+    assert "Homework 5 is due 12/2" in rows(partial)[DEADLINE]                         # the quote and the "please check" badge too
+    assert partial.warnings == ["没读到 Canvas：返回 HTTP 502", NEWS_LOST]                 # said, not just there
+    g, p = good.data["state"], partial.data["state"]
+    assert p["tasks"] == g["tasks"] and p["detail"] == g["detail"]
+    back = build(LATER, with_a_deadline(), prev=partial)
+    assert 'id="changes"' not in back.html and back.states[DEADLINE] == good.states[DEADLINE]
+
+
+def test_the_deadlines_go_on_through_a_second_build_without_announcements(build):
+    good = build(GOOD, with_a_deadline())
+    first = build(GOOD + timedelta(hours=3), NoNews(planner=canvas().planner), prev=good)
+    second = build(LATER, NoNews(planner=canvas().planner), prev=first)
+    assert DEADLINE in second.states and second.warnings[-1] == NEWS_LOST
+    assert second.data["state"]["tasks"][DEADLINE] == good.data["state"]["tasks"][DEADLINE]
+
+
+def test_nothing_is_said_when_there_is_no_deadline_to_carry(build):
+    assert build(GOOD, NoNews(planner=canvas().planner)).warnings == ["没读到 Canvas：返回 HTTP 502"]                # a first run
+    good = build(GOOD, canvas())                                                                                    # no deadline in it
+    assert build(GOOD, NoNews(planner=canvas().planner), prev=good).warnings == ["没读到 Canvas：返回 HTTP 502"]
+
+
+def test_a_carried_deadline_follows_the_rules_of_a_fresh_one(build):
+    """Only while it is still ahead, and not on a day Canvas has a task of the same course (announcement_tasks drops both)."""
+    good = build(GOOD, with_a_deadline())
+    after = build(pt("2026-12-03 06:00"), NoNews(planner=canvas().planner), prev=good)
+    assert DEADLINE not in after.states and after.warnings == ["没读到 Canvas：返回 HTTP 502"]
+    covered = build(GOOD, NoNews(planner=[*canvas().planner, item(5, 1001, "Homework 5", pt("2026-12-02 23:59"))]), prev=good)
+    assert DEADLINE not in covered.states and "canvas-assignment-5" in covered.states and len(covered.warnings) == 1
+
+
+def test_the_announcements_warning_is_in_english_too(build):
+    good = build(GOOD, with_a_deadline(), lang="en")
+    partial = build(GOOD, NoNews(planner=canvas().planner), lang="en", prev=good)
+    assert DEADLINE in partial.states
+    assert [html.unescape(w) for w in partial.warnings][1:] == [
+        "Couldn't read the announcements: the deadlines taken from announcements are from the last successful read, "
+        "and newer announcements are not here yet"]
+    assert not re.search(r"[一-鿿]", partial.html.split('<script type="application/json"')[0].replace("喵教授", ""))
+
+
 def test_a_state_entry_that_cannot_be_read_is_left_out_not_a_crash(build):
     good = build(GOOD, canvas())
     broken = json.loads(json.dumps(good.data["state"]))

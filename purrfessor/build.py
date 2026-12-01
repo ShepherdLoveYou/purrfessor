@@ -24,8 +24,8 @@ from .i18n import T
 from .model import Task
 from .render import render
 from .schedule import apply_notes, classes_on, classify, label, recurring_tasks
-from .snapshot import (carry_memory, data_time, diff, load_prev_state, load_schedule, make_state, schedule_entry,
-                       tasks_from_state)
+from .snapshot import (announcement_tasks_from_state, carry_memory, data_time, diff, load_prev_state, load_schedule,
+                       make_state, schedule_entry, tasks_from_state)
 
 
 DEFAULT_SECTION_PATTERN = r"^([A-Z]+)_(\w+?)_(\d{3})_(\d{2})([WSUF])"   # for a [banner] url given without a pattern
@@ -173,6 +173,13 @@ def main(argv: list[str] | None = None) -> None:
     if stale_at:
         tasks = tasks_from_state(prev_state, S.tz, t)
         warnings.append(t("warn_canvas_reused", when=t.stamp(stale_at)))
+    elif read_tasks and not read_news and prev_state:
+        # the tasks were read but the announcements were not: the deadlines the last build took from announcements stand in
+        # (without them the page and the state lose those rows for one build; the generic warning above says nothing of it)
+        kept = announcement_tasks_from_state(prev_state, S.tz, t, tasks, now)
+        if kept:
+            tasks += kept
+            warnings.append(t("warn_news_reused"))
     tasks += recurring_tasks(now, S.recurring, S.tz)
 
     sections = set()
