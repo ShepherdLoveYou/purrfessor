@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import urllib.request
+from functools import lru_cache
 from pathlib import Path
 
 import pytest
@@ -40,9 +41,11 @@ CDN_URLS = re.findall(r'(?:href|src)="(https://[^"]+)"', PAGE_TEMPLATE.read_text
 TABLER_CSS = next(u for u in CDN_URLS if u.endswith("/tabler.min.css"))
 
 
+@lru_cache(maxsize=1)
 def cdn_reachable() -> bool:
     """A quick ping from Python, so that a machine with no network skips at once. It cannot promise that Chrome gets the
-    files too (see run_page: a layout test skips itself when a CDN file did not arrive)."""
+    files too (see run_page: a layout test skips itself when a CDN file did not arrive). Asked only when a `network` test is
+    about to run (conftest.py), so the deploy gate, which leaves those out, never waits for the CDN."""
     try:
         urllib.request.urlopen(TABLER_CSS, timeout=5).close()
         return True
@@ -50,7 +53,9 @@ def cdn_reachable() -> bool:
         return False
 
 
-needs_cdn = pytest.mark.skipif(not cdn_reachable(), reason="no network: layout tests need Tabler's real CSS")
+# A test that needs the CDN's real files: marked `network` (the deploy gate runs `pytest -m "not network"`) and skipped, by
+# conftest.pytest_runtest_setup, when the CDN cannot be reached
+needs_cdn = pytest.mark.network
 # in the page: did every CDN stylesheet and FullCalendar arrive, and does Tabler define its variables (a 200 that is not CSS)?
 CDN_LOADED = ("[].every.call(document.querySelectorAll('link[rel=stylesheet][href^=\"https:\"]'), function (l) { return !!l.sheet; })"
               " && !!window.FullCalendar && !!getComputedStyle(document.body).getPropertyValue('--tblr-body-bg').trim()")

@@ -18,6 +18,15 @@ from purrfessor import agent as ag
 from purrfessor import banner as bn
 from purrfessor import build as bt
 
+
+def pytest_runtest_setup(item):
+    """A `network` test (see pyproject.toml) needs the real CDN: with none to reach, skip it rather than fail."""
+    if item.get_closest_marker("network"):
+        from browser import cdn_reachable
+        if not cdn_reachable():
+            pytest.skip("no network: this test needs the CDN's real files")
+
+
 TZ = ZoneInfo("America/Los_Angeles")
 UTC = timezone.utc
 

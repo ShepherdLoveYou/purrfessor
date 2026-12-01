@@ -6,7 +6,7 @@ import re
 from datetime import datetime, timedelta
 
 import pytest
-from browser import CHROME, render_dom
+from browser import CHROME, hermetic, render_dom
 from conftest import FakeCanvas, announcement, item, pt
 
 
@@ -282,6 +282,21 @@ def test_no_token_and_no_config(build):
 @pytest.mark.skipif(CHROME is None, reason="no Chrome")
 @pytest.mark.parametrize("lang,loading", [("zh", "加载中…"), ("en", "Loading…")])
 def test_frontend_script_runs(build, tmp_path, lang, loading):
+    """The page script runs end to end without the CDN: the "next class / next deadline" cards are filled in. This is the
+    part of the front-end smoke test the deploy gate keeps."""
+    page = build(pt("2026-10-05 09:00"), FakeCanvas(planner=[item(14, 1001, "HW", pt("2027-06-01 23:59"))]), lang=lang)
+    dom = render_dom(hermetic(page.html), tmp_path)
+    assert "</html>" in dom
+    assert loading not in dom
+    assert 'id="fresh"' in dom and "fresh-age" in dom
+
+
+@pytest.mark.network
+@pytest.mark.skipif(CHROME is None, reason="no Chrome")
+@pytest.mark.parametrize("lang,loading", [("zh", "加载中…"), ("en", "Loading…")])
+def test_frontend_script_runs_with_the_real_cdn(build, tmp_path, lang, loading):
+    """The same with jsDelivr's real files: FullCalendar renders. It needs the network, so the deploy gate leaves it out
+    (a CDN hiccup killed four scheduled deploys); the Tests workflow runs it."""
     page = build(pt("2026-10-05 09:00"), FakeCanvas(planner=[item(14, 1001, "HW", pt("2027-06-01 23:59"))]), lang=lang)
     dom = render_dom(page.html, tmp_path)
     assert "</html>" in dom
@@ -298,7 +313,7 @@ def test_frontend_late_window_follows_the_clock(build, tmp_path):
                                  item(22, 1001, "Open for years", due, lock=pt("2099-01-01 23:59"))])
     page = build(pt("2026-10-06 12:00"), canvas)
     assert page.html.count("还能交 ·") >= 2                          # as built: both still open
-    dom = render_dom(page.html, tmp_path)
+    dom = render_dom(hermetic(page.html), tmp_path)             # the script is all it needs: no CDN
 
     def row(n):
         return re.search(rf'<div class="list-group-item task[^"]*"[^>]*data-id="canvas-assignment-{n}".*?</div></div></div>',

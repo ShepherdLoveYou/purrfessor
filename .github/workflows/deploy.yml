@@ -54,9 +54,12 @@ jobs:
         run: pip install ".[test]"
 
       # The whole state machine is tested with fake data first. Failing tests → no deploy; the live page stays as is.
-      # 先用假数据把状态机全测一遍；测试不过就不部署，线上保留上一个好的版本。
+      # Tests marked `network` need the real CDN (jsDelivr) and are left out here: a CDN hiccup on the runner cancelled
+      # four scheduled deploys (2026-10-07, 10-28, 11-05, 11-08). The Tests workflow still runs everything.
+      # 先用假数据把状态机全测一遍；测试不过就不部署，线上保留上一个好的版本。标了 `network` 的测试要用真的 CDN
+      # （jsDelivr），这里不跑：CDN 抖一下就取消过 4 次定时部署；Tests 工作流仍然跑全部。
       - name: Test
-        run: pytest
+        run: pytest -m "not network"
 
       # The personal config only ever exists on this throw-away runner. 个人配置只存在于这台临时机器上。
       - name: Write personal config
