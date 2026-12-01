@@ -85,10 +85,11 @@ needs_bash = pytest.mark.skipif(shutil.which("bash") is None, reason="no bash")
 
 def run_step(name: str, tmp_path: Path, env: dict, tools: dict | None = None) -> subprocess.CompletedProcess:
     """A step's `run:` script as GitHub runs it (bash, stop at the first failing command), in an empty folder, with the
-    tools it calls replaced by scripts that write what they were asked into $LOG. `tools` = {name: shell text}."""
+    tools it calls replaced by scripts that write what they were asked into $LOG. `tools` = {name: shell text}. `sleep` is
+    always replaced (by nothing, but it is logged): a pause between two tries must not make a test wait."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
-    for tool, body in (tools or {}).items():
+    for tool, body in {"sleep": "exit 0", **(tools or {})}.items():
         (bin_dir / tool).write_text(f"#!/bin/sh\necho \"{tool} $*\" >> \"$LOG\"\n{body}\n", encoding="utf-8")
         (bin_dir / tool).chmod(0o755)
     work = tmp_path / "work"
@@ -138,6 +139,49 @@ def test_a_page_that_cannot_be_decrypted_skips_only_the_comparison(tmp_path):
     """A changed password is not a failed fetch: the build goes on without a previous page."""
     done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": "exit 1"})
     assert done.returncode == 0 and "Could not decrypt the previous snapshot" in done.stdout
+
+
+TRY = 'n=$(cat tries 2>/dev/null || echo 0); n=$((n + 1)); echo $n > tries; echo "npm error try $n" >&2'      # counts its calls
+FLAKY = f'{TRY}; [ "$n" -ge 2 ]'            # fails once, works the second time
+BROKEN = f"{TRY}; exit 1"                   # never works (a changed password, or npm down for good)
+
+
+@needs_bash
+def test_a_decrypt_that_fails_once_is_tried_again_and_says_nothing_of_it(tmp_path):
+    """One npm hiccup used to drop the previous page: no agent memory and no last good data for the whole run."""
+    done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": FLAKY})
+    assert done.returncode == 0 and "previous snapshot decrypted" in done.stdout
+    assert [c.split()[0] for c in calls(tmp_path)] == ["purrfessor", "npx", "sleep", "npx"]
+    assert "Could not decrypt" not in done.stdout and "npm error" not in done.stdout + done.stderr      # a retried failure is not shown
+
+
+@needs_bash
+def test_a_decrypt_that_never_works_is_tried_three_times_with_short_pauses_and_shows_only_the_last_output(tmp_path):
+    done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": BROKEN})
+    assert done.returncode == 0                                                    # the build still goes on without the comparison
+    assert [c.split()[0] for c in calls(tmp_path)] == ["purrfessor", "npx", "sleep", "npx", "sleep", "npx"]
+    pauses = [int(c.split()[1]) for c in calls(tmp_path) if c.startswith("sleep")]
+    assert pauses and all(0 < p <= 15 for p in pauses) and sum(pauses) <= 30      # short: a changed password costs half a minute at most
+    assert "Could not decrypt the previous snapshot (password changed?)" in done.stdout
+    assert "npm error try 3" in done.stdout and "npm error try 1" not in done.stdout and "npm error try 2" not in done.stdout
+
+
+@needs_bash
+def test_the_output_of_a_failed_decrypt_cannot_pass_for_a_workflow_command(tmp_path):
+    """The last output is shown to find out why; a line of it that began with "::" would be run by GitHub as a command."""
+    noisy = f'{TRY}; echo "::error::injected" >&2; echo "::add-mask::x"; exit 1'
+    done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": noisy})
+    assert "injected" in done.stdout and not [x for x in (done.stdout + done.stderr).splitlines() if x.startswith("::")]
+
+
+@needs_bash
+def test_a_first_deploy_and_a_good_decrypt_never_pause(tmp_path):
+    run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": "exit 0"})
+    assert not any(c.startswith("sleep") for c in calls(tmp_path))
+    other = tmp_path / "other"
+    other.mkdir()
+    run_step("Restore last snapshot", other, RESTORE_ENV, {"purrfessor": FETCH_OK, "npx": BROKEN})
+    assert [c.split()[0] for c in calls(other)] == ["purrfessor"]                  # no page: nothing to decrypt, nothing to wait for
 
 
 # ---------------------------------------------------------------- the schedule

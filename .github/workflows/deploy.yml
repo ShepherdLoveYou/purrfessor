@@ -114,20 +114,36 @@ jobs:
       # only to compute "since last update" and carry the agent's memory.
       # `snapshot fetch` tries a hiccup again 3 times and treats a 404 as "none yet" (the first deploy). Any other failure
       # fails this step, so nothing is published: a site published after a failed fetch would have no archive and no memory.
+      # The decrypt is tried up to 3 times too (5 and 10 seconds apart): `npx` first fetches Staticrypt from npm, and one hiccup
+      # there must not cost the run its previous page (no comparison, no agent memory, and with Canvas or the registry down
+      # as well, no last good data to fall back on). A changed password fails every time and costs the 15 seconds. What a
+      # failed try printed is shown once, after the last one (each line indented: none can pass for a workflow command).
       # 快照就存在网站上：取回上一份（加密的）页面和历史归档，在这里解密，只用来算变化、传递智能体的记忆。
       # `snapshot fetch` 遇到小故障会重试 3 次，404 当作"还没有"（第一次部署）；其他失败会让这一步失败、什么都不发布：
       # 取回失败后照常发布，网站就会没有归档、智能体也失去记忆。
+      # 解密也最多试 3 次（间隔 5、10 秒）：npx 要先从 npm 取 Staticrypt，那里抖一下，这次运行就丢了上一份页面（没有对比、
+      # 没有智能体的记忆；Canvas 或选课系统也读不到时，连最后一次好数据都没有）。改过口令会每次都失败，白等 15 秒。
+      # 失败时的输出只在最后一次之后显示一遍（每行缩进，不会被当成工作流命令）。
       - name: Restore last snapshot
         env:
           SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
         run: |
           purrfessor snapshot fetch --base "$PAGE_URL" --prev-dir _prev --archive-dir "_site/${PAGE}archive"
           if [ -f _prev/index.html ]; then
-            if npx --yes "$STATICRYPT" _prev/index.html --decrypt -c false --salt "$SALT" -p "$SITE_PASSWORD" -d _prev/plain >/dev/null 2>&1; then
-              echo "previous snapshot decrypted"
-            else
-              echo "Could not decrypt the previous snapshot (password changed?) — skipping the comparison"
-            fi
+            log=$(mktemp)
+            for attempt in 1 2 3; do
+              if npx --yes "$STATICRYPT" _prev/index.html --decrypt -c false --salt "$SALT" -p "$SITE_PASSWORD" -d _prev/plain >"$log" 2>&1; then
+                echo "previous snapshot decrypted"
+                break
+              elif [ "$attempt" -lt 3 ]; then
+                echo "decrypting the previous snapshot failed (try $attempt of 3), trying again in $((attempt * 5)) s"
+                sleep $((attempt * 5))
+              else
+                rm -rf _prev/plain
+                echo "Could not decrypt the previous snapshot (password changed?) — skipping the comparison. Its last output:"
+                tail -n 15 "$log" | sed 's/^/  | /'
+              fi
+            done
           fi
 
       - name: Build
