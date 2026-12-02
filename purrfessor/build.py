@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import agent as brief_agent
-from . import banner, canvas, themes
+from . import banner, canvas, picture_card, themes
 from .changelog import as_of, load_safe as load_changelog
 from .config import Settings, load
 from .enrich import enrich, parse_due
@@ -235,14 +235,15 @@ def main(argv: list[str] | None = None) -> None:
     if args.archive_dates and Path(args.archive_dates).exists():
         archive = [d for d in json.loads(Path(args.archive_dates).read_text()).get("dates", []) if d != today]
     look = themes.prepare(S, t)
-    warnings += look.problems                    # already translated, and last: nothing earlier moves
-    print(f"  · look: {look.log}")
+    card = picture_card.prepare(S, t, look)
+    warnings += look.problems + card.problems    # already translated, and last: nothing earlier moves
+    print(f"  · look: {look.log} · picture card: {card.log}")
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render(now, S, classes, online, tasks, announcements, warnings, ai_model, brief=brief,
                           changes=changes, state=state, archive=archive, archive_base=args.archive_base,
                           grades=grades, undated=undated, home_url=args.home_url, from_banner=from_banner,
-                          vendor_base=args.vendor_base, changelog=changelog, look=look),
+                          vendor_base=args.vendor_base, changelog=changelog, look=look, card=card),
                    encoding="utf-8")
     count = lambda src: sum(x.source == src for x in tasks)  # noqa: E731
     print(f"✓ {out} · {S.school} · {S.language} · Canvas {count('Canvas')} · from announcements {count('announcement')}"

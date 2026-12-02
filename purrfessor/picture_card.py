@@ -1,0 +1,297 @@
+"""A before / after picture card next to the wizard cat: two pictures with captions, an arrow with a title and a note, a footer line with a small
+copy of a picture. Everything comes from the personal config's `[picture_card]` table; nothing here is a picture of anything.
+猫猫旁边的"前后对比"卡片：两张图加说明、一支带标题和注释的箭头、底部一行带小图的文字。全部来自个人配置里的 `[picture_card]`，这里没有任何图片。
+
+No JavaScript. Every picture is an <img> with a data: URI that pictures.load() made (a relative path in the config is read at build time and
+never reaches the page), with its own width and height, so the page never shifts; the card draws a picture at most twice its own pixels, in a
+rounded frame, and a picture of any shape works (a wide one stacks the card, a tall one is cut at 360 px). A badge is a small round label
+the page draws in a corner of the picture; the arrow is CSS and an inline chevron. Every text may be one string or {zh, en}; the English
+page never shows a text with Chinese in it. Every field is optional: a card with one picture works, a card with no usable picture is left out
+with one alert. prepare() NEVER raises; an alert holds only fixed phrases, numbers and a sanitised key, never a value of the config.
+没有 JavaScript。每张图都是 <img>，data: URI 由 pictures.load() 生成（配置里的相对路径在生成页面时读取，不会出现在页面里），带自己的宽高，
+页面不会跳动；图最多按原始像素的两倍显示，放在圆角框里，任何形状都行（横图让卡片改成竖排，竖图最高 360 像素）。角标是页面在图片角上画的小圆标签；
+箭头是 CSS 加一个内联的小箭头。每段文字可以是一个字符串或 {zh, en}；英文页面不会出现带中文的文字。每个字段都可以不写：只有一张图也行，
+没有能用的图就不显示这张卡片并给一条提示。prepare() 永远不抛异常；提示里只有固定的话、数字和清理过的设置名，不含配置里的任何值。
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import pictures, themes
+from .i18n import T
+from .themes import Notes, cut, pick, sane
+from .themes import html_escape as esc
+
+KEYS = {"title", "themes", "before", "arrow", "after", "footer"}
+PART_KEYS = {"image", "caption", "badge", "corner", "size"}
+ARROW_KEYS = {"title", "note"}
+FOOTER_KEYS = {"image", "text", "badge"}
+CORNERS = {"top-left": "pc-tl", "top-right": "pc-tr", "bottom-left": "pc-bl", "bottom-right": "pc-br"}
+SIZES = {"small": 1.0, "normal": 1.5, "large": 2.0}      # how many times its own pixels a picture is drawn at most
+LIMITS = {"title": 80, "caption": 120, "arrow_title": 60, "note": 160, "footer": 160, "badge": 6}
+LANDSCAPE = 1.2                                          # wider than this (width / height): the card stacks its pictures
+MINI = 44                                                # the footer's small copy: at most this many CSS pixels wide
+# The arrow's column: a quarter of the card, never under 4.5rem and never over 7.5rem. (minmax(4.5rem, 7.5rem) next to two fr tracks would
+# always take the 7.5rem first and leave a phone's pictures 50 px wide: a track that is not flexible is grown to its maximum before the fr ones share.)
+ARROW_COLUMN = "clamp(4.5rem,24cqw,7.5rem)"
+LABELS = {"before": "where_before", "after": "where_after", "footer": "where_footer"}
+
+CSS = """.pair{display:flex}.pair>.card{flex:1 1 auto;min-width:0}
+.pcard .card-body{display:flex;flex-direction:column;justify-content:center}
+.pc{container-type:inline-size;width:100%;max-width:40rem;margin-inline:auto}
+.pc-title{text-align:center;font-weight:600;line-height:1.35;margin-bottom:.75rem;overflow-wrap:anywhere;text-wrap:balance}
+.pc-row{display:grid;grid-template-columns:var(--cols);column-gap:.5rem;align-items:center}
+.pc-solo .pc-row{grid-template-columns:minmax(0,1fr);justify-items:center}
+.pc-fig{margin:0;min-width:0;width:100%;display:flex;flex-direction:column;align-items:center}
+.pc-frame{position:relative;width:100%;max-width:calc(var(--cap) + 2px);margin-inline:auto;border:1px solid var(--tblr-border-color,rgba(128,128,128,.35));border-radius:.75rem;overflow:hidden;background:var(--tblr-body-bg);line-height:0}
+.pc-img{display:block;width:100%;height:auto}
+:root[data-bs-theme="dark"] .pc-img{filter:brightness(.85) contrast(1.05)}
+.pc-cap{margin-top:.375rem;font-size:.8125rem;line-height:1.3;text-align:center;color:var(--tblr-secondary-color);overflow-wrap:anywhere}
+.pc-badge{position:absolute;display:grid;place-items:center;min-width:1.625rem;height:1.625rem;padding:0 .3rem;border-radius:999px;font-size:.75rem;font-weight:700;line-height:1;white-space:nowrap;color:var(--tblr-body-color);background:var(--tblr-bg-surface);border:1px solid var(--tblr-border-color,rgba(128,128,128,.35));box-shadow:0 0 0 2px var(--tblr-bg-surface,#fff)}
+.pc-tl{top:.3rem;left:.3rem}.pc-tr{top:.3rem;right:.3rem}.pc-bl{bottom:.3rem;left:.3rem}.pc-br{bottom:.3rem;right:.3rem}
+.pc-arrow{display:flex;flex-direction:column;align-items:stretch;text-align:center;color:var(--primary-ink);min-width:0}
+.pc-arrow-title{color:var(--tblr-body-color);font-weight:700;font-size:.8125rem;line-height:1.25;overflow-wrap:anywhere;text-wrap:balance}
+.pc-arrow-note{color:var(--tblr-secondary-color);font-size:.75rem;line-height:1.3;overflow-wrap:anywhere}
+.pc-arrow-line{display:flex;align-items:center;margin:.375rem 0}
+.pc-shaft{flex:1;height:3px;border-radius:2px;background:currentColor}
+.pc-head{flex:none;width:1rem;height:1rem;margin-left:-.5rem;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.pc-foot{display:flex;align-items:center;justify-content:center;gap:.625rem;margin-top:.875rem;padding-top:.75rem;border-top:1px solid var(--tblr-border-color,rgba(128,128,128,.35));font-size:.8125rem}
+.pc-foot-text{min-width:0;overflow-wrap:anywhere}
+.pc-mini{flex:none;width:100%;max-width:calc(var(--cap) + 2px)}.pc-mini-badge{min-width:.875rem;height:.875rem;padding:0 .15rem;font-size:.5rem}
+.pc-stack .pc-row{grid-template-columns:minmax(0,1fr);row-gap:.75rem;justify-items:center}
+.pc-stack .pc-arrow-line{flex-direction:column;align-self:center;height:3rem}
+.pc-stack .pc-shaft{width:3px;height:auto;flex:1}
+.pc-stack .pc-head{transform:rotate(90deg);margin:-.5rem 0 0}
+@container (max-width:17rem){.pc-row{grid-template-columns:minmax(0,1fr);row-gap:.75rem;justify-items:center}
+.pc-arrow-line{flex-direction:column;align-self:center;height:3rem}
+.pc-shaft{width:3px;height:auto;flex:1}
+.pc-head{transform:rotate(90deg);margin:-.5rem 0 0}}"""
+
+CHEVRON = '<svg class="pc-head" viewBox="0 0 12 12" focusable="false"><path d="M3 1.5 8.5 6 3 10.5"/></svg>'
+
+
+@dataclass
+class Part:
+    """One picture of the card as it will be drawn."""
+    pic: pictures.Picture
+    caption: str = ""
+    badge: str = ""
+    corner: str = "pc-tr"
+    factor: float = SIZES["normal"]
+
+    @property
+    def cap(self) -> int:
+        return pictures.display_cap(self.pic, self.factor)
+
+    def frame(self, cap: int, mini: bool = False, alt: str = "") -> str:
+        badge = f'<span class="pc-badge{" pc-mini-badge" if mini else ""} {self.corner}" aria-hidden="true">{esc(self.badge)}</span>' if self.badge else ""
+        img = f'<img class="pc-img" src="{self.pic.uri}" width="{self.pic.width}" height="{self.pic.height}" alt="{esc(alt)}" decoding="async">'
+        return f'<{"span" if mini else "div"} class="pc-frame{" pc-mini" if mini else ""}" style="--cap:{cap}px">{img}{badge}</{"span" if mini else "div"}>'
+
+    def figure(self) -> str:
+        alt = re.sub(r"\s+", " ", self.caption)
+        caption = f'<figcaption class="pc-cap" aria-hidden="true">{lines(self.caption)}</figcaption>' if self.caption else ""
+        return f'<figure class="pc-fig">{self.frame(self.cap, alt=alt)}{caption}</figure>'
+
+
+def lines(text: str) -> str:
+    """Text for a page: escaped, with a line break where the config has one."""
+    return esc(text).replace("\n", "<br>")
+
+
+@dataclass
+class Card:
+    """What the page takes from the [picture_card] settings (the defaults are no card at all)."""
+    inner: str = ""                 # <div class="card pcard">…</div>
+    allowed: list | None = None     # the themes it may be shown in (None = all of them)
+    problems: list = field(default_factory=list)
+    log: str = "not configured"
+    chars: int = 0                  # characters of picture data it adds to the page
+
+    @property
+    def ok(self) -> bool:
+        return bool(self.inner)
+
+    def column(self, paired: bool) -> str:
+        """The card in its grid column: half the row next to the cat (the cat's own column is the other half), otherwise a row of its own."""
+        if not self.inner:
+            return ""
+        return f'<div class="{"col-12 col-lg-6 pair" if paired else "col-12"}" id="pcard-col">{self.inner}</div>'
+
+    def css(self, paired: bool) -> str:
+        """The card's CSS, and when it is limited to some themes the rules that hide it in the others (and, next to the cat, give the cat
+        the whole row back). The card is always in the markup: the choice of theme is on the device, so only CSS can know it."""
+        if not self.inner:
+            return ""
+        out = [CSS]
+        if self.allowed is not None:
+            names = "".join(f':not([data-palette="{a}"])' for a in self.allowed if a != "default")
+            gate = f":root[data-palette]{names}" if "default" in self.allowed else f":root{names}"      # no attribute = the default theme
+            out.append(f"{gate} #pcard-col{{display:none}}")
+            if paired:
+                out.append(f"{gate} .pair{{flex:0 0 100%;width:100%;max-width:100%}}")
+        return "\n".join(out)
+
+
+class Reader:
+    """The settings of one build, read: its alerts, and how many texts the English page could not show."""
+
+    def __init__(self, S, t: T):
+        self.t, self.S, self.lost = t, S, 0
+        self.notes = Notes(t, shape_key="warn_card_shape")
+
+    def text(self, value, limit: int, multiline: bool = False) -> str:
+        if value is None:
+            return ""
+        if not isinstance(value, (str, dict)):
+            self.notes.wrong_shape()
+            return ""
+        got = pick(value, self.t.lang)
+        if not got and (isinstance(value, str) and value.strip() or isinstance(value, dict) and any(isinstance(v, str) and v.strip() for v in value.values())):
+            self.lost += 1                                    # there was a text, in a language this page cannot show
+        if not multiline:
+            got = re.sub(r"\s+", " ", got)
+        return cut(got, limit)
+
+    def table(self, raw, allowed: set, where: str | None = None) -> dict | None:
+        if raw is None:
+            return None
+        if not isinstance(raw, dict):
+            self.notes.wrong_shape()
+            return None
+        bad = [k for k in raw if k not in allowed]
+        if bad:
+            self.notes.add("warn_card_key", setting=sane(bad[0]))
+        return raw
+
+    def badge(self, value) -> str:
+        """The small round label: at most six characters, on one line."""
+        return self.text(value, 40)[:LIMITS["badge"]].strip()
+
+    def choice(self, value, options, where: str):
+        """`corner` / `size`: one of the words, else the standard and one alert."""
+        if value is None:
+            return None
+        if isinstance(value, str) and value.strip().lower() in options:
+            return value.strip().lower()
+        self.notes.add("warn_card_value", where=where)
+        return None
+
+    def picture(self, ref, where_key: str, limit: int = pictures.MAX_BYTES) -> pictures.Picture | None:
+        try:
+            return pictures.load(ref, getattr(self.S, "base", None) or Path.cwd(), limit)
+        except pictures.PictureError as e:
+            self.notes.add("warn_card_picture", where=self.t(where_key), why=themes.picture_why(self.t, e.code, limit))
+            return None
+
+    def part(self, raw, key: str) -> Part | None:
+        tbl = self.table(raw, PART_KEYS)
+        if tbl is None:
+            return None
+        pic = self.picture(tbl.get("image"), LABELS[key])
+        if pic is None:
+            return None
+        where = self.t(LABELS[key])
+        corner = self.choice(tbl.get("corner"), CORNERS, f"{where} / {self.t('where_corner')}")
+        size = self.choice(tbl.get("size"), SIZES, f"{where} / {self.t('where_size')}")
+        return Part(pic, self.text(tbl.get("caption"), LIMITS["caption"], True), self.badge(tbl.get("badge")),
+                    CORNERS[corner or "top-right"], SIZES[size or "normal"])
+
+
+def arrow_html(title: str, note: str) -> str:
+    head = f'<div class="pc-arrow-title">{esc(title)}</div>' if title else ""
+    tail = f'<div class="pc-arrow-note">{lines(note)}</div>' if note else ""
+    return f'<div class="pc-arrow">{head}<div class="pc-arrow-line" aria-hidden="true"><span class="pc-shaft"></span>{CHEVRON}</div>{tail}</div>'
+
+
+def build(S, t: T, look: themes.Look) -> Card:
+    if not S.on("picture_card"):
+        return Card(log="off")
+    cfg = getattr(S, "picture_card", None)
+    if cfg is None:
+        return Card()
+    rd = Reader(S, t)
+    cfg = rd.table(cfg, KEYS)
+    if cfg is None:
+        return Card(problems=rd.notes.lines, log="left out")
+    before, after = rd.part(cfg.get("before"), "before"), rd.part(cfg.get("after"), "after")
+    arrow = rd.table(cfg.get("arrow"), ARROW_KEYS) or {}
+    a_title, a_note = rd.text(arrow.get("title"), LIMITS["arrow_title"]), rd.text(arrow.get("note"), LIMITS["note"], True)
+    title = rd.text(cfg.get("title"), LIMITS["title"])
+
+    foot_raw = rd.table(cfg.get("footer"), FOOTER_KEYS)
+    foot_text, foot_pic, own_pic = "", None, False
+    if foot_raw is not None:
+        foot_text = rd.text(foot_raw.get("text"), LIMITS["footer"])
+        ref = foot_raw.get("image")
+        copy = ref.strip() if isinstance(ref, str) else None
+        if copy in ("before", "after"):
+            source = before if copy == "before" else after         # a copy of a picture the card already has: no second one in the secret
+            foot_pic = Part(source.pic, badge=source.badge, corner=source.corner) if source else None
+        elif ref is not None:
+            own = rd.picture(ref, "where_footer")
+            foot_pic, own_pic = (Part(own), True) if own else (None, False)
+        if foot_pic and foot_raw.get("badge") is not None:
+            foot_pic.badge = rd.badge(foot_raw.get("badge"))
+
+    if not (before or after or own_pic):
+        rd.notes.add("warn_card_none")
+        return Card(problems=rd.notes.lines, log="left out")
+
+    allowed = None
+    wanted = cfg.get("themes")
+    if wanted is not None:
+        if isinstance(wanted, str):
+            wanted = [wanted]
+        if isinstance(wanted, list) and all(isinstance(x, str) for x in wanted):
+            allowed = [x for i, x in enumerate(wanted) if x in look.ids and x not in wanted[:i]]
+            if not allowed:
+                rd.notes.add("warn_card_themes")
+                allowed = None
+        else:
+            rd.notes.wrong_shape()
+
+    mains = [x for x in (before, after) if x]
+    stack = any(m.pic.width / m.pic.height > LANDSCAPE for m in mains)
+    body = []
+    if title:
+        body.append(f'<div class="pc-title" id="pcard-title">{esc(title)}</div>')
+    if before or after:
+        if before and after:
+            cols = f"minmax(0,{before.cap}fr) {ARROW_COLUMN} minmax(0,{after.cap}fr)"
+            body.append(f'<div class="pc-row" style="--cols:{cols}">{before.figure()}{arrow_html(a_title, a_note)}{after.figure()}</div>')
+        else:
+            body.append(f'<div class="pc-row">{mains[0].figure()}</div>')          # an arrow between nothing is no arrow: its texts are dropped
+    if foot_pic or foot_text:
+        mini = ""
+        if foot_pic:
+            mini = foot_pic.frame(min(MINI, pictures.display_cap(foot_pic.pic, pictures.MAX_FACTOR)), mini=True)
+        words = f'<span class="pc-foot-text">{esc(foot_text)}</span>' if foot_text else ""
+        body.append(f'<div class="pc-foot">{mini}{words}</div>')
+    if rd.lost:
+        rd.notes.add("warn_card_text", n=rd.lost)
+    label = ' role="group" aria-labelledby="pcard-title"' if title else ""
+    inner = (f'<div class="card pcard" id="pcard"{label}><div class="card-body"><div class="pc{" pc-solo" if len(mains) < 2 else ""}'
+             f'{" pc-stack" if stack else ""}">{"".join(body)}</div></div></div>')
+    chars = sum(len(u) for u in re.findall(r'src="(data:[^"]+)"', inner))
+    return Card(inner, allowed, rd.notes.lines, "shown" + (f" in {len(allowed)} theme(s)" if allowed is not None else ""), chars)
+
+
+def prepare(S, t: T, look: themes.Look) -> Card:
+    """The [picture_card] settings of a build, read. NEVER raises: any trouble is an alert and no card, never a failed build.
+    读取 [picture_card] 设置。永远不抛异常：任何问题都变成一条提示和"不显示卡片"，不会让生成失败。"""
+    try:
+        card = build(S, t, look)
+        total = card.chars + look.logo_chars               # every page, and every one of the 30 snapshots, carries these characters
+        if total > pictures.PAGE_BUDGET:
+            card.problems.append(t("warn_pictures_heavy", kb=total // 1000))
+        return card
+    except Exception as e:  # noqa: BLE001 - see the docstring
+        print(f"  · picture card: not applied ({type(e).__name__})")
+        try:
+            note = t("warn_card_broken")
+        except Exception:  # noqa: BLE001
+            note = "The picture card could not be used, so it is left out."
+        return Card(problems=[note], log="left out")

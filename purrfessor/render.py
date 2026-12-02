@@ -11,7 +11,7 @@ import urllib.parse
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import themes
+from . import picture_card, themes
 from .i18n import JS, T
 from .changelog import Release
 from .icons import ICONS
@@ -237,8 +237,9 @@ def next_card(id_: str, label_: str, glyph: str, t: T) -> str:
             f'<div class="text-secondary small next-meta"></div></div></div></div>')
 
 
-def meme_card(now: datetime, t: T, tz) -> tuple[str, dict]:
-    """The wizard-cat meme: whole weeks since Jan 1 00:00 in the school's time zone; caption in the UI language."""
+def meme_card(now: datetime, t: T, tz, col: str = "col-12") -> tuple[str, dict]:
+    """The wizard-cat meme: whole weeks since Jan 1 00:00 in the school's time zone; caption in the UI language. `col` is the grid
+    column it sits in: the whole row, or half of it next to the picture card."""
     if not CAT.exists():
         return "", {}
     start, nxt = datetime(now.year, 1, 1, tzinfo=tz), datetime(now.year + 1, 1, 1, tzinfo=tz)
@@ -248,7 +249,7 @@ def meme_card(now: datetime, t: T, tz) -> tuple[str, dict]:
     img = "data:image/jpeg;base64," + base64.b64encode(CAT.read_bytes()).decode()
     line1 = esc(t("meme_line1", year="\x00")).replace("\x00", f'<span class="meme-year">{now.year}</span>')
     line2 = esc(t("meme_line2", n="\x00")).replace("\x00", f'<span class="meme-num">{weeks}</span>')
-    card = (f'<div class="col-12"><div class="card"><div class="card-body">'
+    card = (f'<div class="{col}"><div class="card"><div class="card-body">'
             f'<div class="meme meme-{t.lang} mx-auto" style="--cat:url({img})" role="img" id="meme" '
             f'aria-label="{esc(t("meme_alt", year=now.year, n=weeks))}">'
             f'<div class="meme-cap" aria-hidden="true"><div>{line1}</div><div>{line2}</div></div></div>'
@@ -503,9 +504,10 @@ def freshness(now: datetime, state: dict | None, tz, t: T) -> str:
 def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: list[Task], announcements: list[dict],
            warnings: list[str], ai_model: str = "", brief=None, changes=None, state=None, archive=(),
            archive_base: str = "archive/", grades=(), undated=(), home_url: str = "", from_banner: bool = True,
-           vendor_base: str = "", changelog=(), look=None) -> str:
+           vendor_base: str = "", changelog=(), look=None, card=None) -> str:
     t, tz, today = T(S.language), S.tz, now.date()
     look = look if look is not None else themes.prepare(S, t)         # a caller that has not read the theme settings gets them read here (the alerts are dropped)
+    card = card if card is not None else picture_card.prepare(S, t, look)
     holidays = {str(h) for h in S.term.get("holidays", [])}
     colors = course_colors([c["course"] for c in classes + online] + [x.course for x in tasks]
                            + [u["course"] for u in undated])
@@ -556,8 +558,11 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
     p.append(stat_card(icon("alert-triangle", "fs-2"), "red" if overdue else "green", len(overdue), t("stat_overdue"), "#todo", "overdue"))
     p.append(next_card("next-class", t("next_class"), icon("clock"), t))
     p.append(next_card("next-due", t("next_due"), icon("flag"), t))
-    meme_html, meme_data = meme_card(now, t, tz) if S.on("meme") else ("", {})
+    paired = S.on("meme") and CAT.exists() and card.ok      # the cat has a neighbour: both are half a row on a wide screen
+    meme_html, meme_data = meme_card(now, t, tz, "col-12 col-lg-6 pair" if paired else "col-12") if S.on("meme") else ("", {})
     p.append(meme_html)
+    if card.ok:
+        p.append(card.column(paired))               # directly after the cat: below it on a phone, beside it on a wide screen
     if brief:
         p.append(brief_card(brief, tasks, colors, state or {}, t))
     p.append(changes_card(changes or {}, colors, t))
@@ -662,4 +667,4 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
     blob = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")     # no "<" at all: "</script>" or "<!--<script>" in a title cannot end the block or confuse it
     return fill(template, {"LANG": t("html_lang"), "FAVICON": logo, "TITLE": esc(t("page_title", name=S.name)),
                            "ASSETS": head_tags(t("fc_locale"), vendor_base), "SNAP_LATEST": esc(t("snapshot_latest")),
-                           "BODY": "\n".join(p), "DATA": blob, "LOOK": themes.head(look)})
+                           "BODY": "\n".join(p), "DATA": blob, "LOOK": themes.head(look, card.css(paired))})
