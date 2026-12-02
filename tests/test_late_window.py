@@ -5,7 +5,11 @@ from __future__ import annotations
 import re
 from datetime import timedelta
 
+import pytest
+from browser import needs_cdn, needs_chrome, run_page
 from conftest import FakeCanvas, item, pt, submission_row
+
+from purrfessor.render import TEMPLATE
 
 DUE = pt("2026-11-20 23:59")                # Friday
 LOCK = pt("2026-11-22 23:59")               # Sunday: 48 h later
@@ -130,3 +134,60 @@ def test_english_has_no_chinese(build):
 def test_the_page_script_keeps_the_badge_and_note_live(build):
     page = build(DUE, FakeCanvas(planner=[item(1, 1001, "Lab 5", DUE, lock=LOCK)]))
     assert "dataset.lock" in page.html and "L.lateOpen" in page.html and page.data["i18n"]["lateOpen"] == "还能交 · {t}"
+
+
+# ---------------------------------------------------------------- the wide badge on a phone
+
+HOUR = 3600 * 1000
+LATE_ROWS = ("[].map.call(document.querySelectorAll('.task.late'), function (t) { var title = t.querySelector('.title'), main = t.querySelector('.col.min-w-0'),"
+             " badge = t.querySelector('.cd').getBoundingClientRect(), tr = title.getBoundingClientRect(), mr = main.getBoundingClientRect();"
+             " return { title: title.textContent, main: Math.round(mr.width), lines: Math.round(tr.height / parseFloat(getComputedStyle(title).lineHeight)),"
+             " under: badge.top >= tr.bottom, beside: badge.left >= mr.right - 1, left: Math.round(badge.left - mr.left),"
+             " over: document.documentElement.scrollWidth > document.documentElement.clientWidth }; })")
+
+
+def late_page(build, lang):
+    planner = [item(1, 1001, "Fall Final Project", DUE, lock=LOCK), item(2, 1001, "Fall Mid-Quarter Assignment", DUE - timedelta(days=2), lock=LOCK, points=40)]
+    return build(DUE + timedelta(hours=20), FakeCanvas(planner=planner), lang=lang)
+
+
+def test_a_row_in_its_late_window_has_the_class_that_lets_the_badge_move_under_the_title(build):
+    page = late_page(build, "en")
+    assert len(re.findall(r'class="list-group-item task late"', page.html)) == 2
+    assert 'class="list-group-item task"' not in row(page, "canvas-assignment-1")                  # (the other rows: no class)
+    before = build(DUE - timedelta(days=1), FakeCanvas(planner=[item(1, 1001, "Lab 5", DUE, lock=LOCK)]))
+    assert " late" not in re.search(r'class="(list-group-item task[^"]*)"', before.html).group(1)           # not due yet: the short countdown stays beside
+    done = build(DUE + timedelta(hours=20), FakeCanvas(planner=[item(1, 1001, "Lab 5", DUE, lock=LOCK, submitted=True)]))
+    assert 'task done"' in done.html and "task done late" not in done.html and "task late" not in done.html
+    css = re.search(r"@media \(max-width: 575\.98px\) \{(.*?)\n  \}", TEMPLATE.read_text(encoding="utf-8"), re.S).group(1)
+    assert ".task.late > .row { display: grid; grid-template-columns: auto minmax(0, 1fr); }" in css
+    assert ".task.late > .row > :last-child { grid-column: 2; justify-self: start;" in css
+
+
+@needs_chrome
+def test_the_late_class_follows_the_clock_while_the_page_is_open(build, tmp_path):
+    page = build(DUE - timedelta(days=1), FakeCanvas(planner=[item(1, 1001, "Lab 5", DUE, lock=LOCK)]))
+    probe = "document.querySelector('.task').classList.contains('late')"
+    assert run_page(page, tmp_path / "a", DUE - timedelta(days=1), probe) is False
+    assert run_page(page, tmp_path / "b", DUE - timedelta(days=1), probe, steps=[(1500, f"jump({30 * HOUR})")]) is True          # due, and still open
+    assert run_page(page, tmp_path / "c", DUE - timedelta(days=1), probe, steps=[(1500, f"jump({100 * HOUR})")]) is False        # locked for good
+
+
+@needs_chrome
+@needs_cdn
+@pytest.mark.parametrize("lang", ["zh", "en"])
+@pytest.mark.parametrize("width", [320, 360, 390])
+def test_on_a_phone_the_late_badge_goes_under_the_title_so_the_title_keeps_its_room(build, tmp_path, width, lang):
+    """"Still open · 6d 20h" is 145 px: beside the title at 360 px it left the title 114 px, three lines for "Fall Final Project" and
+    four for what came under it. Under the title, in its column, the title has all but the tick box's 44 px."""
+    got = run_page(late_page(build, lang), tmp_path, DUE + timedelta(hours=20), LATE_ROWS, size=(width, 900), cdn=True)
+    assert len(got) == 2
+    for r in got:
+        assert r["main"] >= width - 110 and r["lines"] == 1 and r["under"] and not r["beside"] and r["left"] <= 12 and not r["over"], (width, lang, r)
+
+
+@needs_chrome
+@needs_cdn
+def test_on_a_wide_screen_the_late_badge_stays_beside_the_title(build, tmp_path):
+    got = run_page(late_page(build, "en"), tmp_path, DUE + timedelta(hours=20), LATE_ROWS, size=(800, 900), cdn=True)
+    assert len(got) == 2 and all(r["beside"] for r in got), got                                   # right of the title's column, as before

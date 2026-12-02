@@ -174,6 +174,10 @@
   .meme-foot { max-width: 560px; }
   @media (max-width: 575.98px) {
     .cd { min-width: 4.5rem; } .page-title { font-size: 1.5rem; } .tick { width: 1.75rem; height: 1.75rem; }
+    /* A badge as wide as "Still open · 6d 20h" (145 px) took the title's room: at 360 px "Fall Final Project" had 114 px and wrapped
+       into three lines. For work in its late window the badge goes under the title instead, in the title's column. */
+    .task.late > .row { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+    .task.late > .row > :last-child { grid-column: 2; justify-self: start; margin-top: .25rem; }
     /* The title keeps its line: the week and its bar go on one line of their own under it … */
     .page-header .term-col { width: 100%; display: flex; align-items: center; gap: .75rem; }
     .term-week { margin: 0; white-space: nowrap; }
@@ -404,6 +408,7 @@ function whatsNewAck(seen, latest) {
     document.querySelectorAll(".task[data-due]:not(.done)").forEach(function (li) {
       var ms = new Date(li.dataset.due) - now, b = li.querySelector(".cd"), note = li.querySelector(".lock-note"),
           open = li.dataset.lock ? new Date(li.dataset.lock) - now : -1;   // time left to hand it in late
+      li.classList.toggle("late", ms < 0 && open > 0);          // the wide late-window badge goes under the title on a phone (CSS)
       if (b) {
         if (ms < 0 && open > 0) { b.textContent = fill(L.lateOpen, { t: fmt(open) }); setBadge(b, "bg-orange-lt"); }
         else { b.textContent = ms < 0 ? fill(L.overdueBy, { t: ago(ms) }) : fmt(ms); setBadge(b, badgeFor(ms)); }

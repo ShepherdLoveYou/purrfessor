@@ -161,10 +161,11 @@ def task_html(task: Task, now: datetime, colors: dict, t: T, state: str = "") ->
     else:
         badge = f'<span class="badge {URGENCY_BADGE[urgency(elapsed(task.due, now))]} cd">{esc(t.countdown(elapsed(task.due, now)))}</span>'
     lock = f' data-lock="{window.isoformat()}"' if window else ""
+    late = " late" if window and task.due <= now and not task.done else ""      # the wide "Still open · 6d 20h" badge: under the title on a phone
     manual = ' data-manual="1"' if task.manual else ""     # not on Canvas: the page script never calls it overdue
     lock_note = (f'<div class="text-secondary small mt-1 lock-note">{icon("lock-open")} '
                  f'{esc(t("late_until", when=t.when(window)))}</div>' if window else "")
-    return (f'<div class="list-group-item task{" done" if task.done else ""}" data-due="{task.due.isoformat()}" '
+    return (f'<div class="list-group-item task{" done" if task.done else ""}{late}" data-due="{task.due.isoformat()}" '
             f'data-id="{esc(task.id)}" data-state="{state}"{lock}{manual}>'
             f'<div class="row align-items-center g-3"><div class="col-auto">{lead}</div>'
             f'<div class="col min-w-0"><div class="fw-medium title">{link(task.display_title, task.url)}</div>{original}'
