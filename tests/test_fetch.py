@@ -94,6 +94,38 @@ def test_a_snapshot_the_manifest_lists_but_the_site_does_not_have_is_left_out(tm
     assert not (tmp_path / "archive" / "2026-10-04.html").exists()
 
 
+def test_a_page_with_no_list_of_snapshots_is_asked_again_then_warned_about_and_deploys(tmp_path, capsys):
+    """index.html answers and archive/index.json 404s: either a site from before the archive (the one deploy that starts it, which must
+    not be blocked) or a CDN that is wrong about a file that is there (the next deploy would publish a 1-snapshot archive and drop
+    the others). Nothing here can tell them apart, so: ask again twice, then say it loudly, and go on."""
+    site, pauses = Site({"archive/index.json": 404}), []
+    run(tmp_path, site, pauses)
+    out = capsys.readouterr().out
+    assert site.count("archive/index.json") == 3 and pauses == [2, 6]
+    assert json.loads((tmp_path / "_prev" / "archive.json").read_text()) == {"dates": []}
+    assert "::warning::The published page has no list of snapshots" in out and "archive starts over" in out
+    assert "previous page: found · archived snapshots: 0" in out
+
+
+def test_a_list_of_snapshots_that_404s_once_beside_a_page_is_used_when_it_comes(tmp_path, capsys):
+    site, pauses = Site({"archive/index.json": [404, MANIFEST]}), []
+    run(tmp_path, site, pauses)
+    assert pauses == [2] and site.count("archive/index.json") == 2
+    assert json.loads((tmp_path / "_prev" / "archive.json").read_text()) == {"dates": ["2026-10-05", "2026-10-04"]}
+    assert "::warning::" not in capsys.readouterr().out
+
+
+def test_no_page_and_no_list_is_the_first_deploy_and_neither_waits_nor_warns(tmp_path, capsys):
+    site, pauses = Site({"index.html": 404, "archive/index.json": 404}), []
+    run(tmp_path, site, pauses)
+    assert pauses == [] and site.count("archive/index.json") == 1 and "::warning::" not in capsys.readouterr().out
+
+
+def test_the_command_still_succeeds_for_a_site_from_before_the_archive(tmp_path, monkeypatch, capsys):
+    cli(tmp_path, monkeypatch, Site({"archive/index.json": 404}))
+    assert "::warning::" in capsys.readouterr().out and (tmp_path / "_prev" / "index.html").exists()
+
+
 # ---------------------------------------------------------------- a hiccup is tried again
 
 HICCUPS = [503, 502, 500, 429, 408, urllib.error.URLError("dns lookup failed"), TimeoutError("timed out"),

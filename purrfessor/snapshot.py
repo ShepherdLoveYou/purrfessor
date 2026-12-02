@@ -10,8 +10,9 @@ CLI (used by GitHub Actions):
   python -m purrfessor.snapshot fetch --base URL --prev-dir _prev --archive-dir _site/archive
   python -m purrfessor.snapshot add   --site-dir _site --date 2026-09-29 --keep 30
 `fetch` tries a hiccup again 3 times; a 404 is "none yet" (the first deploy); any other failure exits with status 1, so
-that the workflow stops before it publishes a site without its archive. `fetch` 遇到小故障会重试 3 次；404 表示还没有；
-其他失败以状态 1 退出，工作流就不会发布一个没有归档的网站。
+that the workflow stops before it publishes a site without its archive. A page with no list of snapshots is asked for again and
+then warned about, not failed (a site from before the archive could never deploy again). `fetch` 遇到小故障会重试 3 次；404 表示
+还没有；其他失败以状态 1 退出，工作流就不会发布一个没有归档的网站。有页面却没有快照列表：再问两次，仍没有就醒目地警告，不让它失败。
 """
 from __future__ import annotations
 
@@ -278,6 +279,7 @@ def load_prev_state(path: str | None) -> dict | None:
 # ---------- online archive: fetch, add, prune ----------
 
 RETRIES, PAUSES = 3, (2, 6, 18)     # a fetch that failed is tried again this many times, after waiting this many seconds
+MANIFEST_PAUSES = (2, 6)            # the list of snapshots, 404 beside a page that is there: asked for again after these pauses
 
 
 class FetchError(RuntimeError):
@@ -327,6 +329,17 @@ def fetch(base: str, prev_dir: Path, archive_dir: Path, opener=None, sleep=None)
     if page:
         (prev_dir / "index.html").write_bytes(page)
     manifest = _get(f"{base}/archive/index.json", opener, sleep)
+    for pause in MANIFEST_PAUSES if page and manifest is None else ():
+        # A page but no list of snapshots. A deploy writes both, so this is a site older than the archive (it must still be able to
+        # deploy: it is how the archive starts) or a CDN that answered 404 for a file that is there: ask again before deciding
+        print(f"  · {base}/archive/index.json: 404 beside a page that is there; asking again in {pause} s")
+        (sleep or time.sleep)(pause)
+        manifest = _get(f"{base}/archive/index.json", opener, sleep)
+        if manifest is not None:
+            break
+    if page and manifest is None:
+        print("::warning::The published page has no list of snapshots (archive/index.json answers 404), so the archive starts over with "
+              "today's snapshot. Expected only once, for a site that had no archive yet; if it had one, this deploy replaces it.")
     dates = json.loads(manifest).get("dates", []) if manifest else []
     kept = []
     for d in dates:
