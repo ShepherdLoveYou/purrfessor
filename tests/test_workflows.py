@@ -6,8 +6,10 @@ from __future__ import annotations
 import ast
 import os
 import re
+import shlex
 import shutil
 import subprocess
+import sys
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
@@ -43,9 +45,13 @@ def run_script(block: str) -> str:
 
 # ---------------------------------------------------------------- the deploy gate and the network tests
 
-def test_the_deploy_gate_leaves_out_the_tests_that_need_the_cdn():
-    """A jsDelivr hiccup on the runner cancelled four scheduled deploys (2026-10-07, 10-28, 11-05, 11-08)."""
-    assert run_script(step(DEPLOY, "Test")) == 'pytest -m "not network"'
+GATE = 'pytest -m "not network and not template"'
+
+
+def test_the_deploy_gate_leaves_out_the_tests_that_need_the_cdn_and_the_template_s_own():
+    """A jsDelivr hiccup on the runner cancelled four scheduled deploys (2026-10-07, 10-28, 11-05, 11-08). The `template` ones
+    read the cron lines and the comment above them, which a copy changes for its time zone (see the schedule below)."""
+    assert run_script(step(DEPLOY, "Test")) == GATE
 
 
 def commands_of_the_tests_workflow(event: str, enabled: str) -> list[str]:
@@ -63,12 +69,22 @@ def test_the_template_and_a_copy_that_does_not_deploy_run_every_test_on_every_ev
     assert commands_of_the_tests_workflow(event, enabled) == ["pytest"]
 
 
-def test_a_deployed_copy_runs_every_test_on_a_pull_request_and_a_manual_run_and_the_ones_the_deploy_leaves_out_on_a_push():
+def test_a_deployed_copy_runs_all_but_the_template_s_tests_on_a_pull_request_and_a_manual_run_and_the_network_ones_on_a_push():
     """On a push the Deploy workflow runs the gate, which leaves out the `network` tests: they ran nowhere there. They now run
-    here, alone (a red mark on this workflow, not a lost deploy), and together the two cover the whole suite."""
-    assert commands_of_the_tests_workflow("pull_request", "true") == ["pytest"] and commands_of_the_tests_workflow("workflow_dispatch", "true") == ["pytest"]
+    here, alone (a red mark on this workflow, not a lost deploy), and together the two cover the whole suite but the `template`
+    tests, which only the template runs."""
+    for event in ("pull_request", "workflow_dispatch"):
+        assert commands_of_the_tests_workflow(event, "true") == ['pytest -m "not template"']
     assert commands_of_the_tests_workflow("push", "true") == ["pytest -m network"]
-    assert run_script(step(DEPLOY, "Test")) == 'pytest -m "not network"'
+    assert run_script(step(DEPLOY, "Test")) == GATE
+
+
+def test_the_workflows_and_the_marker_leave_out_the_same_tests():
+    """What a deployed copy skips is named once in each place that decides it: the gate and the Tests workflow say `template`,
+    and pyproject.toml registers it, so that a typo in a marker is not a test that silently runs (or not) everywhere."""
+    assert "not template" in " ".join(commands_of_the_tests_workflow("pull_request", "true"))
+    markers = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["pytest"]["ini_options"]["markers"]
+    assert {m.split(":")[0] for m in markers} == {"network", "template"}
 
 
 def test_the_network_marker_is_registered():
@@ -220,6 +236,7 @@ def comment_above_the_cron_lines() -> str:
     return m.group(1)
 
 
+@pytest.mark.template
 def test_four_runs_a_day_spread_over_the_day():
     runs = run_times()
     assert len(runs) == 4 and len({h for h, _ in runs}) == 4
@@ -227,12 +244,14 @@ def test_four_runs_a_day_spread_over_the_day():
     assert sum(gaps) == 1440 and min(gaps) >= 5 * 60                             # no two runs less than 5 hours apart
 
 
+@pytest.mark.template
 def test_the_runs_are_off_the_marks_where_every_other_schedule_starts():
     """GitHub starts scheduled runs late when many are queued for the same minute: :00 and :05 started up to 6 hours late
     (median 136 minutes). Nothing on a multiple of five."""
     assert all(m % 5 for _, m in run_times()), run_times()
 
 
+@pytest.mark.template
 def test_the_comment_gives_the_clock_times_for_summer_and_for_winter():
     """01:43 UTC is 18:43 in summer and 17:43 in winter: the old comment gave the summer times only, and since November they
     were an hour off. The times in the comment are computed here from the cron lines."""
@@ -244,6 +263,54 @@ def test_the_comment_gives_the_clock_times_for_summer_and_for_winter():
     assert " / ".join(f"{h:02d}:{m:02d}" for h, m in run_times()) + " UTC" in comment
     assert f"{local('2026-07-01')} in summer (PDT, UTC-7)" in comment
     assert f"{local('2026-12-01')} in winter (PST, UTC-8)" in comment
+
+
+def test_every_test_that_reads_the_schedule_is_marked_template():
+    """The README tells whoever uses the template to change the cron lines (and the comment) for their time zone. A test that
+    reads them (through run_times or comment_above_the_cron_lines) would stop their deploy at the first change unless the gate
+    leaves it out: this finds them, so a new one cannot forget the marker. A test that reads the file some other way is found by
+    the one below, which changes the schedule and runs the gate."""
+    unmarked, marked = [], 0
+    for path in sorted((ROOT / "tests").glob("test_*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in ast.walk(tree):
+            if not (isinstance(fn, ast.FunctionDef) and fn.name.startswith("test")):
+                continue
+            reads = any(isinstance(n, ast.Name) and n.id in {"run_times", "comment_above_the_cron_lines"} for n in ast.walk(fn))
+            is_marked = "mark.template" in " ".join(ast.unparse(d) for d in fn.decorator_list)
+            marked += reads and is_marked
+            if reads and not is_marked:
+                unmarked.append(f"{path.name}::{fn.name}")
+    assert not unmarked, unmarked
+    assert marked == 3                                # the scan sees the tests it is about
+
+
+@pytest.mark.template
+@pytest.mark.parametrize("change", ["hours moved", "two runs", "comment says nothing"])
+def test_a_copy_that_changes_its_schedule_still_passes_the_deploy_gate(tmp_path, change):
+    """What a template user does after reading the README, as it was found: the cron hours moved by 3 and nothing else failed one
+    test (the comment's Pacific table), a comment rewritten as a correct Eastern table failed it too, and two cron lines failed
+    the four-runs one. The gate's own command is run on a copy of the repository's tests and workflows, with the file changed."""
+    if os.environ.get("PURRFESSOR_GATE_COPY"):          # the copy runs this file too: if its gate did not leave this test out, it must not start another
+        pytest.skip("the run inside the copy")
+    for name in (".github", "tests", "pyproject.toml"):
+        src = ROOT / name
+        shutil.copytree(src, tmp_path / name, ignore=shutil.ignore_patterns("__pycache__")) if src.is_dir() else shutil.copy(src, tmp_path / name)
+    deploy = tmp_path / ".github" / "workflows" / "deploy.yml"
+    text = deploy.read_text(encoding="utf-8")
+    if change == "hours moved":
+        text = re.sub(r'- cron: "(\d+) (\d+) \* \* \*"', lambda m: f'- cron: "{m.group(1)} {(int(m.group(2)) + 3) % 24} * * *"', text)
+    elif change == "two runs":
+        text = re.sub(r'^\s+- cron: "(?:17 7|17 19) \* \* \*"\n', "", text, flags=re.M)
+    else:
+        text = re.sub(r"^  schedule:\n(?:\s+#.*\n)+", "  schedule:\n", text, flags=re.M)
+    deploy.write_text(text, encoding="utf-8")
+    assert text != (ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
+    gate = run_script(step(DEPLOY, "Test"))                                            # whatever the workflow really runs
+    cmd = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-p", "no:warnings", *shlex.split(gate)[1:], "tests/test_workflows.py"]
+    done = subprocess.run(cmd, cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(ROOT), "PURRFESSOR_GATE_COPY": "1"}, capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stdout[-1500:]
+    assert "passed" in done.stdout and "deselected" in done.stdout                        # the three schedule tests were left out, not lost
 
 
 # ---------------------------------------------------------------- what the workflows install and call is pinned

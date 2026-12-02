@@ -53,7 +53,7 @@ def cdn_reachable() -> bool:
         return False
 
 
-# A test that needs the CDN's real files: marked `network` (the deploy gate runs `pytest -m "not network"`) and skipped, by
+# A test that needs the CDN's real files: marked `network` (the deploy gate runs `pytest -m "not network and not template"`) and skipped, by
 # conftest.pytest_runtest_setup, when the CDN cannot be reached
 needs_cdn = pytest.mark.network
 # in the page: did every CDN stylesheet and FullCalendar arrive, and does Tabler define its variables (a 200 that is not CSS)?

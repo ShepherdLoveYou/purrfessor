@@ -38,7 +38,14 @@ packages = ["purrfessor"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-# `network` = needs files from the real CDN (jsDelivr). The deploy gate runs `pytest -m "not network"`: a CDN hiccup on the
-# runner cancelled four scheduled deploys (2026-10-07, 10-28, 11-05, 11-08). The Tests workflow runs them (on a push to a
+# `network` = needs files from the real CDN (jsDelivr). The deploy gate runs `pytest -m "not network and not template"`: a CDN hiccup
+# on the runner cancelled four scheduled deploys (2026-10-07, 10-28, 11-05, 11-08). The Tests workflow runs them (on a push to a
 # deployed copy it runs only these).
-markers = ['network: needs the real CDN (jsDelivr): the deploy gate leaves these out (pytest -m "not network")']
+# `template` = a rule about a file that a copy is meant to change, kept for the template's own sake (the cron lines in deploy.yml
+# and the comment above them: README tells you to change them for your time zone). The gate leaves these out, so changing the
+# file cannot stop your deploy, and so does the Tests workflow of a deployed copy; the template runs them. `pytest -m "not
+# template"` is what a deployed copy runs.
+markers = [
+  'network: needs the real CDN (jsDelivr): the deploy gate leaves these out (pytest -m "not network")',
+  'template: a rule about a file a copy changes (the schedule): only the template runs it (pytest -m "not template")',
+]

@@ -285,10 +285,14 @@ Gemini is down, the page is still built and shows the reason at the top.
 because GitHub starts scheduled runs late when many are queued at once, and the start of an hour is the busiest (here they started
 8 minutes to 6 hours late, 2 hours on the median). A UTC time is a different clock time in summer and in winter: for US Pacific it
 is 18:43 / 00:17 / 06:43 / 12:17 in summer (PDT) and 17:43 / 23:17 / 05:43 / 11:17 in winter (PST). For another time zone, change the four
-`cron` lines in `.github/workflows/deploy.yml` and keep the minutes off the multiples of 5. The comment above them has the same table.<br>
+`cron` lines in `.github/workflows/deploy.yml`, keep the minutes off the multiples of 5, and change the comment above them (it has the same table).
+Nothing else has to change: the tests that read the cron lines and that comment are marked `template`, which your deploy gate and your copy's Tests
+workflow leave out (your copy runs `pytest -m "not template"`; a plain `pytest` also checks the template's own schedule and fails for yours).<br>
 每天 4 次，UTC 时间 01:43、07:17、13:43、19:17：故意不放在整点附近，因为同一时刻排队的任务多，GitHub 就会推迟启动，整点最挤（这里晚了
 8 分钟到 6 小时，中位数约 2 小时）。同一个 UTC 时间在夏令时和冬令时对应不同的钟点：美西夏令时（PDT）是 18:43 / 00:17 / 06:43 / 12:17，冬令时
-（PST）是 17:43 / 23:17 / 05:43 / 11:17。别的时区请修改 `.github/workflows/deploy.yml` 里的四行 `cron`，分钟数不要选 5 的倍数；上面的注释里有同样的对照表。
+（PST）是 17:43 / 23:17 / 05:43 / 11:17。别的时区请修改 `.github/workflows/deploy.yml` 里的四行 `cron`，分钟数不要选 5 的倍数，它们上面的注释（里面有同样的对照表）也一起改。
+除此之外什么都不用改：读 cron 行和这段注释的测试标了 `template`，你的部署闸门和你仓库的 Tests 工作流都不跑它们（你的仓库跑的是
+`pytest -m "not template"`；直接跑 `pytest` 会连模板自己的定时设置也检查，你改过时间就会失败）。
 
 **When something hiccups / 偶尔出错时.** Fetching the previous page and decrypting it are tried up to 3 times, and a deploy that GitHub
 refuses ("Deployment failed, try again later") is tried once more; a failed fetch fails the run, so a site is never published without its
@@ -408,15 +412,17 @@ mise run setup && mise run test      # or / 或者: pip install -e '.[test]' && 
 The tests use a fake Canvas, a fake Banner and a scripted model (`FunctionModel`). They step through time to cover
 the task state machine, page invariants, time-zone and DST edge cases, both languages, every agent guardrail, the
 self-improvement loop, the `init` wizard and a headless-Chrome smoke test. Dependabot proposes upgrades weekly, and
-tests run on every PR. The deploy gate runs `pytest -m "not network"`: tests that need the real CDN (jsDelivr) are left out of it, because a
+tests run on every PR. The deploy gate runs `pytest -m "not network and not template"`: tests that need the real CDN (jsDelivr) are left out of it, because a
 hiccup there once cancelled four scheduled deploys; the Tests workflow runs them (all of them on a PR, and alone on a push to a deployed copy,
-where a failure is a red mark and not a lost deploy). `python scripts/gen_icons.py --check` says whether `purrfessor/icons.py` is what the code
+where a failure is a red mark and not a lost deploy). Tests marked `template` check the cron lines and the comment above them, which a copy
+changes for its time zone: only the template runs those. `python scripts/gen_icons.py --check` says whether `purrfessor/icons.py` is what the code
 needs.
 
 测试使用假 Canvas、假选课系统和脚本化的模型（`FunctionModel`），通过"时间快进"覆盖：作业状态机、页面不变量、
 时区和夏令时边界、中英两种语言、智能体的每一条护栏、自改进闭环、`init` 向导，以及无头 Chrome 冒烟测试。
-Dependabot 每周提出依赖升级，每个 PR 都会先跑测试。部署前的闸门运行 `pytest -m "not network"`：需要真的 CDN（jsDelivr）的测试不在其中，
+Dependabot 每周提出依赖升级，每个 PR 都会先跑测试。部署前的闸门运行 `pytest -m "not network and not template"`：需要真的 CDN（jsDelivr）的测试不在其中，
 因为 CDN 抖一下就取消过 4 次定时部署；这些测试由 Tests 工作流运行（PR 上跑全部，推送到已部署的仓库时单独跑，失败只是一个红叉，不会丢掉一次部署）。
+标了 `template` 的测试检查 cron 行和它们上面的注释，每个仓库都要按自己的时区改这两处：只有模板自己跑这些测试。
 `python scripts/gen_icons.py --check` 会告诉你 `purrfessor/icons.py` 是不是代码需要的那一份。
 
 ---
