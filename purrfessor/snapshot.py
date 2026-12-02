@@ -35,10 +35,12 @@ TERM_KEYS = ("name", "week1_monday", "last_class_day")     # the term as the pag
 
 # ---------- state and diff ----------
 
-def make_state(now, tasks, announcements, classes, schedule=None, data_at=None) -> dict:
+def make_state(now, tasks, announcements, classes, schedule=None, data_at=None, canvas_read=False) -> dict:
     """What this build knows, embedded in the page. `schedule` is what the class registry said (see schedule_entry) and
     `data_at` when Canvas was last really read: a build that cannot read them falls back on what the last one stored.
-    Both stay out of the diff. 记下这次生成时知道的一切；读不到选课系统或 Canvas 的那次生成就用上一次存下的。"""
+    `canvas_read` says there is Canvas data in this state at all (read now, or carried over from an earlier build): an empty
+    to-do list is still data, and `data_at` is only a time when it is true (see had_canvas).
+    All three stay out of the diff. 记下这次生成时知道的一切；读不到选课系统或 Canvas 的那次生成就用上一次存下的。"""
     state = {
         "generated": now.isoformat(),
         "data_at": (data_at or now).isoformat(),
@@ -55,7 +57,19 @@ def make_state(now, tasks, announcements, classes, schedule=None, data_at=None) 
     }
     if schedule:
         state["schedule"] = schedule
+    if canvas_read:
+        state["canvas"] = True
     return state
+
+
+def had_canvas(prev: dict | None) -> bool:
+    """Did the last build have Canvas data, read then or earlier? An empty to-do list (the end of a term, nothing due) is data
+    too: a build that cannot read Canvas has to say that its list is old and from when, also when the list is empty. A state
+    from before the mark was written is judged as it was: it has Canvas data if it tracked a task.
+    上一次生成有没有 Canvas 数据（待办为空也算）。没有这个标记的旧状态：有跟踪的任务就算有。"""
+    if not prev:
+        return False
+    return bool(prev.get("canvas") or prev.get("tasks"))
 
 
 # ---------- what a build falls back on when the registry or Canvas cannot be read ----------

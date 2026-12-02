@@ -245,6 +245,57 @@ def test_no_token_with_an_earlier_build_keeps_its_tasks_too(build):
     assert page.stats["逾期未交"] == 2 and "CANVAS_TOKEN" in page.warnings[0] and "最后一次读到" in page.warnings[1]
 
 
+def test_no_token_with_an_earlier_build_does_not_say_two_things_that_contradict(build):
+    """"Showing only your timetable and recurring tasks" and, right under it, "the to-do list is from the last read" were both on
+    the page, and the second one was true. With the old list standing in, the first alert only says what is wrong."""
+    good = build(GOOD, canvas())
+    zh = build(LATER, canvas(), token=False, prev=good)
+    assert zh.warnings[0] == "没读到 Canvas：没有设置 CANVAS_TOKEN" and "下面只有课表" not in " ".join(zh.warnings)
+    assert len(zh.warnings) == 2 and zh.warnings[1].startswith("待办用的是 11/24 06:00 PST 最后一次读到的 Canvas 数据")
+    en = build(LATER, canvas(), token=False, prev=build(GOOD, canvas(), lang="en"), lang="en")
+    assert [html.unescape(w) for w in en.warnings][0] == "Couldn't read Canvas: CANVAS_TOKEN is not set"
+    assert "Showing only" not in " ".join(en.warnings) and len(en.warnings) == 2
+
+
+def test_no_token_and_nothing_to_fall_back_on_still_says_the_page_is_only_the_timetable(build):
+    first = build(GOOD, canvas(), token=False)                                    # a first run
+    assert first.warnings == ["没读到 Canvas：没有设置 CANVAS_TOKEN。下面只有课表和固定作业"]
+    again = build(LATER, canvas(), token=False, prev=first)                         # and the one after it: Canvas was never read
+    assert again.warnings == first.warnings and "canvas" not in again.data["state"]
+    assert again.data["state"]["data_at"] == LATER.isoformat()                      # nothing old to date: the page is made now
+
+
+def test_the_state_says_when_it_has_canvas_data_and_a_failed_build_keeps_the_mark(build):
+    good = build(GOOD, canvas())
+    failed = build(LATER, FakeCanvas(fail=503), prev=good)
+    assert good.data["state"]["canvas"] is True and failed.data["state"]["canvas"] is True
+    assert build(GOOD, FakeCanvas(fail=503)).data["state"].get("canvas") is None     # a first run that read nothing has none
+    assert sn.had_canvas(good.data["state"]) and sn.had_canvas({"tasks": {"x": {}}}) and not sn.had_canvas({"tasks": {}}) \
+        and not sn.had_canvas(None) and sn.had_canvas({"tasks": {}, "canvas": True})
+
+
+def test_an_empty_to_do_list_is_still_data_so_a_failed_build_says_how_old_it_is(build):
+    """The end of a term, nothing due: the list is empty. Canvas down 6 hours later: the header said "Data updated <now> · just now"
+    and the amber "older than 8 hours" never came, because only a state with tasks counted as data."""
+    good = build(GOOD, FakeCanvas())
+    assert good.data["state"]["tasks"] == {}                                        # (the weekly homework is not tracked)
+    failed = build(LATER, FakeCanvas(fail=503), prev=good)
+    assert failed.data["state"]["data_at"] == GOOD.isoformat() and f'data-at="{GOOD.isoformat()}"' in failed.html
+    assert "数据更新于 11/24 06:00 PST" in re.sub(r"<[^>]+>", " ", failed.html) and failed.data["state"]["generated"] == LATER.isoformat()
+    assert failed.warnings == ["没读到 Canvas：返回 HTTP 503", "待办用的是 11/24 06:00 PST 最后一次读到的 Canvas 数据，之后的变化这里还看不到；公告和成绩暂时没有"]
+    again = build(LATER + timedelta(hours=6), FakeCanvas(fail=503), prev=failed)       # still the good build's time, not the failed one's
+    assert again.data["state"]["data_at"] == GOOD.isoformat()
+    back = build(LATER + timedelta(hours=7), FakeCanvas(), prev=again)
+    assert back.data["state"]["data_at"] == (LATER + timedelta(hours=7)).isoformat() and back.warnings == []
+
+
+def test_a_state_from_before_the_mark_with_an_empty_list_is_judged_as_it_was(build):
+    """Nothing says that build read Canvas: it behaves as it always did (the page is made now), and the next build has the mark."""
+    old = old_state(build(GOOD, FakeCanvas()), "canvas")
+    page = build(LATER, FakeCanvas(fail=503), prev=old)
+    assert page.warnings == ["没读到 Canvas：返回 HTTP 503"] and page.data["state"]["data_at"] == LATER.isoformat()
+
+
 def test_a_failed_canvas_build_does_not_run_the_brief_agent_on_old_data(build):
     """A brief of last night's tasks would read as today's. Its memory is kept for the next day."""
     day1 = build(pt("2026-10-05 12:30"), canvas(), model=agent_that(brief([A], lessons=["start early"])))

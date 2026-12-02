@@ -25,8 +25,8 @@ from .i18n import T
 from .model import Task
 from .render import render
 from .schedule import apply_notes, classes_on, classify, label, recurring_tasks
-from .snapshot import (announcement_tasks_from_state, carry_memory, data_time, diff, load_prev_state, load_schedule,
-                       make_state, schedule_entry, tasks_from_state)
+from .snapshot import (announcement_tasks_from_state, carry_memory, data_time, diff, had_canvas, load_prev_state,
+                       load_schedule, make_state, schedule_entry, tasks_from_state)
 
 
 DEFAULT_SECTION_PATTERN = r"^([A-Z]+)_(\w+?)_(\d{3})_(\d{2})([WSUF])"   # for a [banner] url given without a pattern
@@ -142,9 +142,8 @@ def main(argv: list[str] | None = None) -> None:
     client = make_canvas(S)
     courses, tasks, announcements, ai_model, grades, undated = [], [], [], "", [], []
     read_tasks = read_news = False                  # really read from Canvas in this build
-    if not os.environ.get("CANVAS_TOKEN"):
-        warnings.append(t("warn_no_token"))
-    else:
+    no_token = not os.environ.get("CANVAS_TOKEN")
+    if not no_token:
         try:
             courses = client.get("courses", {"enrollment_state": "active", "include[]": ["sections", "total_scores"],
                                              "per_page": 100})
@@ -175,7 +174,9 @@ def main(argv: list[str] | None = None) -> None:
             warnings.append(t("warn_net", err=type(e).__name__))
     # Canvas could not be read, but the last build did: its tasks stand in (they are in the state anyway, so the next
     # comparison is with the real last data, not a list that looks as if everything was withdrawn and then came back)
-    stale_at = data_time(prev_state, S.tz) if not read_tasks and prev_state and prev_state.get("tasks") else None
+    stale_at = data_time(prev_state, S.tz) if not read_tasks and had_canvas(prev_state) else None
+    if no_token:        # the to-do list of the last read stands in (below): then this does not also say it is only the timetable
+        warnings.append(t("warn_no_token" if stale_at is None else "warn_no_token_reused"))
     if stale_at:
         tasks = tasks_from_state(prev_state, S.tz, t)
         warnings.append(t("warn_canvas_reused", when=t.stamp(stale_at)))
@@ -200,7 +201,8 @@ def main(argv: list[str] | None = None) -> None:
 
     schedule = prev_state["schedule"] if stored else (
         schedule_entry(timed, online, S.term, sections, now) if from_banner and (timed or online) else None)
-    state = make_state(now, tasks, announcements, classes, schedule=schedule, data_at=stale_at)
+    state = make_state(now, tasks, announcements, classes, schedule=schedule, data_at=stale_at,
+                       canvas_read=read_tasks or stale_at is not None)
     if not read_news and prev_state and prev_state.get("announcements"):
         state["announcements"] = prev_state["announcements"]       # not "new" again when Canvas is back
     changes = diff(prev_state, state)
