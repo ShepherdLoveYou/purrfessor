@@ -20,6 +20,25 @@
 #   只写页面和数据的变化，不写日志自己。同一个版本里，页面先列新功能，再列修正、调整，幕后的放最后。
 
 [[release]]
+version = "0.6.0"
+date = "2026-12-02"
+
+[[release.entry]]
+tag = "new"
+zh = { title = "页面可以换配色", body = "页面最下面多了一排色块，点一下就换配色：默认、蜂蜜黄、薄荷绿、石板灰，浅色和深色模式各有一套。选择只记在这台设备上；配置里也能写自己的配色，并决定默认用哪一套。" }
+en = { title = "Pick a colour scheme for the page", body = "A row of swatches at the bottom of the page switches the colours: the default look, Honey, Mint or Slate, each with a light and a dark version. Your choice stays on this device. The config can add schemes of your own and set the one a new visitor sees." }
+
+[[release.entry]]
+tag = "new"
+zh = { title = "猫猫旁边可以放一张对比图卡片", body = "在配置里写上前后两张图、一支箭头和几行字，卡片就出现在猫猫表情包旁边（手机上在它下面）。图可以直接写进配置，也可以放在文件里；不写就什么都不变。" }
+en = { title = "A before-and-after card next to the cat", body = "Put two pictures, an arrow and a few lines of text in the config and a card appears next to the wizard cat, below it on a phone. Pictures can be written into the config or kept in a file. Without it, nothing changes." }
+
+[[release.entry]]
+tag = "infra"
+zh = { title = "图片可以变成配置里的文字", body = "新命令 purrfessor image 检查一张图片，打印可以贴进配置的文字，并告诉你配置还剩多少空间；上传配置前也会先检查写法和大小。" }
+en = { title = "A command turns a picture into config text", body = "The new purrfessor image command checks a picture, prints text you can paste into the config and tells you how much room is left. Uploading the config now checks its syntax and size first." }
+
+[[release]]
 version = "0.5.0"
 date = "2026-12-01"
 
