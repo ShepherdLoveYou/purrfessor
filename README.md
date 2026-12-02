@@ -338,9 +338,12 @@ request to a third party.<br>
   **代价。** 文件现在来自 GitHub Pages（缓存 10 分钟）而不是 CDN（缓存一年），所以再次访问要重新确认；换来的是不依赖第二个服务器。
   改了钉死的版本之后，比这次改动更早的历史快照还指向已经不再发布的旧文件夹：它们在 30 天内过期之前会没有样式。
 - **Upgrading.** Change the version in `purrfessor/vendor.py` (Tabler 1.7.5, FullCalendar 7.1.0 and terser are pinned there) or `VERSION` in
-  `scripts/gen_icons.py`, run the tests and look at the page in light and dark. Dependabot cannot see these.<br>
+  `scripts/gen_icons.py`, run the tests and look at the page in light and dark. Dependabot cannot see these. Snapshots older than a bump
+  lose their styles until they age out (the trade-off above), but stay complete: every row, tick box and the week list are there
+  (checked on a snapshot with no Tabler file), so there is nothing to reset.<br>
   **升级。** 改 `purrfessor/vendor.py` 里的版本（Tabler 1.7.5、FullCalendar 7.1.0 和 terser 都钉在那里），或 `scripts/gen_icons.py` 里的 `VERSION`，
-  跑测试，再在浅色和深色下看一眼页面。Dependabot 看不到这些。
+  跑测试，再在浅色和深色下看一眼页面。Dependabot 看不到这些。比这次升级更早的历史快照在过期前会没有样式（见上面的“代价”），但内容是完整的：
+  每一行、每个打勾框和这一周的列表都在（用一份没有 Tabler 文件的快照试过），不用重置任何东西。
 
 ---
 

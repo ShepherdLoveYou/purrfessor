@@ -11,8 +11,11 @@ committed: the workflow fails when one is missing, so a page is never published 
 不加 `--vendor-base` 时页面链接到钉死版本的 jsDelivr（本地运行、测试用）；加了（工作流会加）就链接到本站同样的文件，写成绝对路径：
 历史快照比页面深一层，相对路径只能对其中一个。文件在部署时下载、不提交进仓库；缺一个工作流就失败，不会发布没有样式的页面。
 
-To upgrade: change a version here (the one place; Dependabot cannot see it), then look at the page. Standard library only.
-升级：改这里的版本号（只有这一处，Dependabot 看不到），然后看一眼页面。
+To upgrade: change a version here (the one place; Dependabot cannot see it), then look at the page. A new version is a new
+folder, so the snapshots made before the change (up to 30 days of them) still point at a folder that is no longer published:
+they lose their styles, not their content, until they age out (README, "The trade-off"). Standard library only.
+升级：改这里的版本号（只有这一处，Dependabot 看不到），然后看一眼页面。新版本是新文件夹：改动之前生成的历史快照（最多 30 天）
+还指向不再发布的旧文件夹，它们会没有样式、但内容都在，直到过期（README 的 "The trade-off"）。
 """
 from __future__ import annotations
 
