@@ -79,8 +79,8 @@ def test_a_name_in_the_config_may_say_a_placeholder(build):
 
 def test_a_changelog_entry_may_say_a_placeholder(build):
     """changelog.py used to refuse "{{" in an entry because of this; it needs no rule now."""
-    from test_changelog import entry
-    page = build(NOW, changelog=[entry("2026-09-30.01", title="Uses {{BODY}}", body="and {{DATA}} and {{icon:x}}")])
+    from test_changelog import entry, release
+    page = build(NOW, changelog=[release("0.1.0", "2026-09-30", entry("new", title="Uses {{BODY}}", body="and {{DATA}} and {{icon:x}}"))])
     assert "Uses {{BODY}}" in page.html and "and {{DATA}} and {{icon:x}}" in page.html and page.html.count('id="data"') == 1
 
 

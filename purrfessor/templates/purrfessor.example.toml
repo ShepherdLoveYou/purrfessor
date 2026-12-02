@@ -89,4 +89,4 @@ grades = true       # grades & missing work card / 成绩与缺交
 undated = true      # collapsed list of big work that has no due date in Canvas / 折叠列表：Canvas 里没写截止日期的大作业
 # undated_min_points = 25   # only list such work worth at least this many points / 至少多少分才列出
 translate = true    # Chinese UI only: translate assignment titles / 仅中文界面：翻译作业标题
-whatsnew = true     # the "What's new" strip under the header (purrfessor/changelog.toml) / 页面顶部的"更新日志"条
+whatsnew = true     # the release log under the header: version, date, history (purrfessor/changelog.toml) / 页面顶部的"更新日志"：版本号、日期、历史

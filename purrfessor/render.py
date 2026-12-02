@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from .i18n import JS, T
-from .changelog import Entry
+from .changelog import Release
 from .icons import ICONS
 from .vendor import head_tags
 from .model import Task, as_date, elapsed, half_up
@@ -430,36 +430,54 @@ def grades_card(grades: list[dict], colors: dict, t: T) -> str:
 
 # ---------------------------------------------------------------- what's new
 
-WHATSNEW_DAYS = 14      # an entry is "new" for a device that has not seen it for this many days after the day it was written
-FRESH_SHOWN = 3         # the strip names at most this many new entries, and counts the rest
-HISTORY_SHOWN = 30      # the full list: the newest 30 entries
+WHATSNEW_DAYS = 14      # a version is "new" for a device that has not seen it for this many days after the day it went live
+FRESH_SHOWN = 3         # the panel names at most this many entries of the newest version, and counts the rest
+HISTORY_SHOWN = 12      # the history: the newest 12 versions
 TAG_BADGE = {"new": "bg-green-lt", "fix": "bg-orange-lt", "tweak": "bg-blue-lt", "infra": "bg-secondary-lt"}
 
 
-def whatsnew_card(entries: list[Entry], built: date, t: T) -> str:
-    """The changelog strip (an <aside>, not a <section>: the nav's scroll tracking watches section[id]): one quiet line, built
-    that way for everybody. The page script knows what this device has seen, and for entries it has not seen (the newest
-    FRESH_SHOWN of them, written within WHATSNEW_DAYS of the day the page was built) it shows a panel above the line that
-    says so and has a "Got it" button. Only the page's language is written. A snapshot page keeps the strip of its own day.
-    页面顶部的更新日志条：默认只有一行；有这台设备没看过的新条目时，由页面脚本在上面展开一个带“知道了”的面板。"""
-    if not entries:
+def whatsnew_card(releases: list[Release], built: date, t: T) -> str:
+    """The changelog (an <aside>, not a <section>: the nav's scroll tracking watches section[id]). Always one quiet line, built
+    that way for everybody: the title, the page's version, the full date of that version and (on a wide screen) what it brought.
+    Behind it, the history, a <details> for each version with its entries, their text open to read; the newest is open. The date
+    is written once for a version, in its heading: an entry has none. The page script knows what this device has seen and, for a
+    version it has not seen that went live within WHATSNEW_DAYS of the day the page was built, shows a panel above the line that
+    says so and has a "Got it" button. Only the page's language is written. A snapshot page keeps the log of its own day.
+    页面顶部的更新日志：默认只有一行（版本号、这一版的完整日期）；点开是按版本分组的历史，日期只在版本标题里写一次，条目自己没有日期；
+    这台设备没看过的新版本，由页面脚本在上面展开一个带“知道了”的面板。"""
+    if not releases:
         return ""
-    shown, lang = entries[:HISTORY_SHOWN], t.lang
-    day = lambda e: f"{e.date.month}/{e.date.day}"  # noqa: E731
-    tag = lambda e: f'<span class="badge {TAG_BADGE[e.tag]}">{esc(t("wn_tag_" + e.tag))}</span>' if e.tag else ""  # noqa: E731
-    fresh = [e for e in shown if e.counts and (built - e.date).days <= WHATSNEW_DAYS][:FRESH_SHOWN]
-    titles = "".join(f'<li data-id="{e.id}">{tag(e)}<span>{esc(e.title(lang))}</span></li>' for e in fresh)
-    rows = "".join(f'<details class="wn-entry" data-id="{e.id}" data-tag="{e.tag}"><summary><span class="wn-date">{day(e)}</span>'
-                   f'{tag(e)}<span class="wn-et">{esc(e.title(lang))}</span></summary>'
-                   f'<div class="wn-text small text-secondary">{esc(e.body(lang))}</div></details>' for e in shown)
-    return (f'<aside id="whatsnew" data-built="{built.isoformat()}" data-window="{WHATSNEW_DAYS}" data-latest="{shown[0].id}" '
+    shown, lang, newest = releases[:HISTORY_SHOWN], t.lang, releases[0]
+    head = lambda r: f"v{r.version} · {t.full(r.date)}"  # noqa: E731
+    badge = lambda e: f'<span class="badge {TAG_BADGE[e.tag]}">{esc(t("wn_tag_" + e.tag))}</span>' if e.tag else ""  # noqa: E731
+
+    def tally(r: Release, cls: str) -> str:
+        counts = t.tally(r.tally())                  # "" for a version of only behind-the-scenes entries
+        return f'<span class="{cls}">{esc(counts)}</span>' if counts else ""
+
+    def rows(r: Release) -> str:
+        return "".join(f'<li class="wn-row" data-tag="{e.tag}"><div class="wn-line">{badge(e)}<b class="wn-et">{esc(e.title(lang))}</b></div>'
+                       f'<div class="wn-text small text-secondary">{esc(e.body(lang))}</div></li>' for e in r.listed())
+
+    history = "".join(f'<details class="wn-rel" data-version="{esc(r.version)}" data-date="{r.date.isoformat()}"{" open" if r is newest else ""}>'
+                      f'<summary class="wn-rh"><span class="wn-head">{esc(head(r))}</span>{tally(r, "wn-tally small text-secondary")}'
+                      f'{icon("chevron-down", "wn-chev")}</summary><ul class="wn-rows">{rows(r)}</ul></details>' for r in shown)
+    if len(releases) > HISTORY_SHOWN:
+        total = t("wn_all_cut", shown=len(shown), n=len(releases))
+    else:
+        total = t("wn_all_one" if len(releases) == 1 else "wn_all", n=len(releases))
+    return (f'<aside id="whatsnew" data-built="{built.isoformat()}" data-window="{WHATSNEW_DAYS}" data-shown="{FRESH_SHOWN}" '
+            f'data-latest="{esc(newest.version)}" '
             f'aria-label="{esc(t("wn_aria"))}">'
-            f'<div class="wn-fresh" hidden><div class="d-flex align-items-center gap-2"><span class="badge bg-blue">{esc(t("wn_new"))}</span>'
-            f'<b class="wn-count flex-fill"></b><button type="button" class="btn btn-sm btn-primary wn-ack">{esc(t("wn_ack"))}</button></div>'
-            f'<ul class="wn-list">{titles}</ul><div class="wn-rest text-secondary small" hidden></div></div>'
+            f'<div class="wn-fresh" hidden><div class="d-flex align-items-baseline gap-2"><span class="badge bg-blue">{esc(t("wn_new"))}</span>'
+            f'<b class="wn-fresh-head"></b></div><ul class="wn-list"></ul>'
+            f'<div class="wn-more small text-secondary" hidden><div class="wn-rest"></div><div class="wn-earlier"></div></div>'
+            f'<div class="wn-buttons"><button type="button" class="btn btn-sm btn-primary wn-ack">{esc(t("wn_ack"))}</button>'
+            f'<button type="button" class="btn btn-sm btn-link wn-open">{esc(t("wn_see_all"))}</button></div></div>'
             f'<details class="wn-hist"><summary class="wn-sum">{icon("sparkles")}<b class="wn-name">{esc(t("wn_title"))}</b>'
-            f'<span class="wn-last">{day(shown[0])} {esc(shown[0].title(lang))}</span>{icon("chevron-down", "wn-chev")}</summary>'
-            f'<div class="wn-all"><div class="wn-all-head small text-secondary">{esc(t("wn_all", n=len(entries)))}</div>{rows}</div>'
+            f'<span class="badge bg-blue-lt wn-ver">v{esc(newest.version)}</span><span class="wn-when">{esc(t.full(newest.date))}</span>'
+            f'{tally(newest, "wn-count small")}{icon("chevron-down", "wn-chev")}</summary>'
+            f'<div class="wn-all"><div class="wn-all-head small text-secondary">{esc(total)}</div>{history}</div>'
             f'</details></aside>')
 
 

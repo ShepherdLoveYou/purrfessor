@@ -117,37 +117,53 @@
      give the calendar the card's own colours (and a readable grey for its hour labels) in both themes */
   #calendar { --fc-forma-background: var(--tblr-bg-surface); --fc-forma-border: var(--tblr-border-color);
     --fc-forma-foreground: var(--tblr-body-color); --fc-forma-muted-foreground: var(--tblr-secondary-color); }
-  /* What's new: one quiet line under the header; for entries this device has not seen, a panel above it (the page script
-     shows it). The line is small and grey like the "data updated" line, and the nav below it sits closer to make room.
-     It still moves the to-do list down by 24 px at every width (measured from 320 to 1100 px): the 32 px line (a thumb can
-     hit it) and 4 px above it, and the nav's 16 px gap above it is now 4. The one free place is the "data updated" line, and
-     it is only wide enough for the strip in Chinese with fresh data (at 400 px: 223 px of 369 plus about 100 for the strip);
-     in English (261 plus 123), when it turns amber (367) and at 320 px the strip would wrap into the same extra line there. */
-  #whatsnew { margin-top: .25rem; }
-  #whatsnew + .nav-sticky { margin-top: .25rem; }
-  .wn-sum { display: flex; align-items: center; gap: .5rem; min-height: 2rem; cursor: pointer; list-style: none;
-    color: var(--tblr-secondary-color); }
-  .wn-sum::-webkit-details-marker { display: none; }
-  .wn-sum .wn-name { font-weight: 600; flex: none; }
-  .wn-sum .wn-last { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .wn-chev { transition: transform .15s; }
-  .wn-hist[open] .wn-chev { transform: rotate(180deg); }
-  .wn-sum:focus-visible, .wn-entry summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
-  .wn-fresh { margin: .25rem 0 .5rem; padding: .75rem 1rem; background: var(--tblr-bg-surface); border: 1px solid var(--tblr-border-color);
+  /* What's new: one quiet line under the header (title, version, the full date of that version and, on a wide screen, what it
+     brought); the history is behind it, and for a version this device has not seen, a panel above it (the page script shows
+     it). The line is small and grey like the "data updated" line and 44 px high (a thumb can hit it). It is a line of its own,
+     flush between the header's lines and the nav (the nav's padding is its gap now), so it moves the to-do list down by 28 px:
+     the 44 px line minus the 16 px the nav's margin used to be, the same at every width from 320 to 1280 px, in Chinese and
+     English (tests/test_changelog.py pins it). The line never wraps: its date is cut with an ellipsis before anything is pushed
+     to a second line. */
+  #whatsnew { margin-top: 0; }
+  #whatsnew + .nav-sticky { margin-top: 0; }
+  .wn-sum, .wn-rh { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; cursor: pointer; list-style: none; }
+  .wn-sum { color: var(--tblr-secondary-color); }
+  .wn-sum::-webkit-details-marker, .wn-rh::-webkit-details-marker { display: none; }
+  .wn-sum .wn-name, .wn-sum .wn-ver { flex: none; }
+  .wn-sum .wn-name { font-weight: 600; }
+  .wn-sum .wn-when { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wn-sum .wn-count { display: none; flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (min-width: 576px) { .wn-sum .wn-count { display: block; } }
+  .wn-chev { flex: none; margin-left: auto; transition: transform .15s; }
+  .wn-hist[open] > .wn-sum .wn-chev, .wn-rel[open] > .wn-rh .wn-chev { transform: rotate(180deg); }
+  .wn-sum:focus-visible, .wn-rh:focus-visible, .wn-ack:focus-visible, .wn-open:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+  .wn-fresh { margin: 0 0 .5rem; padding: .75rem 1rem; background: var(--tblr-bg-surface); border: 1px solid var(--tblr-border-color);
     border-left: 4px solid var(--tblr-blue); border-radius: var(--tblr-border-radius); }
   .wn-fresh .badge.bg-blue { color: #fff; }
   .wn-list { margin: .5rem 0 0; padding: 0; list-style: none; }
   .wn-list li { display: flex; gap: .5rem; align-items: baseline; padding: .25rem 0; }
-  .wn-list li[hidden], .wn-rest[hidden] { display: none; }
-  .wn-ack { min-height: 2.75rem; min-width: 2.75rem; }       /* a thumb: the one control of the panel */
-  .wn-all { margin: .25rem 0 .5rem; background: var(--tblr-bg-surface); border: 1px solid var(--tblr-border-color);
+  .wn-list li > span:not(.badge) { min-width: 0; }
+  .wn-list .badge { flex: none; min-width: 3.5rem; text-align: center; }      /* the titles start in one column */
+  /* behind the scenes: last, and quieter (the grey of secondary text, still 4.5:1) */
+  .wn-list li[data-tag="infra"], .wn-row[data-tag="infra"] .wn-et { color: var(--tblr-secondary-color); }
+  .wn-row[data-tag="infra"] .wn-et { font-weight: 400; }
+  .wn-more { margin-top: .25rem; }
+  .wn-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem; }
+  .wn-ack, .wn-open { min-height: 2.75rem; min-width: 2.75rem; }       /* a thumb: the two controls of the panel */
+  /* Tabler's link button is its blue on the card (4.0:1 light, 3.75:1 dark): the page's blue mixed toward the ink, like the brief's numbers */
+  .wn-fresh .wn-open { color: var(--primary-ink); }
+  .wn-all { scroll-margin-top: 4.5rem; margin: 0 0 .5rem; background: var(--tblr-bg-surface); border: 1px solid var(--tblr-border-color);
     border-radius: var(--tblr-border-radius); }
   .wn-all-head { padding: .5rem .75rem; }
-  .wn-entry { border-top: 1px solid var(--tblr-border-color); }
-  .wn-entry summary { display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: baseline; padding: .625rem .75rem; cursor: pointer; }
-  .wn-entry .wn-date { color: var(--tblr-secondary-color); font-variant-numeric: tabular-nums; }
-  .wn-entry .wn-et { flex: 1 1 12rem; min-width: 0; }
-  .wn-text { padding: 0 .75rem .75rem; }
+  .wn-rel { border-top: 1px solid var(--tblr-border-color); }
+  .wn-rh { padding: 0 .75rem; }
+  .wn-rh .wn-head { font-weight: 600; flex: none; }
+  .wn-rh .wn-tally { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wn-rows { margin: 0; padding: 0 .75rem .5rem; list-style: none; }
+  .wn-row { padding: .5rem 0; }
+  .wn-row + .wn-row { border-top: 1px solid var(--tblr-border-color); }
+  .wn-line { display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: baseline; }
+  .wn-text { margin-top: .125rem; }
   @media (prefers-reduced-motion: reduce) { .wn-chev { transition: none; } }
   .term-progress { width: 9rem; }
   .term-week { margin-bottom: .25rem; }
@@ -206,20 +222,29 @@
 </div>
 <script type="application/json" id="data">{{DATA}}</script>
 <script>
-// What is new on this page? Two pure functions, with no page and no storage in them (tests/test_changelog.py runs them on a table
-// of cases). entries: [{id, tag}], newest first, ids like "2026-11-23.04"; seen: what this device stored (any string, or null);
-// built: the day the page was built, "YYYY-MM-DD"; days: how long after its day an entry can still be new.
-// An entry is new when it is not "infra" (behind the scenes), is not older than the window, and is newer than `seen`. A `seen`
-// that is not an id (an old or foreign value, or nothing, or a store the browser would not open) counts as nothing seen: the window decides.
-function whatsNew(entries, seen, built, days) {
-  var ok = /^\d{4}-\d{2}-\d{2}\.\d{2}$/.test(seen || ""),
-      from = new Date(Date.parse(built + "T00:00:00Z") - days * 864e5).toISOString().slice(0, 10);
-  return entries.filter(function (e) { return e.tag !== "infra" && e.id.slice(0, 10) >= from && (!ok || e.id > seen); });
+// What is new on this page? Three pure functions, with no page and no storage in them (tests/test_changelog.py runs them on a table
+// of cases). releases: [{version, date, tags}], newest first: the version ("0.4.0"), the day it went live ("YYYY-MM-DD") and the tag of
+// each of its entries ("" = untagged); seen: the version this device stored (any string, or null); built: the day the page was
+// built, "YYYY-MM-DD"; days: how long after its day a version can still be new.
+// A version is new when it has an entry that is not "infra" (behind the scenes), went live within the window, and is newer than `seen`.
+// The answer is the newest such version and how many earlier ones this device has not seen either. A `seen` that is not a version (an old
+// id, junk, nothing, a store the browser would not open) counts as nothing seen: the window decides. Versions compare by number,
+// component by component: 0.10.0 is newer than 0.9.0.
+function wnParse(v) { var m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v || ""); return m ? [+m[1], +m[2], +m[3]] : null; }
+function wnNewer(a, b) { for (var i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i]; return false; }
+function whatsNew(releases, seen, built, days) {
+  var was = wnParse(seen), from = new Date(Date.parse(built + "T00:00:00Z") - days * 864e5).toISOString().slice(0, 10);
+  var open = releases.filter(function (r) {
+    var v = wnParse(r.version);
+    return v && r.date >= from && r.tags.some(function (t) { return t !== "infra"; }) && (!was || wnNewer(v, was));
+  });
+  return { release: open[0] || null, earlier: Math.max(open.length - 1, 0) };
 }
-// The id "Got it" stores: the newest on the page. null when the stored one is already that or a newer one (an older page, a snapshot):
-// the stored id never goes down.
+// The version "Got it" stores: the page's newest. null when the stored one is already that or a newer one (an older page, a snapshot):
+// the stored version never goes down.
 function whatsNewAck(seen, latest) {
-  return /^\d{4}-\d{2}-\d{2}\.\d{2}$/.test(seen || "") && seen >= latest ? null : latest;
+  var was = wnParse(seen), now = wnParse(latest);
+  return !now || (was && !wnNewer(now, was)) ? null : latest;
 }
 </script>
 <script>
@@ -276,25 +301,40 @@ function whatsNewAck(seen, latest) {
   if (greet && L.greet) { var h = new Date().getHours();
     greet.textContent = L.greet[h < 5 ? 0 : h < 11 ? 1 : h < 13 ? 2 : h < 18 ? 3 : 4]; }
 
-  // What's new. The strip is built quiet; here it learns what this device has seen. "Got it" stores the newest id of the page under
-  // one key (put() only stores "1", so setv), never a smaller one. A snapshot page is the page of its day: nothing read, nothing written.
+  // What's new. The line is built quiet; here it learns what this device has seen. For the newest version it has not seen, the panel
+  // is made from that version's rows in the history (already in the page's language, in the order of the page: new first, behind the
+  // scenes last). "Got it" stores the newest version of the page under one key (put() only stores "1", so setv), never a smaller one.
+  // A snapshot page is the page of its day: nothing read, nothing written.
   var SEEN = "purrfessor-whatsnew-seen";
   function setv(k, v) { try { ls.setItem(k, v); } catch (e) {} }
   function renderWhatsNew() {
     var box = document.getElementById("whatsnew"); if (!box || snap) return;
     try {
-      var rows = [].map.call(box.querySelectorAll(".wn-entry"), function (e) { return { id: e.dataset.id, tag: e.dataset.tag }; }),
-          news = whatsNew(rows, get(SEEN), box.dataset.built, +box.dataset.window), panel = box.querySelector(".wn-fresh");
-      if (!news.length) return;
-      var ids = {}, shown = 0, rest = panel.querySelector(".wn-rest");
-      news.forEach(function (e) { ids[e.id] = true; });
-      [].forEach.call(panel.querySelectorAll(".wn-list li"), function (li) { li.hidden = !ids[li.dataset.id]; shown += li.hidden ? 0 : 1; });
-      panel.querySelector(".wn-count").textContent = fill(L.wnNew, { n: news.length });
-      rest.textContent = news.length > shown ? fill(L.wnMore, { n: news.length - shown }) : ""; rest.hidden = news.length <= shown;
+      var rels = [].map.call(box.querySelectorAll(".wn-rel"), function (r) {
+            return { version: r.dataset.version, date: r.dataset.date, el: r,
+                     tags: [].map.call(r.querySelectorAll(".wn-row"), function (x) { return x.dataset.tag; }) }; }),
+          news = whatsNew(rels, get(SEEN), box.dataset.built, +box.dataset.window), panel = box.querySelector(".wn-fresh");
+      if (!news.release) return;
+      var rows = [].slice.call(news.release.el.querySelectorAll(".wn-row")), list = panel.querySelector(".wn-list"),
+          shown = Math.min(rows.length, +box.dataset.shown), rest = rows.length - shown, hist = box.querySelector(".wn-hist");
+      panel.querySelector(".wn-fresh-head").textContent = news.release.el.querySelector(".wn-head").textContent;
+      rows.slice(0, shown).forEach(function (row) {
+        var li = document.createElement("li"), name = document.createElement("span"), badge = row.querySelector(".badge");
+        li.dataset.tag = row.dataset.tag; name.textContent = row.querySelector(".wn-et").textContent;
+        if (badge) li.appendChild(badge.cloneNode(true));
+        li.appendChild(name); list.appendChild(li);
+      });
+      panel.querySelector(".wn-rest").textContent = rest ? fill(L.wnMore, { n: rest }) : "";
+      panel.querySelector(".wn-earlier").textContent = news.earlier ? fill(L.wnEarlier[news.earlier === 1 ? 0 : 1], { n: news.earlier }) : "";
+      panel.querySelector(".wn-more").hidden = !rest && !news.earlier;
+      panel.querySelector(".wn-open").hidden = !rest && !news.earlier;
       panel.hidden = false;
       panel.querySelector(".wn-ack").addEventListener("click", function () {
-        var id = whatsNewAck(get(SEEN), box.dataset.latest); if (id) setv(SEEN, id);
-        panel.hidden = true;
+        var v = whatsNewAck(get(SEEN), box.dataset.latest); if (v) setv(SEEN, v);
+        panel.hidden = true; box.querySelector(".wn-sum").focus();         // the button is gone: keep the keyboard where it was
+      });
+      panel.querySelector(".wn-open").addEventListener("click", function () {
+        hist.open = true; box.querySelector(".wn-sum").focus(); hist.querySelector(".wn-all").scrollIntoView({ block: "start" });
       });
     } catch (e) {}
   }

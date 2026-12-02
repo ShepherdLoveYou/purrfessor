@@ -228,8 +228,8 @@ def main(argv: list[str] | None = None) -> None:
 
     changelog = load_changelog() if S.on("whatsnew") else []
     if args.now:
-        changelog = as_of(changelog, now.date())             # a page built for a day in the past knows only the entries of its day
-    print(f"  · changelog: {len(changelog)} entries")
+        changelog = as_of(changelog, now.date())             # a page built for a day in the past knows only the versions of its day
+    print(f"  · changelog: {len(changelog)} versions" + (f", the page is v{changelog[0].version}" if changelog else ""))
 
     archive = []
     if args.archive_dates and Path(args.archive_dates).exists():

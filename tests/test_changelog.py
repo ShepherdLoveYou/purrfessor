@@ -1,76 +1,106 @@
-"""The changelog strip: the file is valid and ships with the package, the strip sits where it should and says one language, and the
-page script decides what is new from what this device has seen (the decision is two pure functions, tested on a table of cases;
-the rest runs in Chrome). 更新日志条：文件格式、随包发布、位置和语言；“什么算新”是两个纯函数，用一张表测试，其余在 Chrome 里跑。"""
+"""The release log: the file is a valid list of versions that ships with the package, the page's version is the newest release's
+everywhere it is written, the line at the top and the history behind it say one language and one date for each version, and the
+page script decides what is new from the version this device has seen (the decision is pure functions, tested on a table of
+cases; the rest runs in Chrome). 版本更新日志：文件格式、随包发布、版本号全页一致、顶部一行和历史（每个版本只有一个日期、只有一种语言）；
+“什么算新”是纯函数，用一张表测试，其余在 Chrome 里跑。"""
 from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
+import tomllib
 from datetime import date, timedelta
 from importlib import resources
 from pathlib import Path
 
 import pytest
-from browser import PLAIN, needs_cdn, needs_chrome, run_page
+from browser import needs_cdn, needs_chrome, run_page
 from conftest import CONFIG, FakeCanvas, pt
+from test_contrast import MEASURE
+from test_dark_mode import FAKE_SCHEME
 from test_english import CJK, visible_text
 
+import purrfessor
 from purrfessor import changelog
-from purrfessor.changelog import Entry
+from purrfessor.changelog import Entry, Release
+from purrfessor.i18n import STRINGS, T
 from purrfessor.render import FRESH_SHOWN, HISTORY_SHOWN, WHATSNEW_DAYS
 
+ROOT = Path(__file__).resolve().parent.parent
 NOW = pt("2026-12-01 12:00")
 KEY = "purrfessor-whatsnew-seen"
 
 
-def entry(id_: str, tag: str = "new", title: str = "", body: str = "") -> Entry:
-    return Entry(id_, tag, {"zh": (title or f"中文标题 {id_}", body or "说明"), "en": (title or f"English title {id_}", body or "Body")})
+def entry(tag: str = "new", title: str = "", body: str = "") -> Entry:
+    return Entry(tag, {"zh": (title or f"中文标题 {tag}", body or "说明"), "en": (title or f"English title {tag}", body or "Body")})
 
 
-# newest first. Built on 12/1: the window starts 11/17. 11-20.01 is behind the scenes, 11-10.01 is older than the window.
-LOG = [entry("2026-12-01.02", "new"), entry("2026-12-01.01", "fix"), entry("2026-11-27.01", "infra"), entry("2026-11-25.01", "tweak"),
-       entry("2026-11-20.02", ""), entry("2026-11-20.01", "infra"), entry("2026-11-10.01", "new")]
+def release(version: str, day: str, *entries: Entry) -> Release:
+    return Release(version, date.fromisoformat(day), entries or (entry(),))
+
+
+# Newest first, built on 12/1 (the window starts 11/17). 0.12.0 is the page's version and its file order is not its page order;
+# 0.10.0 has only behind-the-scenes entries; 0.9.0 is the last day of the window and 0.8.0 the first day outside it. The versions are
+# chosen so that a comparison as text (0.9.0 above 0.12.0) gives other answers than one by number.
+LOG = [release("0.12.0", "2026-12-01", entry("infra", "I1"), entry("tweak", "T1"), entry("new", "N1"), entry("fix", "F1"), entry("fix", "F2")),
+       release("0.11.0", "2026-11-27", entry("new", "N2")),
+       release("0.10.0", "2026-11-20", entry("infra", "I2")),
+       release("0.9.0", "2026-11-17", entry("tweak", "T3")),
+       release("0.8.0", "2026-11-16", entry("new", "N4")),
+       release("0.2.0", "2026-10-01", entry("", "N5"))]
+LATEST = "0.12.0"
+
+
+def strip(html: str) -> str:
+    return html[html.index('<aside id="whatsnew"'):html.index("</aside>") + len("</aside>")]
+
+
+def words(markup: str) -> str:
+    import html as h
+    return re.sub(r"\s+", " ", h.unescape(re.sub(r"<[^>]+>", " ", markup))).strip()
 
 
 # ---------------------------------------------------------------- the file
 
 def test_the_real_changelog_is_valid_and_has_both_languages():
-    entries = changelog.load()
-    assert len(entries) >= 20
-    assert [e.id for e in entries] == sorted((e.id for e in entries), reverse=True)
+    releases = changelog.load()
+    assert len(releases) >= 5
+    assert [r.key for r in releases] == sorted((r.key for r in releases), reverse=True) and len({r.version for r in releases}) == len(releases)
+    assert [r.date for r in releases] == sorted((r.date for r in releases), reverse=True)
+    assert all(r.entries for r in releases)
+    entries = [e for r in releases for e in r.entries]
     assert any(not e.counts for e in entries) and any(e.counts for e in entries)
     for e in entries:
-        assert CJK.search(e.title("zh") + e.body("zh")) and not CJK.search(e.title("en") + e.body("en")), e.id
+        assert CJK.search(e.title("zh") + e.body("zh")) and not CJK.search(e.title("en") + e.body("en")), e.title("en")
     assert {e.tag for e in entries} <= {*changelog.TAGS, ""}
 
 
-def dated_in_the_future(entries: list[Entry]) -> list[str]:
-    """The ids dated after tomorrow on the real clock: a typo (2026-12-17 for 12-07). Tomorrow is allowed because the day of
-    whoever wrote the entry can be a day ahead of the runner's (UTC). The clock is the real one, not a date written into this
-    file: this test is part of the deploy gate, and a fixed bound would stop every deploy at the first entry dated after it."""
-    return [e.id for e in entries if e.date > date.today() + timedelta(days=1)]
+def test_the_version_of_the_page_is_the_newest_release_in_the_log_in_pyproject_and_in_the_package(build):
+    """Three places say it; they used to say 0.2.0 and 0.1.0 and the page said nothing."""
+    newest = changelog.load()[0].version
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    assert newest == project == purrfessor.__version__
+    html = build(NOW).html
+    assert f'data-latest="{newest}"' in html and f"v{newest}" in strip(html)
 
 
-def test_the_real_changelog_covers_every_day_the_work_was_done_and_nothing_is_dated_in_the_future():
-    entries = changelog.load()
-    assert {date(2026, 11, 4), date(2026, 11, 23), date(2026, 11, 27), date(2026, 12, 1)} <= {e.date for e in entries}
-    assert dated_in_the_future(entries) == []
+def test_no_release_is_dated_later_than_tomorrow():
+    """Tomorrow is allowed because the day of whoever wrote the date can be a day ahead of the runner's (UTC). The clock is the
+    real one, not a date written into this file: this test is part of the deploy gate, and a fixed bound would stop every deploy
+    at the first release dated after it, and the owner changes the date of the newest release when shipping slips."""
+    releases = changelog.load()
+    assert releases[0].date <= date.today() + timedelta(days=1)
 
 
-def test_an_entry_added_today_on_top_of_the_real_file_passes_the_same_checks_and_a_typo_in_the_date_does_not(tmp_path):
-    """The README tells whoever changes the template to add an entry in the same commit: the first one dated after the file was
-    written must not stop the deploy (it did, while the check had a date written into it)."""
-    today, real = date.today(), changelog.FILE.read_text(encoding="utf-8")
-    entries = changelog.load(write(tmp_path, one(id_=f"{today.isoformat()}.99") + real))
-    assert entries[0].id == f"{today.isoformat()}.99" and dated_in_the_future(entries) == []
-    ahead = f"{(today + timedelta(days=10)).isoformat()}.01"
-    assert dated_in_the_future(changelog.load(write(tmp_path, one(id_=ahead) + real))) == [ahead]
-    assert dated_in_the_future(changelog.load(write(tmp_path, one(id_=f"{(today + timedelta(days=1)).isoformat()}.01") + real))) == []
+def one_entry(tag: str = "fix", zt: str = "标题", zb: str = "说明", et: str = "Title", eb: str = "Body", extra: str = "") -> str:
+    return ("[[release.entry]]\n" + (f'tag = "{tag}"\n' if tag else "") + extra
+            + f'zh = {{ title = "{zt}", body = "{zb}" }}\nen = {{ title = "{et}", body = "{eb}" }}\n')
 
 
-def test_the_changelog_file_is_inside_the_package_so_that_a_plain_pip_install_ships_it():
-    """The workflow installs with `pip install .` (not editable): a file next to the README would be missing there."""
-    shipped = resources.files("purrfessor") / "changelog.toml"
-    assert shipped.is_file() and shipped.read_text(encoding="utf-8") == changelog.FILE.read_text(encoding="utf-8")
+def one_release(version: str = '"0.4.0"', day: str = '"2026-11-27"', entries: list[str] | None = None, extra: str = "") -> str:
+    """A release as TOML text; version and day are TOML values as written (so a test can leave the quotes off)."""
+    return f"[[release]]\nversion = {version}\ndate = {day}\n{extra}" + "".join(one_entry() if entries is None else entries)
 
 
 def write(tmp_path: Path, text: str) -> Path:
@@ -79,215 +109,424 @@ def write(tmp_path: Path, text: str) -> Path:
     return path
 
 
-ONE = '''[[entry]]
-id = "{id}"
-{tag}zh = {{ title = "{zt}", body = "{zb}" }}
-en = {{ title = "{et}", body = "{eb}" }}
-'''
+def test_a_release_added_on_top_of_the_real_file_passes_the_same_checks_and_a_typo_in_the_date_does_not(tmp_path):
+    """The README tells whoever changes the template to add the change to a release, or start the next one, in the same commit: the
+    first release dated after the file was written must not stop the deploy (it did, while the check had a date written into it)."""
+    today, real = date.today(), changelog.FILE.read_text(encoding="utf-8")
+    major, minor, patch = changelog.load()[0].key
+    new = f'"{major}.{minor + 1}.{patch}"'
+    top = changelog.load(write(tmp_path, one_release(new, f'"{today.isoformat()}"') + real))
+    assert top[0].date == today and top[0].key > top[1].key and top[0].date <= today + timedelta(days=1)
+    ahead = changelog.load(write(tmp_path, one_release(new, f'"{(today + timedelta(days=10)).isoformat()}"') + real))
+    assert ahead[0].date > today + timedelta(days=1)                         # what test_no_release_is_dated_later_than_tomorrow catches
 
 
-def one(id_="2026-11-23.04", tag='tag = "fix"\n', zt="标题", zb="说明", et="Title", eb="Body"):
-    return ONE.format(id=id_, tag=tag, zt=zt, zb=zb, et=et, eb=eb)
+def test_the_changelog_file_is_inside_the_package_so_that_a_plain_pip_install_ships_it():
+    """The workflow installs with `pip install .` (not editable): a file next to the README would be missing there."""
+    shipped = resources.files("purrfessor") / "changelog.toml"
+    assert shipped.is_file() and shipped.read_text(encoding="utf-8") == changelog.FILE.read_text(encoding="utf-8")
 
 
-def test_an_entry_has_an_id_an_optional_tag_and_a_title_and_body_in_each_language(tmp_path):
-    [e] = changelog.load(write(tmp_path, one()))
-    assert (e.id, e.tag, e.date, e.counts, e.title("zh"), e.body("en")) == ("2026-11-23.04", "fix", date(2026, 11, 23), True, "标题", "Body")
-    [untagged] = changelog.load(write(tmp_path, one(tag="")))
-    assert untagged.tag == "" and untagged.counts                            # no tag: it still counts as new
-    [infra] = changelog.load(write(tmp_path, one(tag='tag = "infra"\n')))
-    assert not infra.counts
+# A shipped release is history: its day, and what it held, is not changed afterwards. (version → day it went live on the production page,
+# number of entries, the last template commit it holds.) A change that really has to touch one edits this table and says why.
+SHIPPED = {"0.1.0": ("2026-09-29", 9, "7428b56"), "0.2.0": ("2026-11-04", 1, "2e2f13e"),
+           "0.3.0": ("2026-11-23", 5, "a1850fe"), "0.4.0": ("2026-11-27", 13, "3b4aed9")}
+
+
+def test_a_release_that_has_shipped_keeps_its_day_and_its_entries():
+    by_version = {r.version: r for r in changelog.load()}
+    for version, (day, n, _) in SHIPPED.items():
+        assert (by_version[version].date.isoformat(), len(by_version[version].entries)) == (day, n), version
+
+
+def test_a_shipped_release_is_not_dated_before_the_last_commit_it_holds():
+    """Where there is history to ask (a full clone of the template or of a copy that merged it; the workflow's one-commit checkout
+    has none): the day of a release is not earlier than the commit of the newest work in it, so a change that was not live yet
+    is not put into a release of an earlier day."""
+    git = shutil.which("git")
+    if not git:
+        pytest.skip("no git")
+    for version, (day, _, sha) in SHIPPED.items():
+        done = subprocess.run([git, "-C", str(ROOT), "show", "-s", "--format=%cs", sha], capture_output=True, text=True)
+        if done.returncode:
+            pytest.skip("this checkout does not have the template's history")
+        assert done.stdout.strip() <= day, (version, sha, done.stdout)
+
+
+# The log lists changes to the page and its data, never itself (what its title says, its button, its version numbers).
+SELF = ["更新日志", "changelog", "change log", "what's new", "got it", "知道了", "release notes", "release log", "version number", "版本号", "版本记录"]
+
+
+def test_no_entry_is_about_the_log_itself():
+    forbidden = {w.lower() for w in SELF} | {STRINGS[lang][key].lower() for lang in STRINGS for key in ("wn_title", "wn_ack", "wn_see_all")}
+    for r in changelog.load():
+        for e in r.entries:
+            for lang in ("zh", "en"):
+                text = (e.title(lang) + " " + e.body(lang)).lower()
+                assert not [w for w in forbidden if w in text], (r.version, e.title(lang))
+
+
+def test_an_entry_has_a_tag_a_title_and_a_body_in_each_language_and_no_date_of_its_own(tmp_path):
+    [r] = changelog.load(write(tmp_path, one_release()))
+    [e] = r.entries
+    assert (r.version, r.date, e.tag, e.counts, e.title("zh"), e.body("en")) == ("0.4.0", date(2026, 11, 27), "fix", True, "标题", "Body")
+    assert not hasattr(e, "date") and not hasattr(e, "id")
+    [untagged] = changelog.load(write(tmp_path, one_release(entries=[one_entry(tag="")])))[0].entries
+    assert untagged.tag == "" and untagged.counts                             # no tag: it still counts as new
+    assert not changelog.load(write(tmp_path, one_release(entries=[one_entry(tag="infra")])))[0].entries[0].counts
 
 
 @pytest.mark.parametrize("text, why", [
-    (one(id_="2026-11-23"), "id must look like"),
-    (one(id_="23-11-2026.01"), "id must look like"),
-    (one(id_="2026-13-40.01"), "is not a date"),
-    (one(tag='tag = "big"\n'), "tag must be one of"),
-    (one() + one(), "id used twice"),
-    (one(id_="2026-11-23.01") + one(id_="2026-11-23.02"), "newest first"),
-    (one(id_="2026-11-23.01") + one(id_="2026-11-22.09"), None),                  # fine: newest first
-    (one(zt=""), "needs a zh title"),
-    (one(eb=" "), "needs a en title and a en body"),
-    (one(zt="长" * 25), "zh title up to 24"),
-    (one(et="x" * 57), "en title up to 56"),
-    (one(zb="长" * 141), "body up to 140"),
-    (one(eb="x" * 261), "body up to 260"),
-    (one(et="Has 中文"), "the en text has Chinese"),
-    (one(zt="English only", zb="no Chinese"), "the zh text has no Chinese"),
-    ("[[entry]]\nid = \"2026-11-23.04\"\nzh = { title = \"标题\", body = \"说明\" }\n", "needs a en title"),
+    (one_release(version='"0.4"'), "version must look like"),
+    (one_release(version='"v0.4.0"'), "version must look like"),
+    (one_release(version='"0.04.0"'), "version must look like"),
+    (one_release(version="4"), "version must look like"),
+    (one_release(version='""'), "version must look like"),
+    (one_release(day='"2026-11-2"'), "date must look like"),
+    (one_release(day='"20261127"'), "date must look like"),
+    (one_release(day="2026-11-27"), "date must look like"),                       # a TOML date written without quotes
+    (one_release(day='"2026-13-40"'), "is not a date"),
+    (one_release() + one_release(), "version used twice"),
+    (one_release('"0.3.0"') + one_release('"0.4.0"'), "versions go down"),
+    (one_release('"0.9.0"') + one_release('"0.10.0"'), "versions go down"),         # by number: as text 0.9.0 is above 0.10.0
+    (one_release('"0.4.0"', '"2026-11-26"') + one_release('"0.3.0"', '"2026-11-27"'), "dates never go up"),
+    (one_release('"0.4.0"') + one_release('"0.3.0"'), None),                        # fine: the same day twice
+    (one_release('"0.10.0"') + one_release('"0.9.0"', '"2026-11-20"'), None),     # fine: numbers
+    (one_release(entries=[]), "at least one"),
+    (one_release(entries=[]) + "entry = []\n", "at least one"),
+    (one_release(extra='notes = "x"\n'), "unknown key notes"),
+    (one_release(entries=[one_entry(extra='id = "2026-11-27.01"\n')]), "unknown key id"),
+    (one_release(entries=[one_entry(extra='date = "2026-11-27"\n')]), "unknown key date.*its release's"),
+    (one_release(entries=[one_entry(extra='tags = "fix"\n')]), "unknown key tags"),
+    ('[[entry]]\nid = "2026-11-23.04"\n' + one_entry().replace("[[release.entry]]", ""), "unknown top-level key entry"),
+    (one_release(entries=[one_entry(tag="big")]), "tag must be one of"),
+    (one_release(entries=[one_entry(zt="")]), "needs a zh title"),
+    (one_release(entries=[one_entry(eb=" ")]), "needs a en title and a en body"),
+    (one_release(entries=["[[release.entry]]\ntag = \"fix\"\nzh = { title = \"标题\", body = \"说明\" }\n"]), "needs a en title"),
+    (one_release(entries=[one_entry(zt="长" * 25)]), "zh title up to 24"),
+    (one_release(entries=[one_entry(et="x" * 57)]), "en title up to 56"),
+    (one_release(entries=[one_entry(zb="长" * 141)]), "body up to 140"),
+    (one_release(entries=[one_entry(eb="x" * 261)]), "body up to 260"),
+    (one_release(entries=[one_entry(et="Has 中文")]), "the en text has Chinese"),
+    (one_release(entries=[one_entry(zt="English only", zb="no Chinese")]), "the zh text has no Chinese"),
 ])
-def test_a_mistake_in_the_file_is_an_error_that_names_the_entry(tmp_path, text, why):
+def test_a_mistake_in_the_file_is_an_error_that_names_the_release_and_the_entry(tmp_path, text, why):
     path = write(tmp_path, text)
     if why is None:
-        assert [e.id for e in changelog.load(path)] == ["2026-11-23.01", "2026-11-22.09"]
+        assert changelog.load(path)
         return
     with pytest.raises(ValueError, match=why) as e:
         changelog.load(path)
-    assert "entry" in str(e.value)
+    assert re.search(r"release \d+ \(", str(e.value)) or "top-level" in str(e.value)
+
+
+@pytest.mark.parametrize("bad, why", [(one_entry(tag="big"), "tag must be one of"), (one_entry(zt=""), "needs a zh title"),
+                                      (one_entry(extra='date = "2026-11-27"\n'), "unknown key date"), (one_entry(et="x" * 57), "en title up to 56")])
+def test_a_mistake_in_an_entry_names_the_release_and_the_entry_it_is_in(tmp_path, bad, why):
+    text = one_release('"0.5.0"') + one_release('"0.4.0"', entries=[one_entry(), one_entry(), bad])
+    with pytest.raises(ValueError, match=rf"release 2 \(0\.4\.0\), entry 3: .*{why}"):
+        changelog.load(write(tmp_path, text))
+
+
+@pytest.mark.parametrize("a, b", [("0.10.0", "0.9.0"), ("0.9.1", "0.9.0"), ("1.0.0", "0.99.99"), ("0.0.10", "0.0.9"), ("10.0.0", "9.99.99")])
+def test_versions_compare_by_number_component_by_component(a, b):
+    assert changelog.version_key(a) > changelog.version_key(b)            # (as text "0.10.0" is below "0.9.0": the mistake this guards against)
+
+
+@pytest.mark.parametrize("junk", ["0.4", "v0.4.0", "0.4.0.1", "0.04.0", "", "a.b.c", "0.4.0 ", "2026-12-01.02"])
+def test_something_that_is_not_a_version_is_refused(junk):
+    with pytest.raises(ValueError, match="not a version"):
+        changelog.version_key(junk)
+
+
+def test_a_release_lists_new_first_then_fixes_then_changes_and_behind_the_scenes_last_and_counts_what_it_brought():
+    r = LOG[0]
+    assert [e.tag for e in r.entries] == ["infra", "tweak", "new", "fix", "fix"]
+    assert [e.tag for e in r.listed()] == ["new", "fix", "fix", "tweak", "infra"] and r.tally() == {"new": 1, "fix": 2, "tweak": 1}
+    assert LOG[2].tally() == {} and not LOG[2].counts and LOG[1].counts                     # only behind the scenes: nothing to tell
+    assert release("1.0.0", "2026-12-01", entry(""), entry("new")).tally() == {"new": 2}      # an untagged entry counts as new
+    assert [e.title("en") for e in release("1.0.0", "2026-12-01", entry("fix", "a"), entry("new", "b"), entry("fix", "c"), entry("new", "d")).listed()] == list("bdac")
 
 
 def test_a_build_survives_a_changelog_it_cannot_read(tmp_path, capsys):
     """The page loses its strip, never more."""
     assert changelog.load_safe(tmp_path / "missing.toml") == []
     assert changelog.load_safe(write(tmp_path, "not = [valid")) == []
-    assert changelog.load_safe(write(tmp_path, one(tag='tag = "big"\n'))) == []
+    assert changelog.load_safe(write(tmp_path, one_release(entries=[one_entry(tag="big")]))) == []
+    assert changelog.load_safe(write(tmp_path, '[[entry]]\nid = "2026-11-23.04"\n')) == []              # the format before versions
     out = capsys.readouterr().out
-    assert out.count("changelog: not shown") == 3 and "FileNotFoundError" in out and "TOMLDecodeError" in out
-    assert len(changelog.load_safe()) >= 20
+    assert out.count("changelog: not shown") == 4 and "FileNotFoundError" in out and "TOMLDecodeError" in out
+    assert len(changelog.load_safe()) >= 5
 
 
-def test_a_page_for_a_day_in_the_past_has_only_the_entries_written_by_then():
-    entries = changelog.load()
-    assert [e.id for e in changelog.as_of(entries, date(2026, 11, 4))] == ["2026-11-04.01"]
-    assert changelog.as_of(entries, date(2026, 11, 3)) == []
-    assert len(changelog.as_of(entries, date(2099, 1, 1))) == len(entries)
+def test_a_page_is_built_without_a_strip_when_the_log_fails_to_load(build, monkeypatch):
+    def boom(path=None):
+        raise ValueError("release 1 (0.5.0): broken")
+    monkeypatch.setattr(changelog, "load", boom)
+    page = build(NOW)
+    assert 'id="whatsnew"' not in page.html and page.stats and "Week" in page.week
 
 
-# ---------------------------------------------------------------- where the strip is and what it says
+def test_a_page_for_a_day_in_the_past_has_only_the_releases_dated_by_then():
+    releases = changelog.load()
+    assert [r.version for r in changelog.as_of(releases, date(2026, 11, 4))] == ["0.2.0", "0.1.0"]
+    assert [r.version for r in changelog.as_of(releases, date(2026, 9, 29))] == ["0.1.0"]
+    assert changelog.as_of(releases, date(2026, 9, 28)) == []
+    assert len(changelog.as_of(releases, date(2099, 1, 1))) == len(releases)
+    assert [r.version for r in changelog.as_of(releases, date(2026, 11, 22))][0] == "0.2.0"      # the day before 0.3.0: that release is not there yet
 
-def test_the_strip_sits_between_the_warnings_and_the_nav_and_is_not_a_section_or_a_warning(build):
+
+# ---------------------------------------------------------------- where the line is and what it says
+
+def test_the_log_sits_between_the_warnings_and_the_nav_and_is_not_a_section_or_a_warning(build):
     page = build(NOW, FakeCanvas(fail=401), changelog=LOG)
     html = page.html
     assert page.warnings and html.index("alert alert-warning mt-3 mb-0") < html.index('<aside id="whatsnew"') < html.index('<nav class="nav-sticky">')
     assert '<section id="whatsnew"' not in html and html.count('id="whatsnew"') == 1       # the nav's tracking watches section[id]
-    strip = html[html.index('<aside id="whatsnew"'):html.index("</aside>")]
-    assert "alert-warning" not in strip and 'id="changes"' not in strip and not re.search(r"Week \d+ / \d+", strip)
+    assert "alert-warning" not in strip(html) and 'id="changes"' not in strip(html) and not re.search(r"Week \d+ / \d+", strip(html))
+    assert '<aside id="whatsnew"' in html and re.search(r'<aside id="whatsnew"[^>]* aria-label="[^"]+">', html)
 
 
-def test_the_strip_is_built_quiet_and_carries_what_the_script_needs(build):
+def test_the_log_is_still_there_when_canvas_or_the_class_registry_fails(build):
+    for kw in ({"canvas": FakeCanvas(fail=503)}, {"banner_fail": True}, {"token": False}):
+        assert f'data-latest="{LATEST}"' in build(NOW, changelog=LOG, **kw).html, kw
+
+
+def test_the_page_carries_what_the_script_needs_and_is_built_quiet(build):
     html = build(NOW, changelog=LOG).html
-    assert 'data-built="2026-12-01"' in html and f'data-window="{WHATSNEW_DAYS}"' in html and 'data-latest="2026-12-01.02"' in html
-    assert '<div class="wn-fresh" hidden>' in html and '<details class="wn-hist">' in html           # nothing open, nothing shown
-    assert html.count('<details class="wn-entry"') == len(LOG)
-    assert re.search(r'<details class="wn-entry" data-id="2026-11-27.01" data-tag="infra">', html)
+    assert (f'data-built="2026-12-01" data-window="{WHATSNEW_DAYS}" data-shown="{FRESH_SHOWN}" data-latest="{LATEST}"') in html
+    assert '<div class="wn-fresh" hidden>' in html and '<details class="wn-hist">' in html          # nothing open, nothing shown
+    assert re.search(r'<details class="wn-rel" data-version="0.9.0" data-date="2026-11-17">', html)
 
 
-def test_the_strip_names_the_newest_three_that_are_new_and_never_one_that_is_behind_the_scenes(build):
-    html = build(NOW, changelog=LOG).html
-    fresh = html[html.index('<ul class="wn-list">'):html.index('<div class="wn-rest')]
-    assert re.findall(r'<li data-id="([^"]+)"', fresh) == ["2026-12-01.02", "2026-12-01.01", "2026-11-25.01"]
-    assert FRESH_SHOWN == 3
+@pytest.mark.parametrize("lang, line", [("zh", "更新日志 v0.12.0 2026年12月1日 新增 1 · 修正 2 · 调整 1"),
+                                        ("en", "What's new v0.12.0 Dec 1, 2026 1 new · 2 fixes · 1 change")])
+def test_the_quiet_line_has_the_title_the_version_the_full_date_and_what_the_version_brought(build, lang, line):
+    html = build(NOW, lang=lang, changelog=LOG).html
+    summary = re.search(r'<summary class="wn-sum">(.*?)</summary>', html, re.S).group(1)
+    assert words(summary) == line
+    assert '<span class="badge bg-blue-lt wn-ver">v0.12.0</span>' in summary and summary.count("<svg") == 2        # the sparkles and the chevron
+    assert html.count('<summary class="wn-sum">') == 1
 
 
-def test_an_entry_older_than_the_window_is_in_the_history_but_not_in_the_new_list(build):
-    html = build(NOW, changelog=LOG).html
-    new_list = html.split('<ul class="wn-list">')[1].split("</ul>")[0]
-    assert 'data-id="2026-11-10.01"' in html and 'data-id="2026-11-10.01"' not in new_list
+def test_a_version_of_only_behind_the_scenes_entries_has_no_count_in_the_line(build):
+    html = strip(build(NOW, changelog=[release("0.3.0", "2026-12-01", entry("infra"))]).html)
+    assert "wn-count" not in html and "wn-tally" not in html and "v0.3.0" in html
 
 
 @pytest.mark.parametrize("lang", ["zh", "en"])
-def test_the_strip_speaks_only_the_pages_language(build, lang):
-    html = build(NOW, lang=lang, changelog=LOG).html
-    strip = html[html.index('<aside id="whatsnew"'):html.index("</aside>")]
-    assert ("中文标题 2026-12-01.02" in strip) == (lang == "zh") and ("English title 2026-12-01.02" in strip) == (lang == "en")
-    assert bool(CJK.search(strip)) == (lang == "zh")
-    assert ("更新日志" in strip) == (lang == "zh") and ("What&#x27;s new" in strip) == (lang == "en")
+def test_the_history_is_grouped_by_version_newest_first_and_only_the_newest_is_open(build, lang):
+    html = strip(build(NOW, lang=lang, changelog=LOG).html)
+    assert re.findall(r'<details class="wn-rel" data-version="([^"]+)"', html) == [r.version for r in LOG]
+    tags = re.findall(r'<details class="wn-rel"[^>]*>', html)
+    assert [" open" in t for t in tags] == [True] + [False] * (len(LOG) - 1)
+    t = T(lang)
+    for r in LOG:
+        assert f'<span class="wn-head">v{r.version} · {t.full(r.date)}</span>' in html
+
+
+def test_each_entry_is_a_tag_badge_a_title_and_its_text_in_the_order_of_the_page(build):
+    html = strip(build(NOW, changelog=LOG).html)
+    first = html.split('<details class="wn-rel"')[1]
+    rows = re.findall(r'<li class="wn-row" data-tag="(\w*)">(.*?)</li>', first)
+    assert [tag for tag, _ in rows] == ["new", "fix", "fix", "tweak", "infra"]                 # not the file's order
+    for tag, row in rows:
+        assert re.fullmatch(r'<div class="wn-line"><span class="badge bg-[a-z]+-lt">[^<]+</span><b class="wn-et">[^<]+</b></div>'
+                            r'<div class="wn-text small text-secondary">[^<]+</div>', row), row
+    assert [re.search(r"<b[^>]*>([^<]*)", row).group(1) for _, row in rows] == ["N1", "F1", "F2", "T1", "I1"]
+    assert '<span class="badge bg-green-lt">新功能</span>' in rows[0][1] and '<span class="badge bg-secondary-lt">稳定性</span>' in rows[4][1]
+    untagged = re.search(r'<li class="wn-row" data-tag="">(.*?)</li>', html).group(1)
+    assert "badge" not in untagged and "N5" in untagged                                           # no tag: no badge, and it counts as new
+
+
+@pytest.mark.parametrize("lang", ["zh", "en"])
+def test_a_version_has_one_date_and_no_entry_row_has_one_of_its_own(build, lang):
+    """The user asked for exactly this: the date of a version is written once, in its heading (and in the line, for the newest);
+    an entry has no date, in the text, in an attribute, in an aria label or in a tooltip."""
+    html = strip(build(NOW, lang=lang, changelog=LOG).html)
+    t = T(lang)
+    for r in LOG:
+        assert html.count(t.full(r.date)) == (2 if r is LOG[0] else 1), r.version              # the newest: the line and its heading
+    rows = re.findall(r"<li class=\"wn-row\".*?</li>", html)
+    assert len(rows) == sum(len(r.entries) for r in LOG)
+    for row in rows:
+        assert not re.search(r"wn-date|<time|\btitle=|aria-label|data-date|data-id|datetime|\d{4}", row), row
+    assert "wn-date" not in html and 'data-id' not in html
+    assert re.findall(r'data-date="(\d{4}-\d{2}-\d{2})"', html) == [r.date.isoformat() for r in LOG]    # one for each version, on the version
+
+
+def test_the_real_history_has_no_date_on_any_entry_row_either(build):
+    page = build(NOW)
+    rows = re.findall(r"<li class=\"wn-row\".*?</li>", strip(page.html))
+    assert len(rows) == sum(len(r.entries) for r in changelog.load())
+    assert not [r for r in rows if re.search(r"wn-date|<time|\btitle=|aria-label|data-date|datetime|class=\"[^\"]*\bwn-when", r)]
+    releases = changelog.load()
+    for r in releases:
+        assert strip(page.html).count(T("zh").full(r.date)) == (2 if r is releases[0] else 1), r.version
+
+
+def test_the_history_shows_the_newest_twelve_versions_and_says_how_many_there_are(build):
+    many = [release(f"0.{n}.0", f"2026-11-{n:02d}", entry()) for n in range(15, 0, -1)]
+    for lang, said in (("zh", "最新的 12 个，共 15 个版本"), ("en", "The newest 12 of 15 versions")):
+        html = build(NOW, lang=lang, changelog=many).html
+        assert html.count('<details class="wn-rel"') == HISTORY_SHOWN == 12
+        assert words(re.search(r'<div class="wn-all-head[^>]*>(.*?)</div>', html).group(1)) == said
+    assert HISTORY_SHOWN == 12
+    exact = build(NOW, lang="en", changelog=many[:12]).html
+    assert "12 versions in total" in exact
+    assert "1 version in total" in build(NOW, lang="en", changelog=many[:1]).html and "共 1 个版本" in build(NOW, changelog=many[:1]).html
+
+
+@pytest.mark.parametrize("lang", ["zh", "en"])
+def test_the_log_speaks_only_the_pages_language(build, lang):
+    html = strip(build(NOW, lang=lang, changelog=LOG).html)
+    assert ("说明" in html) == (lang == "zh") and ("Body" in html) == (lang == "en")
+    assert bool(CJK.search(html)) == (lang == "zh")
+    assert ("更新日志" in html) == (lang == "zh") and ("What&#x27;s new" in html) == (lang == "en")
 
 
 def test_the_real_changelog_gives_an_english_page_without_chinese(build):
     page = build(NOW, lang="en")
     assert 'id="whatsnew"' in page.html and not CJK.search(visible_text(page.html))
-    assert not CJK.search(re.search(r'<aside id="whatsnew".*?</aside>', page.html, re.S).group(0))
+    assert not CJK.search(strip(page.html)) and "Dec 1, 2026" in strip(page.html) and f"v{changelog.load()[0].version}" in strip(page.html)
 
 
-def test_a_page_for_a_day_before_the_first_entry_has_no_strip(build):
-    assert 'id="whatsnew"' not in build(pt("2026-10-09 12:00")).html
+def test_a_page_for_a_day_before_the_first_release_has_no_strip(build):
+    assert 'id="whatsnew"' not in build(pt("2026-09-28 12:00")).html
 
 
-def test_entries_written_after_the_day_of_the_page_are_not_on_it(build):
-    html = build(pt("2026-11-24 12:00")).html
-    assert 'data-latest="2026-11-23.05"' in html and "2026-11-27" not in html.split('id="whatsnew"')[1].split("</aside>")[0]
-
-
-def test_the_history_shows_the_newest_entries_and_says_how_many_there_are(build):
-    many = [entry(f"2026-11-{d:02d}.01") for d in range(28, 0, -1)] + [entry(f"2026-10-{d:02d}.01") for d in range(28, 20, -1)]
-    html = build(NOW, changelog=many).html
-    assert html.count('<details class="wn-entry"') == HISTORY_SHOWN == 30
-    assert "36" in re.search(r'class="wn-all-head[^>]*>([^<]*)<', html).group(1)
+def test_a_page_for_a_day_in_the_past_has_the_log_of_its_day_and_its_version(build):
+    """An archive page is the page of its day: only the releases dated by then, and the version it had."""
+    for day, latest, shown in (("2026-11-04", "0.2.0", ["0.2.0", "0.1.0"]), ("2026-11-24", "0.3.0", ["0.3.0", "0.2.0", "0.1.0"]),
+                               ("2026-09-29", "0.1.0", ["0.1.0"])):
+        html = build(pt(f"{day} 12:00")).html
+        assert f'data-latest="{latest}"' in html and f'data-built="{day}"' in html
+        assert re.findall(r'<details class="wn-rel" data-version="([^"]+)"', html) == shown, day
+        assert "v0.4.0" not in strip(html) and "v0.5.0" not in strip(html)
 
 
 def test_text_of_an_entry_is_escaped(build):
-    html = build(NOW, changelog=[entry("2026-12-01.01", title="<b>x</b> & <script>", body="a < b")]).html
+    html = build(NOW, changelog=[release("0.1.0", "2026-12-01", entry("new", "<b>x</b> & <script>", "a < b"))]).html
     assert "<b>x</b>" not in html and "&lt;b&gt;x&lt;/b&gt; &amp; &lt;script&gt;" in html
 
 
 def test_the_changelog_is_not_part_of_the_snapshot_so_it_is_never_a_change(build):
-    """The state is compared with the last build's: an entry must not show up there as a change ("since last update")."""
-    first = build(NOW, changelog=LOG[2:])
-    assert "changelog" not in json.dumps(first.data["state"]) and 'data-id="2026-12-01.02"' not in first.html
+    """The state is compared with the last build's: a release must not show up there as a change ("since last update")."""
+    first = build(NOW, changelog=LOG[1:])
+    assert "changelog" not in json.dumps(first.data["state"]) and 'data-version="0.12.0"' not in first.html
     second = build(NOW, changelog=LOG, prev=first)
     assert 'id="changes"' not in second.html and "changelog" not in json.dumps(second.data["state"])
-    assert 'data-id="2026-12-01.02"' in second.html
+    assert 'data-version="0.12.0"' in second.html
 
 
-def test_the_strip_can_be_switched_off(build):
+def test_the_log_can_be_switched_off(build):
     off = CONFIG + "\n[features]\nwhatsnew = false\n"
     assert 'id="whatsnew"' not in build(NOW, config=off, changelog=LOG).html
     assert 'id="whatsnew"' in build(NOW, changelog=LOG).html
 
 
-def test_the_page_script_has_the_two_pure_functions_the_tests_below_run():
-    page = (Path(__file__).resolve().parent.parent / "purrfessor" / "templates" / "page.html").read_text(encoding="utf-8")
-    assert "function whatsNew(" in page and "function whatsNewAck(" in page and "setv" in page
-    assert re.search(r'function put\(k, v\) \{ try \{ v \? ls\.setItem\(k, "1"\)', page)          # put() still only stores "1"
+TEMPLATE_HTML = (ROOT / "purrfessor" / "templates" / "page.html").read_text(encoding="utf-8")
 
 
-# ---------------------------------------------------------------- the decision: two pure functions, on a table
+def test_the_page_script_has_the_pure_functions_the_tests_below_run():
+    assert all(f"function {name}(" in TEMPLATE_HTML for name in ("wnParse", "wnNewer", "whatsNew", "whatsNewAck")) and "setv" in TEMPLATE_HTML
+    assert re.search(r'function put\(k, v\) \{ try \{ v \? ls\.setItem\(k, "1"\)', TEMPLATE_HTML)          # put() still only stores "1"
+    assert 'var SEEN = "purrfessor-whatsnew-seen"' in TEMPLATE_HTML
+
+
+def test_the_line_is_44_px_high_never_wraps_and_cuts_its_date_with_an_ellipsis_before_it_would_wrap():
+    css = TEMPLATE_HTML
+    assert re.search(r"\.wn-sum, \.wn-rh \{[^}]*min-height: 2\.75rem", css)                             # 44 px, a thumb
+    assert re.search(r"\.wn-sum \.wn-when \{[^}]*min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;", css)
+    assert re.search(r"\.wn-sum \.wn-name, \.wn-sum \.wn-ver \{ flex: none; \}", css)
+    assert re.search(r"@media \(min-width: 576px\) \{ \.wn-sum \.wn-count \{ display: block; \} \}", css)
+    assert re.search(r"\.wn-sum:focus-visible, [^{]*\{ outline: 2px solid var\(--ring\)", css) and "wn-date" not in css
+
+
+# ---------------------------------------------------------------- the decision: pure functions, on a table
 
 B = "2026-12-01"
-ENTRIES = json.dumps([{"id": e.id, "tag": e.tag} for e in LOG])
-FRESH = ["2026-12-01.02", "2026-12-01.01", "2026-11-25.01", "2026-11-20.02"]          # new for a device that has seen nothing
+RELEASES = json.dumps([{"version": r.version, "date": r.date.isoformat(), "tags": [e.tag for e in r.entries]} for r in LOG])
 
 NEW_CASES = [
-    ("nothing stored", "null", FRESH),
-    ("the newest id of the page", '"2026-12-01.02"', []),
-    ("an id newer than the page (an old page, a snapshot)", '"2027-01-01.01"', []),
-    ("the day's first entry seen", '"2026-12-01.01"', ["2026-12-01.02"]),
-    ("a middle one", '"2026-11-25.01"', ["2026-12-01.02", "2026-12-01.01"]),
-    ("garbage: yes", '"yes"', FRESH),
-    ("garbage: a date without a number", '"2026-12-01"', FRESH),
-    ("garbage: empty", '""', FRESH),
-    ("garbage: an id with something after it", '"2026-12-01.01 "', FRESH),
-    ("garbage: a number", '"20261201"', FRESH),
-    ("an old id, before every entry of the window", '"2026-10-01.01"', FRESH),
+    ("nothing stored", "null", "0.12.0", 2),
+    ("the page's version", '"0.12.0"', None, 0),
+    ("a version newer than the page (an old page, a snapshot)", '"0.13.0"', None, 0),
+    ("a much newer one", '"1.0.0"', None, 0),
+    ("the one before: only the newest is new", '"0.11.0"', "0.12.0", 0),
+    ("0.10.0: numbers, not text (as text 0.9.0 is above 0.12.0)", '"0.10.0"', "0.12.0", 1),
+    ("0.9.0 seen: 0.11.0 and 0.12.0 are not", '"0.9.0"', "0.12.0", 1),
+    ("0.2.0 seen: all of the window is not", '"0.2.0"', "0.12.0", 2),
+    ("an old id of the first changelog", '"2026-12-01.02"', "0.12.0", 2),
+    ("garbage: yes", '"yes"', "0.12.0", 2),
+    ("garbage: empty", '""', "0.12.0", 2),
+    ("garbage: two numbers", '"0.12"', "0.12.0", 2),
+    ("garbage: a v in front", '"v0.12.0"', "0.12.0", 2),
+    ("garbage: a space after", '"0.12.0 "', "0.12.0", 2),
+    ("garbage: a newline after", '"0.12.0\\n"', "0.12.0", 2),
+    ("garbage: four numbers", '"0.12.0.1"', "0.12.0", 2),
+    ("garbage: a date", '"2026-12-01"', "0.12.0", 2),
+    ("garbage: a number", '"20261201"', "0.12.0", 2),
+    ("garbage: letters", '"a.b.c"', "0.12.0", 2),
+    ("garbage: a number, not a string", "12", "0.12.0", 2),
 ]
 
 
 @needs_chrome
 def test_what_is_new_is_decided_by_a_pure_function_on_these_cases(build, tmp_path):
-    """not infra, within 14 days of the page's build day, and newer than what this device stored; what is stored but is not an
-    id counts as nothing."""
-    probe = "[" + ",".join(f"whatsNew({ENTRIES}, {seen}, '{B}', {WHATSNEW_DAYS}).map(function (e) {{ return e.id; }})" for _, seen, _ in NEW_CASES) + "]"
+    """The newest version that has something to see, went live within 14 days of the page's build day and is newer than what this device
+    stored, and how many earlier ones are unseen as well; what is stored but is not a version counts as nothing. 0.10.0 is above 0.9.0."""
+    probe = "[" + ",".join(f"whatsNew({RELEASES}, {seen}, '{B}', {WHATSNEW_DAYS})" for _, seen, _, _ in NEW_CASES) + "]"
     got = run_page(build(NOW, changelog=LOG), tmp_path, NOW, probe)
-    for (name, _, want), have in zip(NEW_CASES, got):
-        assert have == want, name
+    for (name, _, version, earlier), have in zip(NEW_CASES, got):
+        assert (have["release"] and have["release"]["version"], have["earlier"]) == (version, earlier), name
 
 
 @needs_chrome
-def test_the_window_edge_and_the_tags(build, tmp_path):
-    edge = '[{"id":"2026-11-17.01","tag":"fix"},{"id":"2026-11-16.09","tag":"fix"},{"id":"2026-11-30.01"},{"id":"2026-11-30.02","tag":"infra"},{"id":"2026-12-01.01","tag":"tweak"}]'
-    probe = f"whatsNew({edge}, null, '{B}', 14).map(function (e) {{ return e.id; }})"
+def test_the_window_edge_the_tags_and_a_newest_version_with_nothing_to_see(build, tmp_path):
+    def rels(*items):                                           # (version, day, tags…)
+        return json.dumps([{"version": v, "date": d, "tags": list(tags)} for v, d, *tags in items])
+    cases = [
+        ("day 14 counts", rels(("0.2.0", "2026-11-17", "fix")), "0.2.0"),
+        ("day 15 does not", rels(("0.2.0", "2026-11-16", "fix")), None),
+        ("an untagged entry counts", rels(("0.2.0", "2026-11-30", "")), "0.2.0"),
+        ("behind the scenes never does", rels(("0.2.0", "2026-11-30", "infra", "infra")), None),
+        ("one visible entry among them is enough", rels(("0.2.0", "2026-11-30", "infra", "tweak")), "0.2.0"),
+        ("an infra-only newest version: the newest with something to see is told", rels(("0.3.0", "2026-12-01", "infra"), ("0.2.0", "2026-11-30", "new")), "0.2.0"),
+        ("nothing at all", "[]", None),
+        ("a bad version in the log is skipped", rels(("x.y", "2026-12-01", "new"), ("0.2.0", "2026-11-30", "new")), "0.2.0"),
+    ]
+    probe = "[" + ",".join(f"whatsNew({r}, null, '{B}', 14)" for _, r, _ in cases) + "]"
     got = run_page(build(NOW, changelog=LOG), tmp_path, NOW, probe)
-    assert got == ["2026-11-17.01", "2026-11-30.01", "2026-12-01.01"]          # day 14 counts, day 15 does not; no tag counts; infra never
+    for (name, _, version), have in zip(cases, got):
+        assert (have["release"] or {}).get("version") == version, name
+    assert got[5]["earlier"] == 0
+
+
+ACK_CASES = [(None, "0.12.0", "0.12.0"), ("0.9.0", "0.12.0", "0.12.0"), ("0.11.0", "0.12.0", "0.12.0"), ("0.12.0", "0.12.0", None),
+             ("0.13.0", "0.12.0", None), ("0.10.0", "0.9.0", None), ("0.9.0", "0.10.0", "0.10.0"), ("1.0.0", "0.99.99", None),
+             ("yes", "0.5.0", "0.5.0"), ("", "0.5.0", "0.5.0"), ("0.5", "0.5.0", "0.5.0"), ("2026-12-01.02", "0.5.0", "0.5.0"),
+             ("0.5.0 ", "0.5.0", "0.5.0"), ("0.5.0", "not a version", None), (None, "", None)]
 
 
 @needs_chrome
-def test_got_it_stores_the_newest_id_and_never_a_smaller_one(build, tmp_path):
-    cases = [("null", "2026-12-01.02"), ('"2026-11-20.01"', "2026-12-01.02"), ('"2026-12-01.02"', None), ('"2027-01-01.01"', None),
-             ('"yes"', "2026-12-01.02"), ('""', "2026-12-01.02"), ('"2026-12-01"', "2026-12-01.02")]
-    probe = "[" + ",".join(f"whatsNewAck({seen}, '2026-12-01.02')" for seen, _ in cases) + "]"
-    assert run_page(build(NOW, changelog=LOG), tmp_path, NOW, probe) == [want for _, want in cases]
+def test_got_it_stores_the_newest_version_and_never_a_smaller_one(build, tmp_path):
+    probe = "[" + ",".join(f"whatsNewAck({json.dumps(seen)}, {json.dumps(latest)})" for seen, latest, _ in ACK_CASES) + "]"
+    assert run_page(build(NOW, changelog=LOG), tmp_path, NOW, probe) == [want for _, _, want in ACK_CASES]
 
 
 # ---------------------------------------------------------------- the page: what this device is told
 
-STATE = ("({hidden: document.querySelector('.wn-fresh').hidden, count: document.querySelector('.wn-count').textContent,"
-         " titles: [].filter.call(document.querySelectorAll('.wn-list li'), function (l) { return !l.hidden; }).map(function (l) { return l.dataset.id; }),"
-         " rest: document.querySelector('.wn-rest').hidden ? '' : document.querySelector('.wn-rest').textContent,"
-         " key: localStorage.getItem('" + KEY + "'), open: document.querySelector('.wn-hist').open})")
+STATE = ("({hidden: document.querySelector('.wn-fresh').hidden, head: document.querySelector('.wn-fresh-head').textContent,"
+         " titles: [].map.call(document.querySelectorAll('.wn-list li'), function (l) { return l.lastChild.textContent; }),"
+         " tags: [].map.call(document.querySelectorAll('.wn-list li'), function (l) { return l.dataset.tag; }),"
+         " badges: [].map.call(document.querySelectorAll('.wn-list li'), function (l) { var b = l.querySelector('.badge'); return b ? b.textContent : ''; }),"
+         " rest: document.querySelector('.wn-rest').textContent, earlier: document.querySelector('.wn-earlier').textContent,"
+         " more: !document.querySelector('.wn-more').hidden, open: document.querySelector('.wn-hist').open,"
+         " key: localStorage.getItem('" + KEY + "')})")
 STORE = "localStorage.setItem('%s', %s);"
 CLEAR = f"localStorage.removeItem('{KEY}');"
+CLICK = "document.querySelector('.wn-ack').click();"
 
 
 def seen(page, tmp_path, store: str, name: str, **kw):
@@ -297,68 +536,101 @@ def seen(page, tmp_path, store: str, name: str, **kw):
 
 
 @needs_chrome
-def test_a_device_that_has_seen_nothing_is_told_the_newest_three_and_how_many_more(build, tmp_path):
+def test_a_device_that_has_seen_nothing_is_told_the_newest_version_and_what_it_brought(build, tmp_path):
     got = seen(build(NOW, changelog=LOG), tmp_path, CLEAR, "a")
-    assert got == {"hidden": False, "count": "有 4 项新更新", "titles": ["2026-12-01.02", "2026-12-01.01", "2026-11-25.01"],
-                   "rest": "还有 1 项", "key": None, "open": False}              # the full list stays closed
+    assert got == {"hidden": False, "head": "v0.12.0 · 2026年12月1日", "titles": ["N1", "F1", "F2"], "tags": ["new", "fix", "fix"],
+                   "badges": ["新功能", "修正", "修正"], "rest": "还有 2 项", "earlier": "更早的 2 个版本你还没看过", "more": True,
+                   "open": False, "key": None}                                # what is new first; the full history stays closed
+    assert FRESH_SHOWN == 3
 
 
 @needs_chrome
 def test_the_english_page_is_told_in_english(build, tmp_path):
     got = seen(build(NOW, lang="en", changelog=LOG), tmp_path, CLEAR, "a")
-    assert got["count"] == "4 new" and got["rest"] == "and 1 more" and not CJK.search(json.dumps(got))
+    assert got["head"] == "v0.12.0 · Dec 1, 2026" and got["rest"] == "+2 more" and got["earlier"] == "2 earlier versions you have not seen"
+    assert got["badges"] == ["New", "Fix", "Fix"] and not CJK.search(json.dumps(got))
+    one = seen(build(NOW, lang="en", changelog=LOG), tmp_path, STORE % (KEY, '"0.10.0"'), "b")
+    assert one["earlier"] == "1 earlier version you have not seen"
 
 
 @needs_chrome
-def test_a_device_that_has_seen_the_newest_is_not_told_anything(build, tmp_path):
-    got = seen(build(NOW, changelog=LOG), tmp_path, STORE % (KEY, '"2026-12-01.02"'), "a")
-    assert got["hidden"] is True and got["key"] == "2026-12-01.02"
+def test_a_device_that_has_seen_the_newest_version_is_not_told_anything(build, tmp_path):
+    got = seen(build(NOW, changelog=LOG), tmp_path, STORE % (KEY, '"0.12.0"'), "a")
+    assert got["hidden"] is True and got["key"] == "0.12.0" and got["titles"] == []
 
 
 @needs_chrome
-def test_a_device_is_told_only_what_it_has_not_seen(build, tmp_path):
-    got = seen(build(NOW, changelog=LOG), tmp_path, STORE % (KEY, '"2026-11-25.01"'), "a")
-    assert got["hidden"] is False and got["count"] == "有 2 项新更新" and got["titles"] == ["2026-12-01.02", "2026-12-01.01"] and got["rest"] == ""
+@pytest.mark.parametrize("stored, earlier", [("0.11.0", ""), ("0.10.0", "更早的 1 个版本你还没看过"), ("0.9.0", "更早的 1 个版本你还没看过"),
+                                              ("0.2.0", "更早的 2 个版本你还没看过")])
+def test_a_device_is_told_about_the_newest_version_and_how_many_earlier_ones_it_missed(build, tmp_path, stored, earlier):
+    """0.9.0 is above 0.12.0 as text: with that comparison the device that stored it would be told nothing."""
+    got = seen(build(NOW, changelog=LOG), tmp_path, STORE % (KEY, json.dumps(stored)), "a")
+    assert got["hidden"] is False and got["head"] == "v0.12.0 · 2026年12月1日" and got["earlier"] == earlier and got["titles"] == ["N1", "F1", "F2"]
 
 
 @needs_chrome
-@pytest.mark.parametrize("garbage", ["yes", "2026-12-01", "", "99999999.99", "2026-12-01.02 "])
-def test_a_stored_value_that_is_not_an_id_counts_as_nothing_seen(build, tmp_path, garbage):
+@pytest.mark.parametrize("garbage", ["yes", "2026-12-01.02", "2026-12-01", "", "0.12", "v0.12.0", "0.12.0 ", "99999999.99"])
+def test_a_stored_value_that_is_not_a_version_counts_as_nothing_seen(build, tmp_path, garbage):
     got = seen(build(NOW, changelog=LOG), tmp_path, STORE % (KEY, json.dumps(garbage)), "a")
-    assert got["hidden"] is False and got["count"] == "有 4 项新更新"
+    assert got["hidden"] is False and got["head"] == "v0.12.0 · 2026年12月1日" and got["earlier"] == "更早的 2 个版本你还没看过"
 
 
 @needs_chrome
-def test_only_behind_the_scenes_entries_unseen_is_not_news(build, tmp_path):
-    log = [entry("2026-12-01.02", "infra"), entry("2026-12-01.01", "infra"), entry("2026-11-27.01", "new")]
-    got = seen(build(NOW, changelog=log), tmp_path, STORE % (KEY, '"2026-11-27.01"'), "a")
+def test_a_small_version_lists_all_it_has_and_offers_no_more(build, tmp_path):
+    log = [release("0.2.0", "2026-12-01", entry("fix", "F1"), entry("new", "N1"))]
+    got = seen(build(NOW, changelog=log), tmp_path, CLEAR, "a")
+    assert got["titles"] == ["N1", "F1"] and got["more"] is False and got["rest"] == "" and got["earlier"] == ""
+    (tmp_path / "b").mkdir()
+    assert run_page(build(NOW, changelog=log), tmp_path / "b", NOW, "document.querySelector('.wn-open').hidden", init=CLEAR) is True
+
+
+@needs_chrome
+def test_a_version_of_only_behind_the_scenes_entries_is_not_news(build, tmp_path):
+    log = [release("0.3.0", "2026-12-01", entry("infra", "I1")), release("0.2.0", "2026-11-27", entry("new", "N1"))]
+    got = seen(build(NOW, changelog=log), tmp_path, STORE % (KEY, '"0.2.0"'), "a")
     assert got["hidden"] is True
+    told = seen(build(NOW, changelog=log), tmp_path, CLEAR, "b")
+    assert told["head"] == "v0.2.0 · 2026年11月27日" and told["titles"] == ["N1"]                   # the newest one with something to see
 
 
 @needs_chrome
-def test_got_it_hides_the_panel_and_stores_the_newest_id(build, tmp_path):
-    page = build(NOW, changelog=LOG)
+def test_got_it_hides_the_panel_and_stores_the_newest_version_of_the_page(build, tmp_path):
+    page = build(NOW, changelog=[release("0.12.0", "2026-12-01", entry("infra")), *LOG[1:]])           # the page's version is not the one told about
     sub = tmp_path / "a"
     sub.mkdir()
-    got = run_page(page, sub, NOW, STATE, init=CLEAR, steps=[(1500, "document.querySelector('.wn-ack').click();")])
-    assert got["hidden"] is True and got["key"] == "2026-12-01.02"
+    got = run_page(page, sub, NOW, STATE, init=CLEAR, steps=[(1500, CLICK)])
+    assert got["hidden"] is True and got["key"] == "0.12.0"
     again = run_page(page, sub, NOW, STATE, init="")              # the same device (same user data): next visit is quiet
-    assert again["hidden"] is True
+    assert again["hidden"] is True and again["key"] == "0.12.0"
 
 
 @needs_chrome
-def test_got_it_replaces_garbage_and_an_older_id_but_a_newer_one_stays(build, tmp_path):
+def test_got_it_hands_the_keyboard_to_the_line(build, tmp_path):
+    got = run_page(build(NOW, changelog=LOG), tmp_path, NOW, "document.activeElement.className", init=CLEAR,
+                   steps=[(1500, "document.querySelector('.wn-ack').focus(); document.querySelector('.wn-ack').click();")])
+    assert got == "wn-sum"
+
+
+@needs_chrome
+def test_got_it_replaces_garbage_an_old_id_and_an_older_version_but_a_newer_one_stays(build, tmp_path):
     page = build(NOW, changelog=LOG)
-    for n, (stored, want) in enumerate([("yes", "2026-12-01.02"), ("2026-11-25.01", "2026-12-01.02")]):
+    for n, (stored, want) in enumerate([("yes", "0.12.0"), ("2026-12-01.02", "0.12.0"), ("0.9.0", "0.12.0"), ("0.2.0", "0.12.0")]):
         sub = tmp_path / f"c{n}"
         sub.mkdir()
-        got = run_page(page, sub, NOW, STATE, init=STORE % (KEY, json.dumps(stored)), steps=[(1500, "document.querySelector('.wn-ack').click();")])
-        assert got["key"] == want and got["hidden"] is True
+        got = run_page(page, sub, NOW, STATE, init=STORE % (KEY, json.dumps(stored)), steps=[(1500, CLICK)])
+        assert got["key"] == want and got["hidden"] is True, stored
     sub = tmp_path / "newer"
     sub.mkdir()
-    got = run_page(page, sub, NOW, STATE, init=STORE % (KEY, '"2027-01-01.01"'),
-                   steps=[(1500, "document.querySelector('.wn-fresh').hidden = false; document.querySelector('.wn-ack').click();")])
-    assert got["key"] == "2027-01-01.01"                         # a click on a panel that should not be there still never writes a smaller id
+    got = run_page(page, sub, NOW, STATE, init=STORE % (KEY, '"0.13.0"'),
+                   steps=[(1500, "document.querySelector('.wn-fresh').hidden = false; " + CLICK)])
+    assert got["key"] == "0.13.0"                                 # a click on a panel that should not be there still never writes a smaller version
+
+
+@needs_chrome
+def test_see_all_opens_the_history(build, tmp_path):
+    got = run_page(build(NOW, changelog=LOG), tmp_path, NOW, "({open: document.querySelector('.wn-hist').open, hidden: document.querySelector('.wn-fresh').hidden})",
+                   init=CLEAR, steps=[(1500, "document.querySelector('.wn-open').click();")])
+    assert got == {"open": True, "hidden": False}                  # the panel stays until "Got it"
 
 
 @needs_chrome
@@ -366,23 +638,23 @@ def test_with_the_device_store_blocked_the_window_decides_and_got_it_works_for_t
     page = build(NOW, changelog=LOG)
     sub = tmp_path / "a"
     sub.mkdir()
-    probe = "({hidden: document.querySelector('.wn-fresh').hidden, count: document.querySelector('.wn-count').textContent})"
+    probe = "({hidden: document.querySelector('.wn-fresh').hidden, head: document.querySelector('.wn-fresh-head').textContent})"
     got = run_page(page, sub, NOW, probe, blocked_storage=True)
-    assert got == {"hidden": False, "count": "有 4 项新更新"}                 # entries within 14 days of the page's day
+    assert got == {"hidden": False, "head": "v0.12.0 · 2026年12月1日"}                      # versions within 14 days of the page's day
     sub2 = tmp_path / "b"
     sub2.mkdir()
-    after = run_page(page, sub2, NOW, probe, blocked_storage=True, steps=[(1500, "document.querySelector('.wn-ack').click();")])
+    after = run_page(page, sub2, NOW, probe, blocked_storage=True, steps=[(1500, CLICK)])
     assert after["hidden"] is True
 
 
 @needs_chrome
-def test_a_snapshot_page_keeps_the_strip_of_its_day_reads_nothing_and_writes_nothing(build, tmp_path):
+def test_a_snapshot_page_keeps_the_log_of_its_day_reads_nothing_and_writes_nothing(build, tmp_path):
     sub = tmp_path / "a"
     sub.mkdir()
     got = run_page(build(NOW, changelog=LOG), sub, NOW, STATE, init=CLEAR, name="archive/2026-12-01.html")
-    assert got["hidden"] is True and got["key"] is None
+    assert got["hidden"] is True and got["key"] is None and got["titles"] == []
     again = run_page(build(NOW, changelog=LOG), sub, NOW, STATE, init="", name="archive/2026-12-01.html",
-                     steps=[(1500, "document.querySelector('.wn-fresh').hidden = false; document.querySelector('.wn-ack').click();")])
+                     steps=[(1500, "document.querySelector('.wn-fresh').hidden = false; " + CLICK)])
     assert again["key"] is None                       # even a click on the panel does nothing: the script never wired it up
 
 
@@ -392,39 +664,100 @@ def test_the_page_still_works_with_no_strip_at_all(build, tmp_path):
     assert got and got != "加载中…"
 
 
-# ---------------------------------------------------------------- how much room it takes (the real Tabler CSS)
+# ---------------------------------------------------------------- how it looks (the real Tabler CSS)
 
 TODO_TOP = "Math.round(document.querySelector('#todo').getBoundingClientRect().top + window.scrollY)"
-STRIP = "(function () { var r = document.querySelector('#whatsnew').getBoundingClientRect(); return {h: Math.round(r.height), sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth}; })()"
-
-
-@needs_chrome
-@needs_cdn
-def test_the_quiet_strip_is_one_line_and_moves_the_todo_list_down_by_less_than_a_line_and_a_half(build, tmp_path):
-    """Quiet = this device has seen the newest. One 32 px line, and the nav under it sits closer: the to-do list moves down by
-    24 px (the strip is the first thing under the header, so everything below it moves). Not zero: the one place it would cost
-    nothing, the "data updated" line, is wide enough only in Chinese with fresh data (the numbers are in the page's CSS
-    comment); a cost above 28 px fails here."""
-    (tmp_path / "off").mkdir()
-    (tmp_path / "on").mkdir()
-    off = run_page(build(NOW, config=CONFIG + "\n[features]\nwhatsnew = false\n", changelog=LOG), tmp_path / "off", NOW, TODO_TOP, size=(390, 900), cdn=True)
-    on = run_page(build(NOW, changelog=LOG), tmp_path / "on", NOW, f"({{todo: {TODO_TOP}, strip: {STRIP}}})", size=(390, 900), cdn=True,
-                  init=STORE % (KEY, '"2026-12-01.02"'))
-    assert on["strip"]["h"] <= 36 and on["strip"]["sw"] <= on["strip"]["cw"]
-    assert 0 < on["todo"] - off <= 28, (on, off)
+LINE = """(function () {
+  var s = document.querySelector('.wn-sum'), r = s.getBoundingClientRect(), when = s.querySelector('.wn-when'), count = s.querySelector('.wn-count');
+  var kids = [].map.call(s.children, function (c) { var b = c.getBoundingClientRect(), cs = getComputedStyle(c);
+    return { cls: String(c.getAttribute('class')), shown: cs.display !== 'none', top: b.top, bottom: b.bottom, right: b.right }; });
+  return { h: r.height, aside: document.querySelector('#whatsnew').getBoundingClientRect().height, kids: kids, top: r.top, bottom: r.bottom, right: r.right,
+           cut: when.scrollWidth > when.clientWidth, count: count ? getComputedStyle(count).display : null, countCut: count ? count.scrollWidth > count.clientWidth : null,
+           sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, tab: s.tabIndex };
+})()"""
+QUIET = STORE % (KEY, json.dumps(changelog.load()[0].version))              # this device has seen the real newest version
 
 
 @needs_chrome
 @needs_cdn
 @pytest.mark.parametrize("lang", ["zh", "en"])
-def test_the_panel_for_new_entries_fits_a_small_phone_without_scrolling_sideways(build, tmp_path, lang):
-    for n, width in enumerate((320, 390)):
-        sub = tmp_path / str(n)
-        sub.mkdir()
-        got = run_page(build(NOW, lang=lang, changelog=LOG), sub, NOW,
-                       "({panel: document.querySelector('.wn-fresh').getBoundingClientRect().height,"
-                       " sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,"
-                       " ack: document.querySelector('.wn-ack').getBoundingClientRect().height})",
-                       size=(width, 900), cdn=True, init=CLEAR)
-        assert got["sw"] <= got["cw"], got
-        assert 0 < got["panel"] < 260 and got["ack"] >= 44, got
+@pytest.mark.parametrize("width", [320, 360, 390, 1280])
+def test_the_quiet_line_is_one_44_px_line_that_never_wraps_or_scrolls_sideways(build, tmp_path, width, lang):
+    """Title, version, full date (and, on a wide screen, the count), one line from 320 px up; from 360 px nothing is even cut."""
+    got = run_page(build(NOW, lang=lang), tmp_path, NOW, LINE, size=(width, 900), cdn=True, init=QUIET)
+    assert 44 <= got["h"] <= 48, got                                         # a thumb can hit it; one line, not two
+    for kid in got["kids"]:
+        if kid["shown"]:
+            assert got["top"] - 0.5 <= kid["top"] and kid["bottom"] <= got["bottom"] + 0.5 and kid["right"] <= got["right"] + 0.5, (kid, got)
+    assert got["sw"] <= got["cw"] and got["tab"] == 0, got
+    assert got["count"] == ("block" if width >= 576 else "none")              # the count is for a wide screen
+    if width >= 360:
+        assert got["cut"] is False and not got["countCut"], got
+    assert got["aside"] == got["h"]                                           # nothing else is in the line's box
+
+
+@needs_chrome
+@needs_cdn
+def test_the_quiet_line_moves_the_todo_list_down_by_less_than_two_lines(build, tmp_path):
+    """Quiet = this device has seen the newest. One 44 px line flush between the header's lines and the nav (the nav's padding is its gap):
+    the to-do list moves down by 28 px, the line minus the 16 px the nav's margin was (the same from 320 to 1280 px, in both languages;
+    the numbers are in the page's CSS comment). Not zero, and above 28 px fails."""
+    (tmp_path / "off").mkdir()
+    (tmp_path / "on").mkdir()
+    off = run_page(build(NOW, config=CONFIG + "\n[features]\nwhatsnew = false\n"), tmp_path / "off", NOW, TODO_TOP, size=(390, 900), cdn=True)
+    on = run_page(build(NOW), tmp_path / "on", NOW, TODO_TOP, size=(390, 900), cdn=True, init=QUIET)
+    assert 0 < on - off <= 28, (on, off)
+
+
+@needs_chrome
+@needs_cdn
+def test_the_line_has_a_visible_focus_outline_and_is_a_real_summary(build, tmp_path):
+    got = run_page(build(NOW, changelog=LOG), tmp_path, NOW,
+                   "(function () { var s = document.querySelector('.wn-sum'); s.focus(); var c = getComputedStyle(document.activeElement);"
+                   " return { tag: s.tagName, parent: s.parentNode.tagName, focus: document.activeElement === s, vis: s.matches(':focus-visible'),"
+                   " style: c.outlineStyle, width: parseFloat(c.outlineWidth), color: c.outlineColor, aria: document.querySelector('#whatsnew').getAttribute('aria-label') }; })()",
+                   cdn=True)
+    assert got["tag"] == "SUMMARY" and got["parent"] == "DETAILS" and got["focus"] is True       # native: Tab reaches it, Enter and Space open it
+    assert got["style"] == "solid" and got["width"] >= 2 and got["color"] != "rgba(0, 0, 0, 0)" and got["aria"]
+
+
+OPEN_ALL = "document.querySelectorAll('#whatsnew details').forEach(function (d) { d.open = true; });"
+PANEL = ("({panel: document.querySelector('.wn-fresh').getBoundingClientRect().height, ack: document.querySelector('.wn-ack').getBoundingClientRect().height,"
+         " open: document.querySelector('.wn-open').getBoundingClientRect().height,"
+         " heads: [].map.call(document.querySelectorAll('.wn-rh'), function (h) { return h.getBoundingClientRect().height; }),"
+         " sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth,"
+         " wide: [].filter.call(document.querySelectorAll('#whatsnew *'), function (e) { return e.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5; }).length,"
+         " all: document.querySelector('.wn-all').getBoundingClientRect().height})")
+
+
+@needs_chrome
+@needs_cdn
+@pytest.mark.parametrize("lang", ["zh", "en"])
+@pytest.mark.parametrize("width", [320, 390, 1280])
+def test_the_panel_and_the_open_history_fit_the_screen_without_scrolling_sideways(build, tmp_path, lang, width):
+    got = run_page(build(NOW, lang=lang), tmp_path, NOW, PANEL, size=(width, 900), cdn=True, init=CLEAR, steps=[(1500, OPEN_ALL)])
+    assert got["sw"] <= got["cw"] and got["wide"] == 0, got
+    assert 0 < got["panel"] < 330 and got["ack"] >= 44 and got["open"] >= 44, got           # the two controls of the panel are thumb-sized
+    assert got["heads"] and min(got["heads"]) >= 44 and got["all"] > 800, got               # every version heading is a thumb-sized summary
+
+
+def contrast_probe() -> str:
+    return MEASURE.replace("'.cls.past, .task.checked'", "'#whatsnew'")
+
+
+@needs_chrome
+@needs_cdn
+@pytest.mark.parametrize("lang", ["zh", "en"])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_every_text_of_the_log_reaches_4_5_in_light_and_dark(build, tmp_path, scheme, lang):
+    """Measured in Chrome with Tabler's real CSS as the page draws it, with the panel shown and every version open: the line, the version
+    badge, the tag badges, the quieter behind-the-scenes rows, the buttons and the grey text of an entry."""
+    init = FAKE_SCHEME.replace("__dark = false", f"__dark = {str(scheme == 'dark').lower()}") + CLEAR
+    log = changelog.load()                                   # the real log, but the newest version is short enough for the panel to list a behind-the-scenes entry too
+    log[0] = Release(log[0].version, log[0].date, (*log[0].entries[:2], next(e for e in log[0].entries if e.tag == "infra")))
+    got = run_page(build(NOW, lang=lang, changelog=log), tmp_path, NOW, contrast_probe(), steps=[(1500, OPEN_ALL)], size=(390, 900), cdn=True, init=init)
+    assert got["theme"] == scheme and got["rows"] == 1 and len(got["texts"]) >= 60, len(got["texts"])
+    low = [t for t in got["texts"] if t["ratio"] < 4.5]
+    assert not low, low
+    assert {f"v{changelog.load()[0].version}", "知道了" if lang == "zh" else "Got it", "看全部" if lang == "zh" else "See all"} <= {t["text"] for t in got["texts"]}
+    assert len([t for t in got["texts"] if t["text"] in ("稳定性", "Reliability")]) == 4         # the behind-the-scenes badge: in the panel and in three versions
