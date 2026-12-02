@@ -72,7 +72,7 @@ that uses Canvas**, and **UC Riverside** is the first built-in preset.
 | 🧠 **Today's brief · 今日简报** | An AI agent picks what to do first and why, with a concrete first step. It checks whether yesterday's advice was followed and learns from it.<br>AI 智能体告诉你今天先做什么、为什么、第一步做什么；它还会核对昨天的建议有没有被执行，并从中总结经验。 |
 | 🔁 **Since last update · 和上次比** | New assignments, submissions, new grades (the five biggest, "Lab 5 graded: 144/150"), moved deadlines, withdrawn work, new announcements, timetable changes. A "Feedback" badge marks work with a teacher's comment. One snapshot a day is kept for 30 days.<br>新作业、刚交的、新出的成绩（只列最大的五项，如"Lab 5 出分了：144/150"）、截止改了的、被撤下的、新公告、课表变化；有老师评语的作业有"有评语"标记。每天存一份快照，保留 30 天。 |
 | 🕒 **Data time · 数据时间** | Under the header: when Canvas was last read ("Data updated 11/27 15:11 PST · 3 hours ago"), amber after 8 hours. When Canvas or the class schedule cannot be read, the page keeps the last good schedule, term dates and to-dos, and says so at the top.<br>页头下面写数据是什么时候读的（"数据更新于 11/27 15:11 PST · 3 小时前"），超过 8 小时变琥珀色。Canvas 或选课系统读不到时，页面沿用上一次读到的课表、学期日期和待办，并在顶部说明。 |
-| 🆕 **What's new · 更新日志** | One quiet line under the header; when the page has changed since you last looked, it says so, names the newest three, and "Got it" folds it away (remembered on this device). The full list is one tap away. See [the changelog](#whatsnew).<br>页头下面一行小字；页面自从你上次看过之后有变化时，会标出"新"、列出最新的三条，点"知道了"就收起来（记在这台设备上），完整列表点一下就能展开。见[更新日志](#whatsnew)。 |
+| 🆕 **What's new · 更新日志** | One quiet line under the header: the page's version and the full date of that version ("v0.5.0 · Dec 1, 2026"), and on a wide screen what it brought. When this device has not seen the newest version, a panel says what it added and "Got it" folds it away (remembered on this device). The history, version by version with its date, is one tap away. See [the release log](#whatsnew).<br>页头下面一行小字：页面的版本号和这一版的完整日期（"v0.5.0 · 2026年12月1日"），屏幕宽的时候还写这一版带来了什么。这台设备没看过最新版本时，会展开一个面板说这一版加了什么，点"知道了"就收起来（记在这台设备上）；按版本分组、写明日期的历史点一下就能展开。见[更新日志](#whatsnew)。 |
 | 📱 **Made for a phone · 为手机设计** | Phone first: a one-line title, nothing scrolls sideways, tick boxes with a 44 px tap area, dark mode that follows the system (also while the page is open), text contrast of at least 4.5:1, and names for screen readers.<br>手机优先：标题一行、不会左右滚动、打勾框的点击区域约 44 像素、深色模式跟随系统（页面开着时也会切换）、文字对比度不低于 4.5:1，读屏软件也有名字可读。 |
 | 🧙 **The wizard cat · 巫师猫** | *"Tip: in 2026, you've wasted 38 weeks"*: whole weeks since January 1, live.<br>"小提示：你已经在 2026 浪费了 38 个星期了"——从 1 月 1 日算起的整周数，实时更新。 |
 
@@ -171,55 +171,78 @@ grades = true       # the grades card / 成绩卡片
 undated = true      # the folded list of big work with no due date / 折叠的"没有截止日期"列表
 # undated_min_points = 25   # only work worth at least this many points is listed / 至少多少分才列出
 translate = true    # Chinese UI only: translate assignment titles / 仅中文界面：翻译作业标题
-whatsnew = true     # the "What's new" strip under the header / 页面顶部的"更新日志"条
+whatsnew = true     # the release log under the header (version, date, history) / 页面顶部的"更新日志"（版本号、日期、历史）
 ```
 
 ---
 
 <a id="whatsnew"></a>
 
-## 🆕 The changelog / 更新日志
+## 🆕 The release log / 更新日志
 
-The strip under the header tells you what changed **on the page itself** (not in your Canvas data: that is "Since last update"). It
-is one quiet line; when there are entries this device has not seen, written within 14 days of the page's build day, it shows a *NEW* panel
-with the newest three and a **Got it** button. "Got it" stores the newest entry's id in this browser (`purrfessor-whatsnew-seen`, never a
-smaller one; a value that is not an id counts as nothing seen; with the browser's storage blocked the 14-day window decides). "behind the
-scenes" entries are listed in the full list but never make the strip say *new*. A snapshot page keeps the list of its own day and stores nothing.
-Turn it off with `whatsnew = false`.<br>
-页头下面的这一条告诉你**页面本身**有什么变化（Canvas 数据的变化在"和上次比"里）。平时只有一行；有这台设备没看过的、在页面生成当天之前 14 天内写的条目时，
-会展开一个标着"新"的面板，列出最新的三条，并有一个**知道了**按钮。点"知道了"会把最新条目的 id 记在这个浏览器里（`purrfessor-whatsnew-seen`，只增不减；
-存的值不是 id 就当没看过；浏览器不让存数据时，由 14 天的窗口决定）。"幕后"类的条目只出现在完整列表里，不会让这一条写"新"。历史快照保留它那一天的列表，不会存任何东西。
+The line under the header is the page's **version** and the **full date** of that version: *What's new · v0.5.0 · Dec 1, 2026*, and on a
+wide screen a short count of what it brought ("1 new · 5 fixes · 5 changes"). Tap it for the history: every version, newest first and open,
+the older ones folded, each with its date once in its heading and, under it, every change in a sentence or two (what is new first, then fixes,
+then changes; "behind the scenes" last). Only the newest 12 versions are listed, with the total. It is about the **page itself**, not your
+Canvas data (that is "Since last update").<br>
+页头下面这一行是页面的**版本号**和这一版的**完整日期**："更新日志 · v0.5.0 · 2026年12月1日"，屏幕宽的时候后面还有这一版带来了什么的计数
+（"新增 1 · 修正 5 · 调整 5"）。点开是历史：每个版本一段，最新的展开、旧的收起，日期只在版本标题里写一次，下面是这一版的每个改动，一两句话
+（新功能在前，然后是修正、调整，"幕后"的在最后）。只列最新的 12 个版本，并写明一共有几个。它说的是**页面本身**的变化，不是你的
+Canvas 数据（那是"和上次比"）。
+
+**What a device is told / 设备会被告知什么.** When this device has not seen the newest version, and that version went live within the last 14 days
+(counted from the day the page was built), a *NEW* panel shows above the line with its version and date, what it added (new first, at most three,
+"+N more") and, if the device missed several versions, how many earlier ones it has not seen. **Got it** folds it away. "Got it" stores the
+page's version in this browser (`purrfessor-whatsnew-seen`, compared by number, so 0.10.0 is newer than 0.9.0, and never a smaller one than the one
+already stored). A stored value that is not a version (junk, empty, the id of the first format of this file) counts as nothing seen; with the
+browser's storage blocked the 14-day window decides. A version of only "behind the scenes" entries never makes the page say *new*. A snapshot page keeps
+the log of its own day and reads and stores nothing. Turn it off with `whatsnew = false`.<br>
+这台设备没看过最新版本、而且这个版本是在页面生成日之前 14 天内上线的，就会在这一行上面展开一个标着"新"的面板：版本号和日期、这一版加了什么
+（新功能在前，最多三条，"还有 N 项"）；如果设备错过了好几个版本，还会说更早的有几个没看过。点**知道了**收起来，浏览器里会记下页面的版本号
+（`purrfessor-whatsnew-seen`，按数字比较，所以 0.10.0 比 0.9.0 新，而且不会存比已存的更小的）。存的值不是版本号（乱码、空、或这个文件旧格式里的
+id）就当没看过；浏览器不让存数据时，由 14 天的窗口决定。只有"幕后"条目的版本不会让页面写"新"。历史快照保留它那一天的日志，不读也不存任何东西。
 想关掉就设 `whatsnew = false`。
 
-**For template users / 用模板的人.** The entries are in [`purrfessor/changelog.toml`](purrfessor/changelog.toml), inside the package, so
-`git pull --no-rebase upstream main` brings the entries together with the code they describe. Do not add your own entries in a copy
+**For template users / 用模板的人.** The log is [`purrfessor/changelog.toml`](purrfessor/changelog.toml), inside the package, so
+`git pull --no-rebase upstream main` brings the versions together with the code they describe. Do not add your own releases in a copy
 that keeps pulling (both sides write at the top of the file, which conflicts), and keep private names out of it: the template is public.<br>
-条目写在 [`purrfessor/changelog.toml`](purrfessor/changelog.toml)，放在包里，所以 `git pull --no-rebase upstream main` 会把条目连同它们描述的代码一起拿到。
-会一直拉取更新的副本里不要自己加条目（两边都写在文件最上面，会冲突），也不要写私人名字：模板是公开的。
+日志写在 [`purrfessor/changelog.toml`](purrfessor/changelog.toml)，放在包里，所以 `git pull --no-rebase upstream main` 会把版本连同它们描述的代码一起拿到。
+会一直拉取更新的副本里不要自己加版本（两边都写在文件最上面，会冲突），也不要写私人名字：模板是公开的。
 
-**For whoever changes the template / 改模板的人.** Add one entry for each change someone would notice, newest first, **in the same commit**:<br>
-每个别人会注意到的改动写一条，最新的写在最上面，**和改动放在同一个提交里**：
+**For whoever changes the template / 改模板的人.** The file is a list of releases, newest first. A release is a day on which something someone could
+see went live on the page: a version, its date and its entries. The entries carry no date: they take the date of their release.<br>
+文件是一串版本，最新的在最上面。一个版本 = 某一天上线了别人看得到的改动：版本号、日期和这一天的条目；条目自己没有日期，用版本的日期。
 
 ```toml
-[[entry]]
-id = "2026-12-01.07"      # the day and a number for that day; newer = bigger / 日期加当天的序号，越新越大
-tag = "fix"               # new | fix | tweak | infra (optional; "infra" never makes the strip say "new") / 可选
+[[release]]
+version = "0.6.0"         # MAJOR.MINOR.PATCH, in quotes; versions go down the file / 带引号的 主.次.修，越往下越小
+date = "2026-12-15"       # the day it went live on the page, in quotes; never goes up down the file / 上线那一天，带引号，往下不会变大
+
+[[release.entry]]
+tag = "fix"               # new | fix | tweak | infra (optional; "infra" never makes the page say "new") / 可选
 zh = { title = "……", body = "……" }
 en = { title = "…", body = "…" }
 ```
 
-A title is up to 24 (zh) / 56 (en) characters and a body up to 140 / 260; `tests/test_changelog.py` checks the format, the order, both
-languages and that the English text has no Chinese in it. A build that cannot read the file only loses the strip.<br>
-标题最多 24（中文）/ 56（英文）个字符，正文最多 140 / 260；`tests/test_changelog.py` 检查格式、顺序、两种语言，以及英文里没有汉字。
-文件读不出来时，页面只是没有这一条，其他照常。
-
-The date in the id is the day the change is made, and a device is told about an entry for 14 days counted from that day. A change that
-reaches a copy later than that (a push that slipped, a merge that waited) would never show there as new: before you push it, change the
-date in its id to the day it ships (the ids still go down the file). Dates in the future are fine up to tomorrow; the test that checks
-them uses the real clock.<br>
-id 里的日期是改动完成的那一天，设备在这一天之后的 14 天内会被告知这一条。改动到达某个副本时如果已经晚于这个期限（推送拖了、合并等了很久），
-它在那里就永远不会显示为“新”：推送之前，把 id 里的日期改成它真正上线的那一天（id 仍然要从上往下递减）。日期最多可以比今天晚一天；
-检查这一点的测试用的是真实的时钟。
+- **Which release does a change go into? / 改动写进哪个版本？** If the newest release has not gone live yet, add the entry to it, in the same commit as the
+  change. If the newest release is already live, start a new one on top and bump the version in **three places**: the release in `changelog.toml`,
+  `version` in `pyproject.toml` and `__version__` in `purrfessor/__init__.py` (`tests/test_changelog.py` fails when they differ). A new feature
+  takes the next minor number (0.5.0 → 0.6.0), a day of fixes only the next patch number (0.5.0 → 0.5.1). A release of the template needs no git tag.<br>
+  最新的版本还没上线，就把条目加进它，和改动放在同一个提交里。最新的版本已经上线，就在最上面开一个新版本，并改**三个地方**的版本号：`changelog.toml` 里的版本、
+  `pyproject.toml` 的 `version`、`purrfessor/__init__.py` 的 `__version__`（三处不一样，测试会失败）。新功能用下一个次版本号（0.5.0 → 0.6.0），
+  只有修正的一天用下一个修订号（0.5.0 → 0.5.1）。模板发版不需要打 git tag。
+- **The date / 日期.** It is the day the version goes live on the page (the deploy), not the day it was written. The newest release is the page's version, and a
+  device is told about it for 14 days counted from this date: when shipping slips, change that one date (nothing else; no test has it written in) before you
+  push. A date later than tomorrow stops the deploy gate (a typo). A shipped release is history: leave its date and its entries alone.<br>
+  日期是这个版本在页面上线（部署）的那一天，不是写的那一天。最新的版本就是页面的版本，设备在这个日期之后的 14 天内会被告知；上线拖后了，推送之前改这一个日期
+  （只改它，没有测试把日期写死）。日期比明天还晚会让部署前的测试失败（多半是写错了）。已经上线的版本是历史：别动它的日期和条目。
+- **What to write / 写什么.** One entry for each change someone would notice, in plain words, zh and en both: a title of up to 24 (zh) / 56 (en) characters and a
+  body up to 140 / 260, no private names. Write what changed on the page and its data, never the log itself (nothing about the strip, its version
+  numbers or its format). `tests/test_changelog.py` checks the format, the order of versions and dates, both languages, the three version numbers and
+  that English text has no Chinese. A build that cannot read the file only loses the strip.<br>
+  每个别人会注意到的改动写一条，用平白的话，中英文都要：标题最多 24（中文）/ 56（英文）个字符，正文最多 140 / 260，不写私人名字。只写页面和数据的变化，
+  不写日志自己（不写这一行、版本号和格式）。`tests/test_changelog.py` 检查格式、版本和日期的顺序、两种语言、三处版本号一致，以及英文里没有汉字。
+  文件读不出来时，页面只是没有这一条，其他照常。
 
 ---
 
