@@ -179,6 +179,7 @@ JS = {
            "elapsed": "{w} weeks {d} days into {year}", "freshNow": "just now", "freshAgo": "{t} ago",
            "freshOld": "{t} ago · over {n} hours old, it may be out of date",
            "fcFailed": "The calendar could not be loaded, so this is the week as a list (a refresh usually fixes it).",
+           "fcSlow": "The calendar is still loading, so this is the week as a list for now.",
            "fcNothing": "No classes or deadlines this week.",
            "wnNew": "{n} new", "wnMore": "and {n} more"},
     "zh": {"d": "天", "h": "小时", "m": "分", "s": "秒", "startsIn": "{t} 后开始", "inClass": "上课中 · 还剩 {t}",
@@ -189,6 +190,7 @@ JS = {
            "elapsed": "今年已过 {w} 周 {d} 天", "freshNow": "刚刚", "freshAgo": "{t}前",
            "freshOld": "{t}前 · 已超过 {n} 小时，可能不是最新的",
            "fcFailed": "日历没有加载出来，先用列表显示这一周的安排（刷新一下通常就好了）。",
+           "fcSlow": "日历还在加载，先用列表显示这一周的安排。",
            "fcNothing": "这一周没有课，也没有要交的。",
            "wnNew": "有 {n} 项新更新", "wnMore": "还有 {n} 项"},
 }

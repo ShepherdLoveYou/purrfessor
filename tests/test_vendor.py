@@ -30,7 +30,7 @@ NOW = pt("2026-10-09 12:00")
 
 def links(html: str) -> list[str]:
     """The files the head asks for: stylesheets and scripts (not the favicon)."""
-    return [a or b for a, b in re.findall(r'<link rel="stylesheet" href="([^"]+)">|<script defer src="([^"]+)"></script>',
+    return [a or b for a, b in re.findall(r'<link rel="stylesheet" href="([^"]+)">|<script defer src="([^"]+)"(?: data-fc="\w+")?></script>',
                                           html.split("</head>")[0])]
 
 
@@ -101,6 +101,16 @@ def test_every_language_of_the_page_has_its_calendar_locale_in_the_table():
     for lang, strings in STRINGS.items():
         loc = strings["fc_locale"]
         assert loc == "en" or vendor.locale_file(loc) in vendor.BY_KEY["fullcalendar"].files, lang
+
+
+@pytest.mark.parametrize("lang, want", [("zh", ["core", "theme", "locale"]), ("en", ["core", "theme"])])
+def test_each_calendar_script_says_which_it_is_so_the_page_can_tell_that_the_theme_is_missing(build, lang, want):
+    """FullCalendar's theme is a script of its own: the page script starts the calendar only when the core and the theme
+    have loaded, and it finds them by this attribute (the English page has no locale file: English is built in)."""
+    head = build(NOW, lang=lang, vendor_base=BASE).html.split("</head>")[0]
+    got = re.findall(r'<script defer src="[^"]+/(all/global\.min\.js|themes/forma/global\.min\.js|locales/[\w-]+/global\.js)" data-fc="(\w+)"></script>', head)
+    assert [kind for _, kind in got] == want and head.count("<script defer") == len(want)
+    assert dict((kind, file) for file, kind in got)["theme"] == "themes/forma/global.min.js"
 
 
 def test_the_pinned_versions_are_exact_and_the_minified_calendar_is_what_the_page_asks_for():
@@ -384,6 +394,60 @@ def test_a_calendar_that_arrives_after_the_list_replaces_it(build, tmp_path):
     assert got["made"] and got["rows"] == 0 and got["text"].startswith("CAL ")
     first = run_page(html, tmp_path, NOW, LIST, init=f"setTimeout(function () {{ {FAKE_FC} }}, 9000);")
     assert not first["made"] and first["rows"] >= 2                      # not yet: the list is still there
+
+
+def fc_script(kind: str, js: str = "", **attrs) -> str:
+    """A calendar script of the page, with the code inline (a data: URL) or a src that does not exist."""
+    src = "data:text/javascript," + urllib.parse.quote(js) if js else attrs.pop("src")
+    return f'<script defer src="{src}" data-fc="{kind}"' + "".join(f' {k}="{v}"' for k, v in attrs.items()) + "></script>"
+
+
+CORE = fc_script("core", FAKE_FC)
+THEME = fc_script("theme", "/* the theme */")
+NO_THEME = fc_script("theme", src="no-such-theme.js")                    # the request fails: an error event
+SLOW_THEME = fc_script("theme", src="slow-theme.js", type="text/plain")   # never fetched, says nothing: a file that is only late
+
+
+def with_files(build, files: str, lang: str = "zh") -> str:
+    return hermetic(week_page(build, lang).html).replace("</head>", files + "</head>", 1)
+
+
+@needs_chrome
+def test_a_calendar_with_its_theme_is_drawn_and_no_list_is_shown(build, tmp_path):
+    got = run_page(with_files(build, CORE + THEME), tmp_path, NOW, LIST)
+    assert got["made"] and got["rows"] == 0 and got["text"].startswith("CAL ")
+
+
+@needs_chrome
+def test_a_theme_that_fails_to_load_gives_the_list_not_a_calendar_without_its_styles(build, tmp_path):
+    """FullCalendar itself is there, only its small theme script is not: the calendar would be raw buttons and a column dump
+    (it was). The list is shown at once, with the failure note."""
+    got = run_page(with_files(build, CORE + NO_THEME), tmp_path, NOW, LIST)
+    assert not got["made"] and got["rows"] >= 2 and "日历没有加载出来" in got["text"] and "还在加载" not in got["text"]
+
+
+@needs_chrome
+@pytest.mark.parametrize("lang", ["zh", "en"])
+def test_a_calendar_that_is_only_slow_says_so_instead_of_claiming_it_failed(build, tmp_path, lang):
+    """The theme has not said anything yet. Up to 8 seconds the card waits; then it lists the week and says it is still
+    loading; the note turns into the failure note when the file then fails, and the list gives way to the calendar when
+    the file arrives."""
+    html = with_files(build, CORE + SLOW_THEME, lang)
+    jump = (1500, "jump(9000);")
+    waiting = run_page(html, tmp_path, NOW, LIST)
+    assert not waiting["made"] and waiting["rows"] == 0 and waiting["text"] == ""
+    slow = run_page(html, tmp_path, NOW, LIST, steps=[jump])
+    failed = run_page(html, tmp_path, NOW, LIST, steps=[jump, (2200, "document.querySelector('script[data-fc=theme]').dispatchEvent(new Event('error'));")])
+    late = run_page(html, tmp_path, NOW, LIST, steps=[jump, (2200, "document.querySelector('script[data-fc=theme]').dispatchEvent(new Event('load'));")])
+    assert not slow["made"] and slow["rows"] >= 2 and not failed["made"] and failed["rows"] == slow["rows"]
+    if lang == "zh":
+        assert "日历还在加载" in slow["text"] and "没有加载出来" not in slow["text"]
+        assert "日历没有加载出来" in failed["text"] and "还在加载" not in failed["text"]
+    else:
+        assert "still loading" in slow["text"] and "could not be loaded" not in slow["text"]
+        assert "could not be loaded" in failed["text"] and "still loading" not in failed["text"]
+        assert not re.search(r"[一-鿿]", slow["text"] + failed["text"])
+    assert late["made"] and late["rows"] == 0 and late["text"].startswith("CAL ")
 
 
 @needs_chrome

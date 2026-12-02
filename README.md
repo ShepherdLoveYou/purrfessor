@@ -312,11 +312,13 @@ request to a third party.<br>
   这里用钉死版本的 `terser`），放在页面旁边的 `<页面>/vendor/<名字>-<版本>/`。缺文件或文件是空的，这次运行就失败，不会发布没有样式的页面；
   后面还有一步检查构建出来的页面链接到的每个文件都在网站上。页面用**绝对路径**链接它们（`--vendor-base`，`purrfessor ci-env` 输出的 `VENDOR_BASE`）：
   历史快照比页面深一层，相对路径只能对其中一个。不加 `--vendor-base`（本地运行、测试）时，页面链接到同样版本的 jsDelivr。
-- **Never held up by a file.** The scripts are deferred, so the countdowns, ticks and counters do not wait for them. If FullCalendar fails
-  to load, or has not come after 8 seconds, the timetable card lists this week's classes and deadlines instead of staying empty (and gives
-  way to the calendar if it arrives late).<br>
-  **不会被文件卡住。** 脚本是 defer 的，倒计时、打勾和计数不用等它们。FullCalendar 加载失败，或 8 秒还没到，课程表卡片会改用列表显示这一周的课和截止，
-  不会一直是空的（它晚到了就换回日历）。
+- **Never held up by a file.** The scripts are deferred, so the countdowns, ticks and counters do not wait for them. If FullCalendar or its
+  theme fails to load (without the theme the calendar is raw buttons and columns), or they have not come after 8 seconds, the timetable
+  card lists this week's classes and deadlines instead of staying empty. The note over the list says which it is ("could not be loaded, a
+  refresh usually fixes it", or "still loading"), and the list gives way to the calendar if the files arrive late.<br>
+  **不会被文件卡住。** 脚本是 defer 的，倒计时、打勾和计数不用等它们。FullCalendar 或它的主题加载失败（没有主题的日历只是一堆没样式的按钮和文字列），
+  或 8 秒还没到，课程表卡片会改用列表显示这一周的课和截止，不会一直是空的。列表上方的说明会写清是哪一种（“没有加载出来，刷新一下通常就好了”，
+  或“还在加载”）；文件晚到了就换回日历。
 - **Icons are part of the page.** Each icon is an entry of [`purrfessor/icons.py`](purrfessor/icons.py), made by `scripts/gen_icons.py` from
   `@tabler/icons` at a pinned version (MIT) and written into the page by `render.icon("name")`: no 504 KB icon font, no empty boxes while it
   loads, and a misspelled name is an error when the page is built.<br>

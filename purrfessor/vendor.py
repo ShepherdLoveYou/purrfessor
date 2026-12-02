@@ -77,17 +77,19 @@ def locale_file(locale: str) -> str | None:
 
 def head_tags(locale: str, base: str = "") -> str:
     """The stylesheets and scripts for the page's <head>. The scripts are deferred: the page's own script runs first and the
-    countdowns, ticks and counters never wait for a file; it starts the calendar when FullCalendar has arrived (or shows
-    this week as a list when it has not). 页面 <head> 里的样式表和脚本；脚本 defer，页面自己的脚本不等它们。"""
+    countdowns, ticks and counters never wait for a file; it starts the calendar when FullCalendar and its theme have arrived
+    (or shows this week as a list when they have not: without the theme the calendar is raw buttons and columns). `data-fc`
+    says which script is which, for that decision. 页面 <head> 里的样式表和脚本；脚本 defer，页面自己的脚本不等它们；
+    `data-fc` 标明哪个脚本是哪个：日历要 FullCalendar 和它的主题都到了才画，缺主题的日历只是一堆没样式的按钮和文字。"""
     fc = lambda f: url("fullcalendar", f, base)  # noqa: E731
     tags = [f'<link rel="stylesheet" href="{url("tabler", "dist/css/tabler.min.css", base)}">',
             f'<link rel="stylesheet" href="{fc("skeleton.css")}">',
             f'<link rel="stylesheet" href="{fc("themes/forma/theme.css")}">',
             f'<link rel="stylesheet" href="{fc("themes/forma/palettes/blue.css")}">',
-            f'<script defer src="{fc("all/global.min.js")}"></script>',
-            f'<script defer src="{fc("themes/forma/global.min.js")}"></script>']
+            f'<script defer src="{fc("all/global.min.js")}" data-fc="core"></script>',
+            f'<script defer src="{fc("themes/forma/global.min.js")}" data-fc="theme"></script>']
     if locale_file(locale):
-        tags.append(f'<script defer src="{fc(locale_file(locale))}"></script>')
+        tags.append(f'<script defer src="{fc(locale_file(locale))}" data-fc="locale"></script>')
     return "\n".join(tags)
 
 

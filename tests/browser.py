@@ -80,7 +80,7 @@ def framed(doc: str, width: int, height: int) -> str:
 
 def hermetic(page: str) -> str:
     """The page without its CDN files (no FullCalendar, no Tabler CSS): the script copes with a missing calendar."""
-    return re.sub(r'<link rel="stylesheet" href="(?:https://|/)[^"]+">|<script defer src="(?:https://|/)[^"]+"></script>', "", page)
+    return re.sub(r'<link rel="stylesheet" href="(?:https://|/)[^"]+">|<script defer src="(?:https://|/)[^"]+"(?: data-fc="\w+")?></script>', "", page)
 
 
 def run_page(page, tmp_path, now, probe="null", steps=(), blocked_storage=False, size=None, cdn=False, init="", css="",

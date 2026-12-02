@@ -457,20 +457,27 @@ function whatsNewAck(seen, latest) {
   }
 
   // The calendar. FullCalendar, its theme and its language come in deferred files, so nothing above waits for them (a stalled
-  // CDN used to hold the whole page): it is started, from tick(), when they have all loaded or failed. If FullCalendar itself is
-  // missing then (or has not come after 8 seconds), this week's classes and deadlines are listed from the page's own data
-  // instead of an empty card; if it arrives after all, it replaces the list.
-  var el = document.getElementById("calendar"), calendarMade = false, calendarFrom = Date.now(),
-      files = document.querySelectorAll("script[defer][src]"), settled = 0;
-  function settle(e) { if (e.target && e.target.tagName === "SCRIPT" && e.target.defer) settled++; }
+  // CDN used to hold the whole page): it is started, from tick(), when they have all loaded or failed. It needs FullCalendar
+  // and its theme (without the theme it draws raw buttons and columns); if either is missing then, or has not come after
+  // 8 seconds, this week's classes and deadlines are listed from the page's own data instead, and the note over the list says
+  // which it is (failed, or only slow). If they arrive after all, the calendar replaces the list. `arrived` is what each
+  // script said (data-fc="core" | "theme" | "locale", see vendor.head_tags): true = loaded, false = failed.
+  var el = document.getElementById("calendar"), calendarMade = false, calendarFrom = Date.now(), listed = null,
+      files = document.querySelectorAll("script[defer][src]"), settled = 0, arrived = {};
+  function settle(e) {
+    var s = e.target; if (!s || s.tagName !== "SCRIPT" || !s.defer) return;
+    settled++; if (s.dataset.fc) arrived[s.dataset.fc] = e.type === "load";
+  }
   document.addEventListener("load", settle, true);
   document.addEventListener("error", settle, true);        // these two events do not bubble: listen on the way down
-  function weekList() {
+  // A page with no theme script at all (a test, a copy that took it out) asks for no theme
+  function themed() { return !document.querySelector("script[data-fc=theme]") || arrived.theme === true; }
+  function weekList(note) {
     var box = document.createElement("div"), today = YMD.format(new Date()), t0 = Date.parse(today + "T00:00:00Z"),
         monday = t0 - ((new Date(t0).getUTCDay() + 6) % 7) * 864e5, any = false,
         names = new Intl.DateTimeFormat(D.lang === "zh" ? "zh-CN" : "en-US", { timeZone: "UTC", weekday: "short", month: "numeric", day: "numeric" }),
-        note = document.createElement("p"), events = (D.calendar && D.calendar.events) || [];
-    note.className = "text-secondary small mb-1"; note.textContent = L.fcFailed; box.appendChild(note);
+        p = document.createElement("p"), events = (D.calendar && D.calendar.events) || [];
+    p.className = "text-secondary small mb-1"; p.textContent = note; box.appendChild(p);
     for (var i = 0; i < 7; i++) {
       var day = new Date(monday + i * 864e5), key = day.toISOString().slice(0, 10), head = null;
       events.filter(function (e) { return (e.allDay ? String(e.start).slice(0, 10) : YMD.format(new Date(e.start))) === key; })
@@ -491,9 +498,14 @@ function whatsNewAck(seen, latest) {
   }
   function startCalendar() {
     if (!el || calendarMade) return;
-    var ready = settled >= files.length || Date.now() - calendarFrom > 8000;
-    if (!ready) return;
-    if (!window.FullCalendar) { if (!el.firstChild) el.appendChild(weekList()); return; }
+    var done = settled >= files.length;
+    if (!done && Date.now() - calendarFrom <= 8000) return;
+    if (!window.FullCalendar || !themed()) {
+      var note = done ? L.fcFailed : L.fcSlow;           // every file has said its piece and one is missing, or one is just late
+      if (!listed) el.appendChild(listed = weekList(note));
+      else if (listed.firstChild.textContent !== note) listed.firstChild.textContent = note;
+      return;
+    }
     calendarMade = true; el.textContent = "";
     var cal = D.calendar || {}, narrow = window.matchMedia("(max-width: 640px)").matches;
     new FullCalendar.Calendar(el, {
