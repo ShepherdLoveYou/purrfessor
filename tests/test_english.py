@@ -3,11 +3,13 @@ sent for translation. 英文界面：文字、表情包配文、课程类型都�
 from __future__ import annotations
 
 import re
+import urllib.parse
 from datetime import timedelta
 
-from conftest import FakeCanvas, announcement, item, pt
+from conftest import FakeCanvas, announcement, item, pt, submission_row
 
-CJK = re.compile(r"[一-鿿]")
+# Chinese in any form: ideographs, the ideographic space and CJK punctuation (U+3000-303F), full-width forms (，：（）)
+CJK = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]")
 NOW = pt("2026-10-01 08:00")     # Thursday: TEST 101 discussion + DEMO 002A lecture
 
 
@@ -23,7 +25,7 @@ def test_english_page_has_no_chinese_text(build):
                         announcements=[announcement(5, 1001, "Survey", "Fill in the survey by 10/9.", NOW)])
     page = build(NOW, canvas, lang="en")
     text = visible_text(page.html)
-    assert not CJK.search(text.replace("喵教授", "")), CJK.findall(text)[:20]   # the project's own name is bilingual
+    assert not CJK.search(text), CJK.findall(text)[:20]                          # not even the project's own name (喵教授)
     assert '<html lang="en"' in page.html
     assert page.stats["overdue"] == 1 and page.stats["classes today"] == len(page.today_classes) == 2
     assert any("TEST 101 Discussion 021" in c for c in page.today_classes)
@@ -31,6 +33,42 @@ def test_english_page_has_no_chinese_text(build):
     assert "Online, no fixed meeting time: DEMO 002A Lab 021" in page.html
     assert page.data["lang"] == "en" and page.data["i18n"]["fcDue"] == "Due"
     assert "/locales/" not in page.html                 # no extra locale file for English
+
+
+def everything(html: str) -> str:
+    """All of a page, not only what it shows: tags and attributes (aria-label, title, alt), the script and its strings, the data,
+    and the images, which are SVG text in percent-encoded data: URIs."""
+    return urllib.parse.unquote(html)
+
+
+def test_the_english_page_has_no_chinese_anywhere(build):
+    """The footer's link used to say "Purrfessor · 喵教授", the row of a deadline taken from an announcement had an ideographic space
+    in it, and the logo's <title> had the name in Chinese: none of them is text the checks above look at. A page that comes from a
+    failed build or has a changes card is the same page again, so each of them is checked."""
+    news = [announcement(5, 1001, "Survey", "Fill in the survey by 10/9.", NOW)]
+    planner = [item(1, 1001, "Essay 1", pt("2026-10-02 23:59")), item(2, 1002, "Old lab", pt("2026-09-30 23:59"), missing=True)]
+
+    def ai(now, tasks, announcements, language):
+        return {"model": "fake", "tasks": [], "announcements": [{"id": "5", "title": "Survey reminder", "summary": "Fill in the survey.",
+                "deadlines": [{"what": "survey", "due": "2026-10-09T23:59", "quote": "Fill in the survey by 10/9."}]}]}
+    grades = {1001: [submission_row(11, "Quiz 1", 10, due=pt("2026-09-28 23:59"), state="graded", score=9, graded_at=pt("2026-09-29 12:00"))]}
+    first = build(NOW, FakeCanvas(planner=planner, announcements=news, submissions=grades), ai=ai, lang="en")
+    later = NOW + timedelta(hours=9)
+    pages = {
+        "full": first,
+        "mention row": first,
+        "changes": build(later, FakeCanvas(planner=planner[:1] + [item(3, 1001, "Essay 2", pt("2026-10-05 23:59"))], announcements=news,
+                                           submissions=grades), ai=ai, lang="en", prev=first),
+        "canvas down": build(later, FakeCanvas(fail=401), lang="en", prev=first),
+        "canvas down, nothing before": build(NOW, FakeCanvas(fail=503), lang="en"),
+        "no token": build(NOW, lang="en", token=False),
+        "no registry": build(NOW, FakeCanvas(planner=planner), lang="en", banner_fail=True),
+    }
+    assert 'class="me-2">Fri 10/9 23:59</b> survey' in first.html                       # the mention row exists on this page
+    for name, page in pages.items():
+        text = everything(page.html)
+        found = [text[max(0, m.start() - 40):m.end() + 20] for m in CJK.finditer(text)]
+        assert not found, (name, found[:5])
 
 
 def test_english_meme_caption(build):

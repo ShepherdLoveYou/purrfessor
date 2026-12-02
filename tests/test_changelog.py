@@ -187,7 +187,7 @@ def test_the_strip_speaks_only_the_pages_language(build, lang):
 
 def test_the_real_changelog_gives_an_english_page_without_chinese(build):
     page = build(NOW, lang="en")
-    assert 'id="whatsnew"' in page.html and not CJK.search(visible_text(page.html).replace("喵教授", ""))
+    assert 'id="whatsnew"' in page.html and not CJK.search(visible_text(page.html))
     assert not CJK.search(re.search(r'<aside id="whatsnew".*?</aside>', page.html, re.S).group(0))
 
 

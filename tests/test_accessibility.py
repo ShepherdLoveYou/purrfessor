@@ -76,7 +76,7 @@ def test_every_progress_bar_is_a_progressbar_with_a_value_and_a_name(build):
 def test_english_progress_labels_have_no_chinese(build):
     page = build(NOW, canvas(), lang="en")
     assert 'aria-label="Term progress: week 2 of 10"' in page.html and 'aria-label="Year progress"' in page.html
-    assert not CJK.search(re.sub(r"喵教授", "", " ".join(re.findall(r'aria-label="([^"]*)"', page.html))))
+    assert not CJK.search(" ".join(re.findall(r'aria-label="([^"]*)"', page.html)))
 
 
 def test_only_the_three_stat_counters_are_live_regions_not_the_timers(build):

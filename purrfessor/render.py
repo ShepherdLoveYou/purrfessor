@@ -587,7 +587,7 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
                    + (f'<div class="text-secondary small mt-1 original">{esc(t("orig_title", title=a["title"]))}</div>'
                       if a.get("ai_title") and a["ai_title"] != a["title"] else "")) if a.get("summary") else ""
         mentions = "".join(f'<div class="alert alert-warning py-2 px-3 mb-0 mt-2 small">{icon("calendar-due")} '
-                           f'<b>{esc(t.when(m["due"]))}</b>　{esc(m["what"] or m["quote"])}</div>' for m in a["mentions"])
+                           f'<b class="me-2">{esc(t.when(m["due"]))}</b> {esc(m["what"] or m["quote"])}</div>' for m in a["mentions"])
         items.append(f'<div class="list-group-item"><div class="row g-3"><div class="col-auto pt-1"><span class="{dot} d-block" aria-hidden="true"></span></div>'
                      f'<div class="col min-w-0"><div class="fw-medium">{link(a.get("ai_title") or a["title"], a["url"])}{unread}</div>'
                      f'<div class="text-secondary small mt-1 d-flex gap-2 align-items-center">{course_badge(a["course"], colors)}'

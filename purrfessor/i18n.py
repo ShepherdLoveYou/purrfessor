@@ -53,7 +53,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "fresh_at": "Data updated {when}",
         "history": "Snapshots:", "footer_updated": "Updated {when} ({tz})", "footer_auto": "refreshes 4× a day",
         "footer_live": "countdowns are live", "footer_ai": "AI by {model}",
-        "footer_built": "Built with {tabler} and {fc}", "footer_project": "Purrfessor · 喵教授",
+        "footer_built": "Built with {tabler} and {fc}", "footer_project": "Purrfessor",
         "meme_line1": "Tip: in {year},", "meme_line2": "you've wasted {n} weeks",
         "meme_elapsed": "{w} weeks {d} days into {year}", "meme_progress": "Year progress",
         "meme_alt": "Tip: in {year}, you've wasted {n} weeks",

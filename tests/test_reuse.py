@@ -70,7 +70,7 @@ def test_the_warning_is_in_english_too_and_has_no_chinese(build):
     failed = build(LATER, canvas(), lang="en", banner_fail=True, prev=good)
     assert [html.unescape(w) for w in failed.warnings] == [
         "Couldn't read the class schedule (URLError); showing the timetable and term dates from the last successful read (11/24 06:00 PST)"]
-    assert not re.search(r"[一-鿿]", failed.html.split('<script type="application/json"')[0].replace("喵教授", ""))
+    assert not re.search(r"[一-鿿]", failed.html.split('<script type="application/json"')[0])
 
 
 def test_the_schedule_goes_on_through_a_second_failed_build_and_says_the_original_time(build):
@@ -197,7 +197,7 @@ def test_a_canvas_failure_in_english(build):
     failed = build(LATER, FakeCanvas(fail=503), lang="en", prev=good)
     assert html.unescape(failed.warnings[1]) == ("The to-do list is from the last successful read of Canvas (11/24 06:00 PST). "
                                                  "Anything that changed since is not here yet; announcements and grades are missing for now")
-    assert not re.search(r"[一-鿿]", failed.html.split('<script type="application/json"')[0].replace("喵教授", ""))
+    assert not re.search(r"[一-鿿]", failed.html.split('<script type="application/json"')[0])
 
 
 def test_the_state_of_a_failed_build_is_the_last_good_one_so_the_next_comparison_is_honest(build):
@@ -396,7 +396,7 @@ def test_the_announcements_warning_is_in_english_too(build):
     assert [html.unescape(w) for w in partial.warnings][1:] == [
         "Couldn't read the announcements: the deadlines taken from announcements are from the last successful read, "
         "and newer announcements are not here yet"]
-    assert not re.search(r"[一-鿿]", partial.html.split('<script type="application/json"')[0].replace("喵教授", ""))
+    assert not re.search(r"[一-鿿]", partial.html.split('<script type="application/json"')[0])
 
 
 def test_a_state_entry_that_cannot_be_read_is_left_out_not_a_crash(build):
