@@ -536,6 +536,19 @@ def test_the_retry_after_a_failed_deployment_is_still_wired():
     assert DEPLOY.index("name: Wait until the artifact is listed") < DEPLOY.index("id: deployment")
 
 
+def test_every_job_has_a_time_limit_so_that_a_hung_run_cannot_hold_the_pages_group_for_six_hours():
+    """The retries of the `npx` steps cope with a failure, not with a hang (an npm fetch that never answers). GitHub's own limit is 360
+    minutes, and with `cancel-in-progress: false` a hung run keeps the `pages` group while the scheduled runs behind it wait or are dropped."""
+    for name, text in (("deploy.yml", DEPLOY), ("test.yml", TESTS_YML)):
+        parts = re.split(r"^  (\w+):\n", text.split("\njobs:\n", 1)[1], flags=re.M)             # [before, job, its text, job, its text, …]
+        jobs = dict(zip(parts[1::2], parts[2::2]))
+        assert jobs, name
+        for job, body in jobs.items():
+            limit = re.search(r"^    timeout-minutes: (\d+)\b", body, re.M)
+            assert limit and 1 <= int(limit.group(1)) <= 60, (name, job)
+    assert set(re.findall(r"^  (\w+):\n", DEPLOY.split("\njobs:\n", 1)[1], re.M)) == {"deploy", "keepalive"}      # a new job comes to this test
+
+
 # ---------------------------------------------------------------- the front-end files are published with the page
 
 def steps(text: str) -> list[str]:

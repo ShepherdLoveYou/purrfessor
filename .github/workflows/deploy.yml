@@ -43,6 +43,11 @@ jobs:
       name: github-pages
       url: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    # A run that hangs (an `npx` waiting on npm, a request that never answers) is cancelled after this long, and the next one starts. Without
+    # it GitHub waits 360 minutes, and a hung run keeps the `pages` group (above) while the later scheduled runs wait or are dropped.
+    # A good run takes a few minutes. 卡住的运行（npx 等 npm、请求不返回）超过这个时间就取消，下一次才能开始；不写的话 GitHub 等 360 分钟，
+    # 卡住的运行一直占着上面的 pages 组，后面的定时运行只能排队或被丢掉。正常一次只要几分钟。
+    timeout-minutes: 30
     # A step with no `shell:` runs as `bash -e {0}` on GitHub's runners: a failing command at the start of a pipe goes unnoticed.
     # `bash` is `bash --noprofile --norc -eo pipefail {0}`, which is also how tests/test_workflows.py runs every step.
     # 没写 `shell:` 的步骤在 GitHub 上用 `bash -e {0}`：管道前面的命令失败了也看不出来。`bash` 即 `bash -eo pipefail`，测试也是这样跑每一步的。
@@ -292,6 +297,7 @@ jobs:
   keepalive:
     if: github.event_name == 'schedule' && vars.PURRFESSOR_ENABLED == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       actions: write
     steps:

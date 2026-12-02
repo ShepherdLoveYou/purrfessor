@@ -321,9 +321,11 @@ workflow leave out (your copy runs `pytest -m "not template"`; a plain `pytest` 
 page, encrypting the new one, the check that it opens), are tried up to 3 times, and a deploy that GitHub refuses ("Deployment failed,
 try again later") is tried once more; a failed fetch fails the run, so a site is never published without its archive. A previous page that
 does not decrypt (the site password was changed) is said plainly in the log and the run goes on without the comparison. Staticrypt and the
-keepalive action are pinned to exact versions.<br>
+keepalive action are pinned to exact versions. A run that hangs (an `npx` waiting on npm) is cancelled after 30 minutes
+(`timeout-minutes`), so it cannot hold the `pages` group for GitHub's default 6 hours.<br>
 取回上一份页面、以及三个用到 Staticrypt 的步骤（解密上一份、加密新的一份、检查它能打开）都最多试 3 次；GitHub 拒绝部署（"Deployment failed, try again later"）时再试一次；取回失败会让这次运行失败，所以不会发布一个没有历史归档的网站。
-上一份页面解不开（改过网站口令）时日志里会明说，这次运行不做对比、照常继续。Staticrypt 和 keepalive 动作都钉在确切的版本上。
+上一份页面解不开（改过网站口令）时日志里会明说，这次运行不做对比、照常继续。Staticrypt 和 keepalive 动作都钉在确切的版本上。卡住的运行（`npx` 等 npm 没有回应）30 分钟后会被取消（`timeout-minutes`），
+不会占着 `pages` 组直到 GitHub 默认的 6 小时。
 
 ---
 
