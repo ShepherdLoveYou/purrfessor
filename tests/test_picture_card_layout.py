@@ -75,7 +75,7 @@ def test_the_card_and_the_cat_keep_the_order_with_the_todo_and_the_next_deadline
 
 # ---------------------------------------------------------------- the size of a picture
 
-SHAPES = {"tall": uri(png(100, 150)), "square": uri(png(120, 120)), "wide": uri(png(300, 100)), "very tall": uri(png(100, 400)), "one pixel": uri(png(1, 1)),
+SHAPES = {"tall": uri(png(100, 150)), "tall 108": uri(png(108, 144)), "square": uri(png(120, 120)), "wide": uri(png(300, 100)), "very tall": uri(png(100, 400)), "one pixel": uri(png(1, 1)),
           "svg without a size": "data:image/svg+xml;base64," + __import__("base64").b64encode(svg(None, None)).decode()}
 
 
@@ -132,7 +132,7 @@ def test_in_a_row_the_two_pictures_and_the_arrow_do_not_overlap_and_the_arrow_ha
     (a, b), arrow = got["figs"], got["arrow"]
     assert got["cols"] == 3 and got["dir"] == "row"
     assert a[2] <= arrow[0] + .5 and arrow[2] <= b[0] + .5, got                                             # left to right: picture, arrow, picture
-    assert arrow[2] - arrow[0] >= 4.5 * got["remPx"] - .5, got                                              # at least 4.5rem for the arrow
+    assert arrow[2] - arrow[0] >= 5 * got["remPx"] - .5, got                                                # at least 5rem for the arrow
     assert abs((a[1] + a[3]) / 2 - (arrow[1] + arrow[3]) / 2) < 120 and b[0] > a[2]
 
 
@@ -191,6 +191,121 @@ def test_dark_mode_dims_the_picture_and_not_the_words_or_the_badge_and_the_cat_i
     assert (shared["img"] != "none") == dark                                                                                  # the hidden card has its own rule too
 
 
+# ---------------------------------------------------------------- the card in its full row (the geometry of section 2 of the spec)
+
+TALL, SQUARE, WIDE = uri(png(108, 144)), uri(png(120, 120)), uri(png(300, 100))
+SHORT_TEXTS = {"title": "Study plan", "arrow": {"title": "Practice", "note": "two hours a day"}, "footer": {"image": "before", "text": "Quiz average 62 to 88"}}
+LONG_TEXTS = {"title": "A title of eighty characters that goes on and on and on and on and on and on and on",
+              "arrow": {"title": "Unbroken" * 7, "note": "n" * 40 + "\n" + "Consolidation" * 4}, "footer": {"image": "before", "text": "w" * 60 + " " + "x" * 90}}
+VARIANTS = {
+    "one tall": {"before": {"image": TALL, "caption": "Week 1", "badge": "A1"}, **SHORT_TEXTS},
+    "one square, long texts": {"after": {"image": SQUARE, "caption": "c" * 100}, **LONG_TEXTS},
+    "one wide": {"before": {"image": WIDE, "caption": "Week 1"}, **SHORT_TEXTS},
+    "two tall": {"before": {"image": TALL, "caption": "Week 1", "badge": "A1"}, "after": {"image": TALL, "caption": "Week 10", "badge": "B2", "size": "large"}, **SHORT_TEXTS},
+    "two tall, long texts": {"before": {"image": TALL, "caption": "c" * 60}, "after": {"image": TALL, "caption": "Unbroken" * 7}, **LONG_TEXTS},
+    "two square": {"before": {"image": SQUARE}, "after": {"image": SQUARE, "caption": "Week 10"}, **SHORT_TEXTS},
+    "tall and wide, long texts": {"before": {"image": TALL, "caption": "说" * 60}, "after": {"image": WIDE, "caption": "Week 10"}, **LONG_TEXTS},
+}
+GEO = r"""(function () {
+  function rect(el) { var b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; }
+  var root = parseFloat(getComputedStyle(document.documentElement).fontSize), pc = document.querySelector('.pc'), card = document.getElementById('pcard'), body = pc.parentElement;
+  var bs = getComputedStyle(body), inner = { l: rect(body).l + parseFloat(bs.paddingLeft), r: rect(body).r - parseFloat(bs.paddingRight) };
+  var imgs = [].map.call(document.querySelectorAll('.pc-fig .pc-img'), function (i) { var b = i.getBoundingClientRect(); return { w: b.width, h: b.height, nw: +i.getAttribute('width'), nh: +i.getAttribute('height') }; });
+  var frames = [].map.call(document.querySelectorAll('.pc-frame'), function (f) { var c = getComputedStyle(f); return { radius: parseFloat(c.borderTopLeftRadius), overflow: c.overflow }; });
+  var arrow = document.querySelector('.pc-arrow'), line = document.querySelector('.pc-arrow-line'), note = document.querySelector('.pc-arrow-note');
+  var mini = document.querySelector('.pc-mini'), text = document.querySelector('.pc-foot-text'), foot = document.querySelector('.pc-foot');
+  var word = note && note.textContent.trim() === 'Consolidation' ? (function () { var r = document.createRange(), n = note.firstChild;
+    r.setStart(n, 0); r.setEnd(n, 13); return r.getClientRects().length; })() : null;
+  return { vw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth, rem: root, pc: rect(pc), card: rect(card), inner: inner, imgs: imgs, frames: frames,
+    arrow: arrow && rect(arrow), dir: line && getComputedStyle(line).flexDirection, noteLines: note ? Math.round(note.getBoundingClientRect().height / parseFloat(getComputedStyle(note).lineHeight)) : null, wordRects: word,
+    mini: mini && rect(mini), text: text && rect(text), foot: foot && rect(foot) };
+})()"""
+
+
+def check_geometry(got, width, name=""):
+    assert got["sw"] == got["vw"], (name, "sideways scroll", got["sw"], got["vw"])
+    assert got["pc"]["w"] <= 560.5, (name, got["pc"])                                                           # the cat picture's own width
+    assert abs((got["pc"]["l"] - got["inner"]["l"]) - (got["inner"]["r"] - got["pc"]["r"])) <= 1.5, (name, got["pc"], got["inner"])    # centred in the card
+    for i in got["imgs"]:
+        assert i["w"] <= 2 * i["nw"] + .5 and i["h"] <= 360.5, (name, i)                                       # never above twice its pixels, never above 360 px tall
+        assert abs(i["w"] / i["h"] - i["nw"] / i["nh"]) / (i["nw"] / i["nh"]) < .01, (name, i)                  # never stretched
+    assert got["frames"] and all(f["radius"] >= 8 and f["overflow"] == "hidden" for f in got["frames"]), got["frames"]      # rounded boxes
+
+
+@needs_chrome
+@pytest.mark.parametrize("width", [320, 360, 768, 1280])
+@pytest.mark.parametrize("name", list(VARIANTS))
+def test_the_card_is_at_most_560_px_centred_rounded_never_stretched_and_never_scrolls_sideways(build, tmp_path, name, width):
+    got = run_page(page_of(build, VARIANTS[name]), tmp_path, NOW, GEO, size=(width, 900), css=GRID)
+    check_geometry(got, width, name)
+    two = name.startswith("two") or name.startswith("tall and")
+    if two and width >= 768 and "wide" not in name:
+        assert got["pc"]["w"] > 540 and got["card"]["w"] > 560, got                                              # the card box is the row; its content the cat's 560
+
+
+@needs_chrome
+@pytest.mark.parametrize("root_px", [16, 20])
+@pytest.mark.parametrize("width", [320, 360])
+def test_a_larger_root_font_size_does_not_make_the_page_scroll_sideways(build, tmp_path, width, root_px):
+    got = run_page(page_of(build, VARIANTS["two tall, long texts"]), tmp_path, NOW, GEO, size=(width, 900), css=GRID,
+                   steps=[(200, f"document.documentElement.style.fontSize = '{root_px}px'")])
+    assert got["rem"] == root_px and got["sw"] == got["vw"], got
+
+
+@needs_chrome
+@pytest.mark.parametrize("width, down", [(320, True), (360, False), (768, False), (1280, False)])
+def test_the_arrow_turns_down_at_320_and_for_a_wide_picture_and_has_5rem_otherwise(build, tmp_path, width, down):
+    got = run_page(page_of(build, VARIANTS["two tall"]), tmp_path, NOW, GEO, size=(width, 900), css=GRID + ".card-body{padding:20px}")
+    assert (got["dir"] == "column") == down, got
+    if not down:
+        assert got["arrow"]["w"] >= 5 * got["rem"] - .5, got
+        assert got["arrow"]["w"] <= 8.5 * got["rem"] + .5
+    wide = run_page(page_of(build, VARIANTS["tall and wide, long texts"]), tmp_path / "w", NOW, GEO, size=(width, 900), css=GRID)
+    assert wide["dir"] == "column"                                                                                # a wide picture stacks the card at every width
+
+
+@needs_chrome
+def test_a_word_of_13_letters_in_the_note_stays_on_one_line_at_360(build, tmp_path):
+    card = {**VARIANTS["two tall"], "arrow": {"title": "Practice", "note": "Consolidation"}}
+    got = run_page(page_of(build, card), tmp_path, NOW, GEO, size=(360, 900), css=GRID + ".card-body{padding:20px}")
+    assert got["dir"] == "row" and got["wordRects"] == 1 and got["noteLines"] == 1, got
+
+
+@needs_chrome
+@pytest.mark.parametrize("width", [360, 1280])
+def test_the_footers_small_picture_and_its_line_of_text_sit_next_to_each_other_in_the_middle(build, tmp_path, width):
+    """Reproduced: .pc-mini inherited the frame's auto margins, so in the flex row the picture floated left and the text was pushed to the right edge."""
+    card = {**VARIANTS["two tall"], "footer": {"image": "before", "text": "Quiz average"}}
+    got = run_page(page_of(build, card), tmp_path, NOW, GEO, size=(width, 900), css=GRID)
+    mini, text, foot = got["mini"], got["text"], got["foot"]
+    assert abs((text["l"] - mini["r"]) - .625 * got["rem"]) <= 1.5, (mini, text)                                  # a gap of .625rem
+    assert abs((mini["l"] - foot["l"]) - (foot["r"] - text["r"])) <= 2, (mini, text, foot)                        # the pair is centred in its row
+    assert abs(mini["w"] - 58) <= 1.5                                                                             # 56 px of picture and its 1 px border
+
+
+@needs_chrome
+@pytest.mark.parametrize("name, badge_frames", [("one tall", 1), ("two tall", 2), ("one square, long texts", 0)])
+def test_the_badges_are_inside_their_frames_and_none_is_drawn_on_a_frame_under_56_px(build, tmp_path, name, badge_frames):
+    got = run_page(page_of(build, VARIANTS[name]), tmp_path, NOW, "[].map.call(document.querySelectorAll('.pc-badge'), function (b) { var f = b.parentElement.getBoundingClientRect(), r = b.getBoundingClientRect();"
+                   " return { inside: r.left >= f.left && r.right <= f.right && r.top >= f.top && r.bottom <= f.bottom, fw: f.width, w: r.width, h: r.height, mini: b.classList.contains('pc-mini-badge'), fs: getComputedStyle(b).fontSize }; })",
+                   size=(1280, 900), css=GRID)
+    assert len([b for b in got if not b["mini"]]) == badge_frames, got
+    assert all(b["inside"] for b in got), got
+    for b in got:
+        if b["mini"]:
+            assert b["fs"] == "10px" and b["h"] >= 18 - .5 and b["fw"] >= 40                                       # 10 px in an 18 px circle (it was 8 px in 14)
+
+
+@needs_chrome
+@pytest.mark.parametrize("size", ["small", "large"])
+def test_a_tiny_picture_gets_no_label_and_loses_nothing_else(build, tmp_path, size):
+    """A 16 px picture: its frame is 16 or 32 px wide plus a 2 px border, under the 56 px a label needs."""
+    card = {"before": {"image": uri(png(16, 16)), "badge": "A1", "size": size, "caption": "tiny"}, "footer": {"image": "before", "badge": "Z", "text": "x"}}
+    got = run_page(page_of(build, card), tmp_path, NOW, "({badges: document.querySelectorAll('.pc-badge').length, overflow: [].filter.call(document.querySelectorAll('.pc-frame'), "
+                   "function (f) { return f.scrollWidth > f.clientWidth; }).length})", size=(360, 900), css=GRID)
+    assert got == {"badges": 0, "overflow": 0}
+
+
 # ---------------------------------------------------------------- limited to some themes
 
 @needs_chrome
@@ -230,3 +345,38 @@ def test_with_tablers_real_grid_the_card_is_a_full_row_where_the_cat_would_be_on
 def test_with_tablers_real_css_the_100_by_150_pictures_are_about_the_size_the_design_says(build, tmp_path, width, lo, hi):
     got = run_page(page_of(build, {"before": {"image": BEFORE}, "after": {"image": AFTER}, "arrow": {"title": "Practice", "note": "n"}}), tmp_path, NOW, IMGS, size=(width, 900), cdn=True)
     assert len(got) == 2 and all(lo <= i["w"] <= hi and i["w"] <= 2 * i["nw"] + .5 for i in got), got
+
+
+@needs_chrome
+@needs_cdn
+@pytest.mark.parametrize("lang", ["zh", "en"])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("width", [360, 1280])
+def test_with_tablers_real_css_the_two_tall_pictures_are_at_most_560_px_centred_in_a_card_as_wide_as_the_cats(build, tmp_path, width, scheme, lang):
+    init = FAKE_SCHEME.replace("__dark = false", f"__dark = {str(scheme == 'dark').lower()}")
+    got = run_page(page_of(build, VARIANTS["two tall, long texts"], lang), tmp_path / "a", NOW, GEO, size=(width, 900), cdn=True, init=init)
+    check_geometry(got, width, f"{scheme} {lang}")
+    assert got["dir"] == "row" if width >= 360 else True
+    if width == 1280:
+        assert got["pc"]["w"] > 540 and got["card"]["w"] > 1000, got
+    shared = page_of(build, {**VARIANTS["two tall"], "themes": ["honey"]}, lang)                                  # the cat and the card in one page: two themes
+    cat = run_page(shared, tmp_path / "c", NOW, RECTS, size=(width, 900), cdn=True, init=init)
+    card = run_page(shared, tmp_path / "d", NOW, RECTS, size=(width, 900), cdn=True, init=init + "localStorage.setItem('purrfessor-theme', 'honey');")
+    assert cat["cat"] is not None and card["pc"] is not None and cat["pc"] is not None
+    assert abs(cat["catWidth"] - card["pcWidth"]) <= 1 and abs(cat["cat"][2] - cat["cat"][0] - (card["pc"][2] - card["pc"][0])) <= 1, (cat, card)   # the card box is as wide as the cat's
+
+
+@needs_chrome
+@needs_cdn
+def test_with_tablers_fonts_a_word_of_13_letters_in_the_note_stays_on_one_line_at_360(build, tmp_path):
+    card = {**VARIANTS["two tall"], "arrow": {"title": "Practice", "note": "Consolidation"}}
+    got = run_page(page_of(build, card), tmp_path, NOW, GEO, size=(360, 900), cdn=True)
+    assert got["dir"] == "row" and got["wordRects"] == 1 and got["arrow"]["w"] >= 5 * got["rem"] - .5, got
+
+
+@needs_chrome
+@needs_cdn
+@pytest.mark.parametrize("name", ["one tall", "one square, long texts", "tall and wide, long texts"])
+@pytest.mark.parametrize("width", [320, 768])
+def test_with_tablers_real_css_one_picture_or_a_wide_one_is_as_clean(build, tmp_path, name, width):
+    check_geometry(run_page(page_of(build, VARIANTS[name]), tmp_path, NOW, GEO, size=(width, 900), cdn=True), width, name)

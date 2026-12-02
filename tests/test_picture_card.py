@@ -148,7 +148,7 @@ def test_a_full_card_is_a_title_two_framed_pictures_an_arrow_and_a_footer_with_a
     assert card.problems == [] and card.log == "shown in every theme" and card.show == "" and card.hide == "" and card.allowed is None
     assert h.startswith('<div class="card pcard" id="pcard" role="group" aria-labelledby="pcard-title"><div class="card-body"><div class="pc">')
     assert '<div class="pc-title" id="pcard-title">Study plan</div>' in h
-    assert '<div class="pc-row" style="--cols:minmax(0,100fr) clamp(4.5rem,24cqw,7.5rem) minmax(0,200fr)">' in h
+    assert '<div class="pc-row" style="--cols:minmax(0,100fr) clamp(5rem,28cqw,8.5rem) minmax(0,200fr)">' in h
     figs = re.findall(r'<figure class="pc-fig">(.*?)</figure>', h)
     assert len(figs) == 2
     assert '<div class="pc-frame" style="--cap:100px">' in figs[0] and '<div class="pc-frame" style="--cap:200px">' in figs[1]
@@ -159,7 +159,7 @@ def test_a_full_card_is_a_title_two_framed_pictures_an_arrow_and_a_footer_with_a
             '<svg class="pc-head" viewBox="0 0 12 12" focusable="false"><path d="M3 1.5 8.5 6 3 10.5"/></svg></div>'
             '<div class="pc-arrow-note">two hours a day<br>every day</div></div>') in h
     foot = re.search(r'<div class="pc-foot">(.*?)</div>', h).group(1)
-    assert '<span class="pc-frame pc-mini" style="--cap:44px">' in foot and 'alt=""' in foot and 'pc-mini-badge pc-tr" aria-hidden="true">A1</span>' in foot
+    assert '<span class="pc-frame pc-mini" style="--cap:56px">' in foot and 'alt=""' in foot and 'pc-mini-badge pc-tr" aria-hidden="true">A1</span>' in foot
     assert '<span class="pc-foot-text">Quiz average 62 -&gt; 88</span>' in foot
     assert h.index("pc-title") < h.index("pc-row") < h.index("pc-arrow-title") < h.rindex("<figure") < h.index("pc-foot")
 
@@ -194,7 +194,7 @@ def test_the_arrow_and_the_footer_picture_are_hidden_from_a_screen_reader_but_th
 def test_the_only_numbers_in_a_style_attribute_are_integers():
     h = prep(FULL)[0].inner
     for style in re.findall(r'style="([^"]*)"', h):
-        assert re.fullmatch(r"--(?:cap:\d+px|cols:minmax\(0,\d+fr\) clamp\(4\.5rem,24cqw,7\.5rem\) minmax\(0,\d+fr\))", style), style
+        assert re.fullmatch(r"--(?:cap:\d+px|cols:minmax\(0,\d+fr\) clamp\(5rem,28cqw,8\.5rem\) minmax\(0,\d+fr\))", style), style
 
 
 def test_the_picture_text_is_the_canonical_data_uri_and_the_path_never_reaches_the_page(tmp_path):
@@ -210,13 +210,13 @@ def test_the_size_words_are_one_one_and_a_half_and_two_times_the_pixels_and_neve
     part = {"image": BEFORE, **({"size": size} if size else {})}
     h = prep({"before": part, "after": {"image": AFTER, "size": "large"}})[0].inner
     assert f'style="--cap:{want}px"' in h.split("<figure", 2)[1]
-    assert re.search(rf"--cols:minmax\(0,{want}fr\) clamp\(4\.5rem,24cqw,7\.5rem\) minmax\(0,200fr\)", h)
+    assert re.search(rf"--cols:minmax\(0,{want}fr\) clamp\(5rem,28cqw,8\.5rem\) minmax\(0,200fr\)", h)
     assert 'style="--cap:300px"' not in h and 'style="--cap:400px"' not in h
 
 
 def test_the_weights_follow_the_caps_so_a_large_picture_is_twice_a_small_one_on_every_width():
     h = prep({"before": {"image": uri(png(50, 50)), "size": "small"}, "after": {"image": uri(png(50, 50)), "size": "large"}})[0].inner
-    assert "--cols:minmax(0,50fr) clamp(4.5rem,24cqw,7.5rem) minmax(0,100fr)" in h
+    assert "--cols:minmax(0,50fr) clamp(5rem,28cqw,8.5rem) minmax(0,100fr)" in h
 
 
 @pytest.mark.parametrize("w, h, stacked", [(120, 100, False), (121, 100, True), (100, 150, False), (300, 100, True), (100, 100, False), (60, 50, False), (61, 50, True)])
@@ -236,6 +236,38 @@ def test_one_picture_alone_has_no_arrow_and_its_arrow_texts_are_dropped():
         h = card.inner
         assert 'class="pc pc-solo"' in h and "pc-arrow" not in h and "Practice" not in h and h.count("<figure") == 1 and card.problems == []
         assert '<div class="pc-row"><figure' in h
+
+
+def test_the_geometry_constants_and_rules_of_a_card_in_a_full_row():
+    assert (picture_card.MINI, picture_card.BADGE_MIN, picture_card.BADGE_MIN_MINI) == (56, 56, 40)
+    assert picture_card.ARROW_COLUMN == "clamp(5rem,28cqw,8.5rem)"
+    css = picture_card.CSS
+    assert ".pc{container-type:inline-size;width:100%;max-width:560px;margin-inline:auto}" in css and "40rem" not in css      # the cat picture's own width
+    assert ".pair" not in css and ".pcard .card-body" not in css and "col-lg" not in css
+    assert re.search(r"\.pc-arrow-title\{[^}]*font-size:\.875rem", css) and re.search(r"\.pc-arrow-note\{[^}]*font-size:\.75rem", css)
+    assert ".pc-mini{flex:none;width:100%;max-width:calc(var(--cap) + 2px);margin-inline:0}" in css                             # not pushed apart by the frame's auto margins
+    assert ".pc-mini-badge{min-width:1.125rem;height:1.125rem;padding:0 .2rem;font-size:.625rem}" in css
+    assert "!important" not in css and re.search(r"@container \(max-width:17rem\)", css)
+
+
+@pytest.mark.parametrize("width, shown", [(54, False), (55, False), (56, True), (57, True)])
+def test_a_round_label_is_drawn_only_on_a_picture_whose_frame_is_at_least_56_px(width, shown):
+    """Reproduced: a 26 px label on a 24 px frame of a 16 px picture was clipped. The size words give caps of 1x / 1.5x / 2x the picture's width."""
+    card, _ = prep({"before": {"image": uri(png(width, width)), "badge": "A1", "size": "small"}})
+    assert ("pc-badge" in card.inner) == shown and f'style="--cap:{width}px"' in card.inner and card.problems == []
+    assert ("A1" in card.inner) == shown                                                    # not hidden by CSS: not written at all
+
+
+@pytest.mark.parametrize("width, shown", [(19, False), (20, True), (28, True)])
+def test_a_round_label_on_the_footers_small_copy_needs_a_frame_of_at_least_40_px(width, shown):
+    """The copy is drawn at most 56 px wide and at most twice its own pixels: a 19 px picture is 38 px, a 20 px one 40."""
+    card, _ = prep({"before": {"image": BEFORE}, "footer": {"image": uri(png(width, width)), "badge": "Z", "text": "x"}})
+    foot = re.search(r'<div class="pc-foot">(.*?)</div>', card.inner).group(1)
+    assert ("pc-mini-badge" in foot) == shown and f'style="--cap:{min(56, 2 * width)}px"' in foot
+    copy, _ = prep({"before": {"image": uri(png(30, 30)), "badge": "A1", "size": "large"}, "footer": {"image": "before", "text": "x"}})
+    assert "pc-mini-badge" in copy.inner and copy.inner.count("pc-badge") == 2                    # a copy of a 60 px picture is 56 px: label on both
+    tiny, _ = prep({"before": {"image": uri(png(18, 18)), "badge": "A1", "size": "large"}, "footer": {"image": "before", "text": "x"}})
+    assert "pc-badge" not in tiny.inner                                                           # 36 px both ways: no label on the frame (<56) or the copy (<40)
 
 
 # ---------------------------------------------------------------- what is left out

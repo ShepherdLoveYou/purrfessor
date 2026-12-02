@@ -35,13 +35,16 @@ CORNERS = {"top-left": "pc-tl", "top-right": "pc-tr", "bottom-left": "pc-bl", "b
 SIZES = {"small": 1.0, "normal": 1.5, "large": 2.0}      # how many times its own pixels a picture is drawn at most
 LIMITS = {"title": 80, "caption": 120, "arrow_title": 60, "note": 160, "footer": 160, "badge": 6}
 LANDSCAPE = 1.2                                          # wider than this (width / height): the card stacks its pictures
-MINI = 44                                                # the footer's small copy: at most this many CSS pixels wide
-# The arrow's column: a quarter of the card, never under 4.5rem and never over 7.5rem. (minmax(4.5rem, 7.5rem) next to two fr tracks would
-# always take the 7.5rem first and leave a phone's pictures 50 px wide: a track that is not flexible is grown to its maximum before the fr ones share.)
-ARROW_COLUMN = "clamp(4.5rem,24cqw,7.5rem)"
+MINI = 56                                                # the footer's small copy: at most this many CSS pixels wide
+# The arrow's column: a little over a quarter of the card, never under 5rem and never over 8.5rem: at 360 px it is 5rem, so a word of 13 letters
+# ("Consolidation") at 12 px stays on one line. (minmax(5rem, 8.5rem) next to two fr tracks would always take the 8.5rem first and leave a phone's
+# pictures 50 px wide: a track that is not flexible is grown to its maximum before the fr ones share.)
+ARROW_COLUMN = "clamp(5rem,28cqw,8.5rem)"
+BADGE_MIN = 56                                           # a round label is drawn only on a picture whose frame is at least this wide: smaller, it would cover the picture
+BADGE_MIN_MINI = 40                                      # ... and on the footer's small copy this wide
 LABELS = {"before": "where_before", "after": "where_after", "footer": "where_footer"}
 
-CSS = """.pc{container-type:inline-size;width:100%;max-width:40rem;margin-inline:auto}
+CSS = """.pc{container-type:inline-size;width:100%;max-width:560px;margin-inline:auto}
 .pc-title{text-align:center;font-weight:600;line-height:1.35;margin-bottom:.75rem;overflow-wrap:anywhere;text-wrap:balance}
 .pc-row{display:grid;grid-template-columns:var(--cols);column-gap:.5rem;align-items:center}
 .pc-solo .pc-row{grid-template-columns:minmax(0,1fr);justify-items:center}
@@ -53,14 +56,14 @@ CSS = """.pc{container-type:inline-size;width:100%;max-width:40rem;margin-inline
 .pc-badge{position:absolute;display:grid;place-items:center;min-width:1.625rem;height:1.625rem;padding:0 .3rem;border-radius:999px;font-size:.75rem;font-weight:700;line-height:1;white-space:nowrap;color:var(--tblr-body-color);background:var(--tblr-bg-surface);border:1px solid var(--tblr-border-color,rgba(128,128,128,.35));box-shadow:0 0 0 2px var(--tblr-bg-surface,#fff)}
 .pc-tl{top:.3rem;left:.3rem}.pc-tr{top:.3rem;right:.3rem}.pc-bl{bottom:.3rem;left:.3rem}.pc-br{bottom:.3rem;right:.3rem}
 .pc-arrow{display:flex;flex-direction:column;align-items:stretch;text-align:center;color:var(--primary-ink);min-width:0}
-.pc-arrow-title{color:var(--tblr-body-color);font-weight:700;font-size:.8125rem;line-height:1.25;overflow-wrap:anywhere;text-wrap:balance}
+.pc-arrow-title{color:var(--tblr-body-color);font-weight:700;font-size:.875rem;line-height:1.25;overflow-wrap:anywhere;text-wrap:balance}
 .pc-arrow-note{color:var(--tblr-secondary-color);font-size:.75rem;line-height:1.3;overflow-wrap:anywhere}
 .pc-arrow-line{display:flex;align-items:center;margin:.375rem 0}
 .pc-shaft{flex:1;height:3px;border-radius:2px;background:currentColor}
 .pc-head{flex:none;width:1rem;height:1rem;margin-left:-.5rem;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .pc-foot{display:flex;align-items:center;justify-content:center;gap:.625rem;margin-top:.875rem;padding-top:.75rem;border-top:1px solid var(--tblr-border-color,rgba(128,128,128,.35));font-size:.8125rem}
 .pc-foot-text{min-width:0;overflow-wrap:anywhere}
-.pc-mini{flex:none;width:100%;max-width:calc(var(--cap) + 2px)}.pc-mini-badge{min-width:.875rem;height:.875rem;padding:0 .15rem;font-size:.5rem}
+.pc-mini{flex:none;width:100%;max-width:calc(var(--cap) + 2px);margin-inline:0}.pc-mini-badge{min-width:1.125rem;height:1.125rem;padding:0 .2rem;font-size:.625rem}
 .pc-stack .pc-row{grid-template-columns:minmax(0,1fr);row-gap:.75rem;justify-items:center}
 .pc-stack .pc-arrow-line{flex-direction:column;align-self:center;height:3rem}
 .pc-stack .pc-shaft{width:3px;height:auto;flex:1}
@@ -87,7 +90,8 @@ class Part:
         return pictures.display_cap(self.pic, self.factor)
 
     def frame(self, cap: int, mini: bool = False, alt: str = "") -> str:
-        badge = f'<span class="pc-badge{" pc-mini-badge" if mini else ""} {self.corner}" aria-hidden="true">{esc(self.badge)}</span>' if self.badge else ""
+        shown = self.badge and cap >= (BADGE_MIN_MINI if mini else BADGE_MIN)          # on a picture too small for it the label would cover the picture: none
+        badge = f'<span class="pc-badge{" pc-mini-badge" if mini else ""} {self.corner}" aria-hidden="true">{esc(self.badge)}</span>' if shown else ""
         img = f'<img class="pc-img" src="{self.pic.uri}" width="{self.pic.width}" height="{self.pic.height}" alt="{esc(alt)}" decoding="async">'
         return f'<{"span" if mini else "div"} class="pc-frame{" pc-mini" if mini else ""}" style="--cap:{cap}px">{img}{badge}</{"span" if mini else "div"}>'
 
