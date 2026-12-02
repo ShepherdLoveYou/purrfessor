@@ -114,7 +114,11 @@
   #calendar { --fc-forma-background: var(--tblr-bg-surface); --fc-forma-border: var(--tblr-border-color);
     --fc-forma-foreground: var(--tblr-body-color); --fc-forma-muted-foreground: var(--tblr-secondary-color); }
   /* What's new: one quiet line under the header; for entries this device has not seen, a panel above it (the page script
-     shows it). The line is small and grey like the "data updated" line, and the nav below it sits closer to make room. */
+     shows it). The line is small and grey like the "data updated" line, and the nav below it sits closer to make room.
+     It still moves the to-do list down by 24 px at every width (measured from 320 to 1100 px): the 32 px line (a thumb can
+     hit it) and 4 px above it, and the nav's 16 px gap above it is now 4. The one free place is the "data updated" line, and
+     it is only wide enough for the strip in Chinese with fresh data (at 400 px: 223 px of 369 plus about 100 for the strip);
+     in English (261 plus 123), when it turns amber (367) and at 320 px the strip would wrap into the same extra line there. */
   #whatsnew { margin-top: .25rem; }
   #whatsnew + .nav-sticky { margin-top: .25rem; }
   .wn-sum { display: flex; align-items: center; gap: .5rem; min-height: 2rem; cursor: pointer; list-style: none;

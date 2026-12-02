@@ -403,7 +403,9 @@ STRIP = "(function () { var r = document.querySelector('#whatsnew').getBoundingC
 @needs_cdn
 def test_the_quiet_strip_is_one_line_and_moves_the_todo_list_down_by_less_than_a_line_and_a_half(build, tmp_path):
     """Quiet = this device has seen the newest. One 32 px line, and the nav under it sits closer: the to-do list moves down by
-    24 px (the strip is the first thing under the header, so everything below it moves)."""
+    24 px (the strip is the first thing under the header, so everything below it moves). Not zero: the one place it would cost
+    nothing, the "data updated" line, is wide enough only in Chinese with fresh data (the numbers are in the page's CSS
+    comment); a cost above 28 px fails here."""
     (tmp_path / "off").mkdir()
     (tmp_path / "on").mkdir()
     off = run_page(build(NOW, config=CONFIG + "\n[features]\nwhatsnew = false\n", changelog=LOG), tmp_path / "off", NOW, TODO_TOP, size=(390, 900), cdn=True)
