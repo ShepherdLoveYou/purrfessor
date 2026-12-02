@@ -129,6 +129,40 @@ def test_a_task_that_passes_its_time_moves_to_the_overdue_group_like_a_rebuild_w
     assert got == served                                                           # the same headings, counts and rows
 
 
+def tick(n: int) -> str:
+    return f"document.querySelectorAll('.tick')[{n}].click();"
+
+
+@needs_chrome
+@pytest.mark.parametrize("lang,over,today,tomorrow", [("zh", "逾期未交 · {}", "今天 · 10/9 周五 · {}", "明天 · 10/10 周六 · {}"),
+                                                    ("en", "Overdue · {}", "Today · Fri 10/9 · {}", "Tomorrow · Sat 10/10 · {}")])
+def test_the_headings_of_the_list_count_what_is_left_after_a_tick(build, tmp_path, lang, over, today, tomorrow):
+    """Ticking the only overdue task made the tile say "0 overdue" under a heading that still said "overdue · 1". The headings count the
+    rows still to do; the ticked row stays under its heading (struck through), and the heading stays too, until it has no row.
+    (Each run has a folder of its own: a tick is kept in the browser's storage, and the next run would start with it.)"""
+    now = pt("2026-10-09 12:00")
+    page = build(now, groups_canvas(now), config=PLAIN, lang=lang)
+    heads = lambda got: [g["heading"] for g in got]  # noqa: E731
+    assert heads(run_page(page, tmp_path / "none", now, GROUPS)) == [over.format(1), today.format(1), tomorrow.format(2)]
+    one = run_page(page, tmp_path / "one", now, GROUPS, steps=[(1200, tick(0))])                     # the overdue one
+    assert heads(one) == [over.format(0), today.format(1), tomorrow.format(2)] and one[0]["ids"] == ["canvas-assignment-1"]
+    both = run_page(page, tmp_path / "both", now, GROUPS, steps=[(1200, tick(2)), (1300, tick(3))])  # both of tomorrow's
+    assert heads(both) == [over.format(1), today.format(1), tomorrow.format(0)] and both[2]["ids"] == ["canvas-assignment-3", "canvas-assignment-4"]
+    back = run_page(page, tmp_path / "back", now, GROUPS, steps=[(1200, tick(0)), (1300, tick(0))])  # ticked and un-ticked again
+    assert heads(back) == [over.format(1), today.format(1), tomorrow.format(2)]
+    assert run_page(page, tmp_path / "tile", now, f"({COUNTERS})", steps=[(1200, tick(0))])[-1] == "overdue=0"    # the tile and the heading agree
+
+
+@needs_chrome
+def test_the_headings_count_the_ticks_this_device_stored_before_and_a_snapshot_keeps_its_own(build, tmp_path):
+    now = pt("2026-10-09 12:00")
+    page = build(now, groups_canvas(now), config=PLAIN)
+    stored = "try { localStorage.setItem('purrfessor-done:canvas-assignment-1', '1'); } catch (e) {}"       # ticked on an earlier visit
+    assert [g["heading"] for g in run_page(page, tmp_path / "live", now, GROUPS, init=stored)][0] == "逾期未交 · 0"
+    frozen = run_page(page, tmp_path / "snap", now, GROUPS, init=stored, name="archive/2026-10-09.html")
+    assert frozen[0]["heading"] == "逾期未交 · 1"                                    # a snapshot is as it was built
+
+
 @needs_chrome
 def test_the_overdue_heading_appears_when_the_first_task_passes_its_time_and_the_row_gets_its_date(build, tmp_path):
     now = pt("2026-10-09 12:00")
