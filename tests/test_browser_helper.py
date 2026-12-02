@@ -3,6 +3,8 @@ one stall of Chrome on a loaded machine must cost a retry, not the deploy. 页�
 Chrome 在负载高的机器上卡一次，只该多试一次，不该让部署丢掉。"""
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import pytest
 from browser import hermetic, render_dom
 
@@ -52,3 +54,37 @@ def test_a_chrome_that_never_answers_fails_the_test_and_says_what_it_printed(tmp
     with pytest.raises(RuntimeError, match=r"no page in 2 tries.*GPU process crashed"):
         render_dom(hermetic(PAGE), tmp_path / "w")
     assert len(log()) == 2
+
+
+# ---------------------------------------------------------------- a page that came without its probe
+
+PROBE = '<pre id="probe-result">"ok"</pre>'
+NO_PROBE = "<html><head></head><body><p>hi</p></body></html>"
+WITH_PROBE = f"<html><head></head><body><p>hi</p>{PROBE}</body></html>"
+
+
+def test_a_page_that_came_without_what_the_run_must_have_is_run_again_on_a_new_profile(tmp_path, monkeypatch):
+    """The full run on a loaded machine once failed with "the probe never ran": Chrome gave a page, but its 3.5 s timer had not fired."""
+    log = fake_chrome(tmp_path, monkeypatch, f"echo '{NO_PROBE}'", f"echo '{WITH_PROBE}'")
+    assert 'id="probe-result"' in render_dom(hermetic(PAGE), tmp_path / "w", needs='id="probe-result"')
+    first, second = log()
+    profile = lambda line: next(a for a in line.split() if a.startswith("--user-data-dir="))  # noqa: E731
+    assert profile(first).endswith("/ud") and profile(second) != profile(first)
+
+
+def test_a_page_with_what_the_run_must_have_is_started_once(tmp_path, monkeypatch):
+    log = fake_chrome(tmp_path, monkeypatch, f"echo '{WITH_PROBE}'")
+    assert 'id="probe-result"' in render_dom(hermetic(PAGE), tmp_path / "w", needs='id="probe-result"') and len(log()) == 1
+
+
+def test_a_page_that_never_has_it_fails_the_test_and_shows_the_page_it_got(tmp_path, monkeypatch):
+    log = fake_chrome(tmp_path, monkeypatch, f"echo '{NO_PROBE}'")
+    with pytest.raises(RuntimeError, match=r"no page with 'id=\"probe-result\"' in 2 tries.*<p>hi</p>"):
+        render_dom(hermetic(PAGE), tmp_path / "w", needs='id="probe-result"')
+    assert len(log()) == 2
+
+
+def test_run_page_runs_a_page_again_when_its_probe_did_not_run(tmp_path, monkeypatch):
+    """run_page asks for its probe's element, so the retry is not a thing each test has to know about."""
+    log = fake_chrome(tmp_path, monkeypatch, f"echo '{NO_PROBE}'", f"echo '{WITH_PROBE}'")
+    assert browser.run_page(PAGE, tmp_path / "w", datetime(2026, 12, 1, 12, tzinfo=timezone.utc)) == "ok" and len(log()) == 2

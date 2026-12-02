@@ -25,15 +25,16 @@ def _text(out) -> str:
     return out.decode(errors="replace") if isinstance(out, bytes) else (out or "")
 
 
-def render_dom(html: str, tmp_path, name: str = "p.html", timeout: int = 40, tries: int = 2) -> str:
+def render_dom(html: str, tmp_path, name: str = "p.html", timeout: int = 40, tries: int = 2, needs: str = "") -> str:
     """The page's DOM after Chrome ran it. A Chrome that gave nothing back (it stalled on a loaded machine and was killed at `timeout`,
     or quit at once) is started once more, on a profile of its own (the killed one may still hold its lock): a stall costs a retry, not a
-    test, and these tests are the deploy's gate. Still nothing: the error says what Chrome printed.
-    Chrome 在负载高的机器上偶尔卡住：没有输出就换一个新的用户目录再试一次；还是没有，就把 Chrome 的错误输出写进失败信息。"""
+    test, and these tests are the deploy's gate. So is a DOM without `needs` (text a complete run has, like the probe's element): on a
+    loaded machine Chrome can dump the page before the probe's timer has run. Still nothing: the error says what Chrome printed.
+    Chrome 在负载高的机器上偶尔卡住：没有输出，或者输出里没有 needs（探针还没跑）：就换一个新的用户目录再试一次；还是没有，就写进失败信息。"""
     f = tmp_path / name
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(html, encoding="utf-8")
-    err = ""
+    err = dom = ""
     for attempt in range(tries):
         profile = "ud" if attempt == 0 else f"ud-retry{attempt}"       # the first is the one a test may come back to (its localStorage)
         cmd = [CHROME, "--headless=new", "--disable-gpu", f"--user-data-dir={tmp_path / profile}",
@@ -43,10 +44,11 @@ def render_dom(html: str, tmp_path, name: str = "p.html", timeout: int = 40, tri
             dom, err = done.stdout, done.stderr
         except subprocess.TimeoutExpired as e:   # a per-second timer can keep Chrome alive after it dumped the DOM
             dom, err = _text(e.output), _text(e.stderr)
-        if dom.strip():
+        if dom.strip() and needs in dom:
             return dom
-    said = err.strip()[-600:] or "(nothing)"
-    raise RuntimeError(f"Chrome gave no page in {tries} tries (killed after {timeout} s each). What it printed last: {said}")
+    said = (dom if dom.strip() else err).strip()[-600:] or "(nothing)"
+    what = f"no page with {needs!r}" if needs and dom.strip() else "no page"
+    raise RuntimeError(f"Chrome gave {what} in {tries} tries (killed after {timeout} s each). What it printed last: {said}")
 
 
 needs_chrome = pytest.mark.skipif(CHROME is None, reason="no Chrome")
@@ -117,7 +119,7 @@ def run_page(page, tmp_path, now, probe="null", steps=(), blocked_storage=False,
     doc = doc.replace("<head>", f"<head><style>{css}</style>" + CLOCK % (now.isoformat(), (BLOCK_STORAGE if blocked_storage else "") + init), 1)
     doc = doc.replace("</body>", f"<script>{run}{out}</script></body>")
     assert not (size and name != "p.html"), "a sized page runs in an iframe: it has no file name of its own"
-    dom = render_dom(framed(doc, *size) if size else doc, tmp_path, name=name)
+    dom = render_dom(framed(doc, *size) if size else doc, tmp_path, name=name, needs='id="probe-result"')    # a DOM without the probe is run again
     found = re.search(r'<pre id="probe-result"[^>]*>(.*?)</pre>', dom, re.S)
     assert found, "the probe never ran: " + dom[-600:]
     if cdn and 'data-cdn="missing"' in dom:      # the ping from Python passed, but Chrome did not get every file: a flaky CDN is not a bug
