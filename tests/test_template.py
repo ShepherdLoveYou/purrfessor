@@ -8,7 +8,7 @@ import re
 from html.parser import HTMLParser
 
 import pytest
-from browser import needs_chrome, run_page
+from browser import PLAIN, needs_chrome, run_page
 from conftest import CONFIG, FakeCanvas, announcement, item, pt
 
 from purrfessor import render
@@ -130,3 +130,20 @@ def test_a_title_that_opens_a_comment_does_not_stop_the_page_script(build, tmp_p
     got = run_page(build(NOW, FakeCanvas(planner=[item(1, 1001, title, pt("2026-10-02 23:59"))])), tmp_path, NOW,
                    "({fn: typeof whatsNew, data: JSON.parse(document.getElementById('data').textContent).tasks.map(function (t) { return t.title; })})")
     assert got["fn"] == "function" and title in got["data"]
+
+
+ATTRIBUTE_BREAKER = 'x" onfocus="alert(1)" data-x="<b>&amp;'
+
+
+def test_a_task_id_cannot_open_an_attribute_in_the_row(build):
+    """The id of a task is Canvas's (or the config's platform name) and ends up in two attributes: the row's data-id and the tick
+    box's data-key, which is what the device stores the tick under. With esc() missing from either, the quote ends the attribute and
+    "onfocus" is a live handler on the page (two mutants that did exactly that survived 68 tests)."""
+    page = build(NOW, FakeCanvas(planner=[item(ATTRIBUTE_BREAKER, 1001, "Essay", pt("2026-10-10 23:59"))]), config=PLAIN)   # no weekly homework rows
+    tid = f"canvas-assignment-{ATTRIBUTE_BREAKER}"
+    live = Live()
+    live.feed(page.html)
+    assert not [t for t in live.tags if "onfocus" in t[1] or "data-x" in t[1]], "the id opened an attribute"
+    assert [a["data-id"] for _, a in live.tags if "data-id" in a] == [tid] and [a["data-key"] for _, a in live.tags if "data-key" in a] == [tid]
+    assert f'data-id="{tid}"' not in page.html and f'data-key="{tid}"' not in page.html                       # not written raw
+    assert page.data["state"]["tasks"][tid]["title"] == "Essay"                                                # and the id itself is unchanged

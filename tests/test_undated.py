@@ -44,6 +44,13 @@ def test_threshold_default_25_and_configurable(build):
     assert 'id="undated"' not in build(NOW, FakeCanvas(submissions=rows), config=CONFIG + "\n[features]\nundated_min_points = 999\n").html
 
 
+def test_a_threshold_that_is_not_a_number_builds_the_page_with_the_default(build):
+    """"lots" in the config: the page is built and lists work from 25 points, as without the setting."""
+    rows = {1001: [submission_row(1, "Just under", 24.5), submission_row(2, "Exactly", 25), submission_row(3, "Medium", 40)]}
+    page = build(NOW, FakeCanvas(submissions=rows), config=CONFIG + '\n[features]\nundated_min_points = "lots"\n')
+    assert titles(undated_html(page)) == ["Medium", "Exactly"] and "25 分以上" in page.html
+
+
 def test_excluded_states(build):
     rows = [
         submission_row(1, "Shown", 60),

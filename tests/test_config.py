@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import tomllib
 
+import pytest
+
 from purrfessor import cli, config
 
 
@@ -56,3 +58,13 @@ def test_init_template_substitution(tmp_path):
     text = cli.EXAMPLE.read_text(encoding="utf-8")
     for needle in ('preset = "ucr"', 'language = "zh"', 'name = "Alex"'):
         assert needle in text, needle                     # cli.init replaces these lines
+
+
+@pytest.mark.parametrize("value,wanted", [("25", 25.0), ("40", 40.0), ("7.5", 7.5), ('"12"', 12.0), ('"lots"', 25.0), ('""', 25.0),
+                                          ("[1, 2]", 25.0), ("{ a = 1 }", 25.0), ('"nan?"', 25.0)])
+def test_the_threshold_for_work_without_a_due_date_falls_back_on_25_when_it_is_not_a_number(tmp_path, value, wanted):
+    """A mistyped value in the personal config must not stop the build: the default is used. (A mutant that let float() raise survived
+    every test: nothing set a value that is not a number.)"""
+    S = config.load(write(tmp_path, f"[features]\nundated_min_points = {value}\n"))
+    assert S.undated_min_points == wanted
+    assert config.load(write(tmp_path, "")).undated_min_points == 25.0
