@@ -90,11 +90,15 @@
   .next-big.tone-orange { --tone: var(--tblr-orange); }
   .next-big.tone-red, .next-big.tone-orange { color: color-mix(in srgb, var(--tone) var(--tone-mix-hot), var(--tone-ink)); }
   .cd { font-variant-numeric: tabular-nums; min-width: 5.5rem; }
-  /* Finished items are faded with a colour, not opacity: their text stays above 4.5:1 (done titles) / 3:1 (the rest) */
+  /* Finished items are faded with colour, never with opacity: every bit of their text stays at 4.5:1 or more (a faded row measured
+     3.1:1, a faded countdown 3.4:1). A ticked task: struck-through grey title, and a countdown that turns into the grey badge of "later".
+     A class that has ended: its times and its name in the grey of secondary text, and its dot (a picture, not text) pale; the
+     "Ended" badge says the rest. */
   .task.done .title, .task.checked .title { text-decoration: line-through; color: var(--tblr-secondary-color); }
-  .task.checked .cd { opacity: .7; }
+  .task.checked .badge.cd { --tone: var(--tblr-secondary); background-color: var(--tblr-secondary-lt) !important; }
   .task.checked .lock-note { display: none; }
-  .cls.past { opacity: .78; }
+  .cls.past .time-col .fw-bold, .cls.past .col.min-w-0 > .fw-medium { color: var(--tblr-secondary-color); }
+  .cls.past .status-dot { opacity: .45; }
   /* Big enough for a thumb: the label around the box is the tap target (the padding is cancelled by the margin) */
   .tick-hit { display: flex; margin: -.5rem; padding: .5rem; cursor: pointer; }
   .tick { width: 1.5rem; height: 1.5rem; border: 2px solid var(--tick-line); }   /* the box is the only control: 3:1 against the card */

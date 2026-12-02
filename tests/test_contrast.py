@@ -4,8 +4,12 @@ from the two numbers in the template, so nobody can lower the mix by accident. æ
 from __future__ import annotations
 
 import re
+from datetime import timedelta
 
 import pytest
+from browser import needs_cdn, needs_chrome, run_page
+from conftest import FakeCanvas, item, pt
+from test_dark_mode import FAKE_SCHEME
 
 from purrfessor.render import COLORS, HEX, TEMPLATE
 
@@ -106,13 +110,62 @@ def test_every_badge_colour_has_a_tone_rule():
 
 
 def test_finished_items_are_faded_with_colour_not_opacity():
-    """opacity .5 on a title was 2.6:1; the done title uses the secondary text colour (and keeps its strike-through)."""
+    """opacity .5 on a title was 2.6:1; the done title uses the secondary text colour (and keeps its strike-through). An ended class
+    (opacity .78: 3.1:1 for its times and room in light mode) and a ticked task's countdown (opacity .7: 3.4:1) were faded too: no rule
+    for a finished row makes anything translucent but the dot of a class, which is a picture and not text."""
     done = re.search(r"\.task\.done \.title, \.task\.checked \.title \{([^}]*)\}", CSS).group(1)
     assert "opacity" not in done and "var(--tblr-secondary-color)" in done and "line-through" in done
-    for opacity in re.findall(r"\.(?:cls\.past|task\.checked \.cd) \{ opacity: ([\d.]+)", CSS):
-        assert float(opacity) >= .7        # faded, but not below 3:1
+    faded = [sel.strip() for sel, body in re.findall(r"\n  ([^\n{}]*(?:\.cls\.past|\.task\.checked|\.task\.done)[^\n{}]*)\{([^}]*)\}", CSS) if "opacity" in body]
+    assert faded == [".cls.past .status-dot"], faded
+    assert re.search(r"\.task\.checked \.badge\.cd \{ --tone: var\(--tblr-secondary\); background-color: var\(--tblr-secondary-lt\) !important; \}", CSS)
+    assert re.search(r"\.cls\.past \.time-col \.fw-bold, \.cls\.past \.col\.min-w-0 > \.fw-medium \{ color: var\(--tblr-secondary-color\); \}", CSS)
 
 
+# Every text of a finished row against what is behind it, as Chrome draws it: the colour of the text (any CSS colour, read through a
+# canvas), the opacity of it and of every ancestor, and the backgrounds behind it, over the page's own.
+MEASURE = r"""(function () {
+  var cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  function rgba(css) { cx.canvas.width = cx.canvas.height = 1; cx.globalCompositeOperation = 'copy'; cx.fillStyle = '#000'; cx.fillStyle = css;
+    cx.fillRect(0, 0, 1, 1); var d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; }
+  function over(top, a, bot) { return top.map(function (v, i) { return v * a + bot[i] * (1 - a); }); }
+  function lum(c) { var s = c.map(function (v) { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * s[0] + .7152 * s[1] + .0722 * s[2]; }
+  function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+  var page = rgba(getComputedStyle(document.body).backgroundColor).slice(0, 3), out = [];
+  function measure(el) {
+    var chain = []; for (var e = el; e; e = e.parentElement) chain.unshift(e);
+    var bg = page.slice(), below = page.slice(), O = 1, faded = false;
+    chain.forEach(function (n) { var cs = getComputedStyle(n), o = parseFloat(cs.opacity), b = rgba(cs.backgroundColor); O *= o; faded = faded || o < 1;
+      if (b[3] > 0) { bg = over(b.slice(0, 3), b[3], bg); if (!faded) below = over(b.slice(0, 3), b[3], below); } });
+    var t = rgba(getComputedStyle(el).color), fg = over(t.slice(0, 3), t[3], bg);
+    return ratio(faded ? over(fg, O, below) : fg, faded ? over(bg, O, below) : bg);
+  }
+  [].forEach.call(document.querySelectorAll('.cls.past, .task.checked'), function (row) {
+    var w = document.createTreeWalker(row, NodeFilter.SHOW_TEXT), seen = [];
+    for (var n; (n = w.nextNode()); ) { var el = n.parentElement;
+      if (n.textContent.trim() && seen.indexOf(el) < 0) { seen.push(el); out.push({ row: row.classList.contains('cls') ? 'class' : 'task', text: n.textContent.trim().slice(0, 20), ratio: +measure(el).toFixed(2) }); } }
+  });
+  return { rows: document.querySelectorAll('.cls.past, .task.checked').length, theme: document.documentElement.dataset.bsTheme, texts: out };
+})()"""
+TICK_TWO = "[].slice.call(document.querySelectorAll('.tick'), 0, 2).forEach(function (b) { b.click(); });"
+
+
+@needs_chrome
+@needs_cdn
+@pytest.mark.parametrize("lang", ["zh", "en"])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_every_text_of_an_ended_class_and_of_a_ticked_task_reaches_4_5_in_the_real_page(build, tmp_path, scheme, lang):
+    """Measured in Chrome with Tabler's real CSS, as the page draws it, in both colour schemes: the times and the room of a class that has
+    ended (3.1:1 in light mode, 4.2:1 in dark before) and the countdown of a ticked task (3.4 and 4.1:1) are no longer under 4.5:1.
+    The tests above compute the badge colours; this one reads what is on the screen."""
+    now = pt("2026-10-09 12:00")                  # Friday: the 10:00-10:50 lecture of TEST 101 has ended
+    page = build(now, FakeCanvas(planner=[item(1, 1001, "Essay", now + timedelta(hours=20)), item(2, 1001, "Old lab", now - timedelta(days=2), missing=True),
+                                          item(3, 1002, "Quiz", now + timedelta(days=2))]), lang=lang)
+    init = FAKE_SCHEME.replace("__dark = false", f"__dark = {str(scheme == 'dark').lower()}")
+    got = run_page(page, tmp_path, now, MEASURE, steps=[(1200, TICK_TWO)], size=(390, 900), cdn=True, init=init)
+    assert got["theme"] == scheme and got["rows"] >= 3 and len(got["texts"]) >= 12, got       # the scan found the ended class and the two ticked tasks
+    assert {t["row"] for t in got["texts"]} == {"class", "task"}
+    low = [t for t in got["texts"] if t["ratio"] < 4.5]
+    assert not low, low
 def test_the_active_nav_pill_and_the_grey_nav_links_are_mixed_too():
     """The active pill was 3.2:1 in dark mode (Tabler's blue on its own wash); the others use the secondary text colour."""
     assert ".nav-sticky .nav-link.active { --tone: var(--tblr-blue); color: color-mix(in srgb, var(--tone) var(--tone-mix), var(--tone-ink)); }" in CSS
