@@ -280,6 +280,10 @@ def test_an_entry_has_a_tag_a_title_and_a_body_in_each_language_and_no_date_of_i
     (one_release(entries=[one_entry(zb="长" * 141)]), "body up to 140"),
     (one_release(entries=[one_entry(eb="x" * 261)]), "body up to 260"),
     (one_release(entries=[one_entry(et="Has 中文")]), "the en text has Chinese"),
+    (one_release(entries=[one_entry(eb="Hello，world")]), "the en text has Chinese"),                  # CJK punctuation: the English page may not have it either
+    (one_release(entries=[one_entry(eb="Hello\u3000world")]), "the en text has Chinese"),              # the ideographic space
+    (one_release(entries=[one_entry(et="Ｈello")]), "the en text has Chinese"),                       # a full-width letter
+    (one_release(entries=[one_entry(zt="，，，", zb="。。。")]), "the zh text has no Chinese"),           # punctuation is not a Chinese text
     (one_release(entries=[one_entry(zt="English only", zb="no Chinese")]), "the zh text has no Chinese"),
 ])
 def test_a_mistake_in_the_file_is_an_error_that_names_the_release_and_the_entry(tmp_path, text, why):
@@ -298,6 +302,14 @@ def test_a_mistake_in_an_entry_names_the_release_and_the_entry_it_is_in(tmp_path
     text = one_release('"0.5.0"') + one_release('"0.4.0"', entries=[one_entry(), one_entry(), bad])
     with pytest.raises(ValueError, match=rf"release 2 \(0\.4\.0\), entry 3: .*{why}"):
         changelog.load(write(tmp_path, text))
+
+
+def test_the_check_for_chinese_in_an_english_text_is_the_one_the_english_page_is_held_to():
+    """The rule of load() and the rule of tests/test_english.py are written twice: an English entry that passes the first must not turn the
+    page into one that fails the second. Every character of the basic plane, both ways."""
+    differ = [hex(cp) for cp in range(0x10000) if bool(changelog.CJK.search(chr(cp))) != bool(CJK.search(chr(cp)))]
+    assert not differ, differ[:10]
+    assert changelog.CJK.search("，") and changelog.CJK.search("\u3000") and changelog.CJK.search("Ｈ") and not changelog.CJK.search("Hello, world - é ü ñ")
 
 
 @pytest.mark.parametrize("a, b", [("0.10.0", "0.9.0"), ("0.9.1", "0.9.0"), ("1.0.0", "0.99.99"), ("0.0.10", "0.0.9"), ("10.0.0", "9.99.99")])

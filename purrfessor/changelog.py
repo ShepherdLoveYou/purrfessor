@@ -32,7 +32,10 @@ ORDER = {"new": 0, "": 0, "fix": 1, "tweak": 2, "infra": 3}   # in a list of a r
 VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", re.ASCII)       # ASCII: the page script reads digits with \d too
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 LIMITS = {"zh": (24, 140), "en": (56, 260)}        # (title, body) in characters: a row of the history is two lines
+# A Chinese text has ideographs (HAN); an English one has Chinese in no form (CJK): the ranges of the English page's own test
+# (tests/test_english.py): ideographs, CJK punctuation and the ideographic space (U+3000-303F), full-width forms (，Ｈ)
 HAN = re.compile(r"[一-鿿]")
+CJK = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uff00-\uffef]")
 RELEASE_KEYS = {"version", "date", "entry"}
 ENTRY_KEYS = {"tag", "zh", "en"}
 
@@ -107,8 +110,10 @@ def check_entry(item, where: str) -> Entry:
         title, body = part["title"].strip(), part["body"].strip()
         if len(title) > title_max or len(body) > body_max:
             raise ValueError(f"{where}: {lang} title up to {title_max} and body up to {body_max} characters")
-        if bool(HAN.search(title + body)) != (lang == "zh"):
-            raise ValueError(f"{where}: the {lang} text {'has no Chinese' if lang == 'zh' else 'has Chinese in it'}")
+        if lang == "zh" and not HAN.search(title + body):
+            raise ValueError(f"{where}: the zh text has no Chinese")
+        if lang == "en" and CJK.search(title + body):
+            raise ValueError(f"{where}: the en text has Chinese in it (CJK punctuation, the ideographic space and full-width forms too)")
         texts[lang] = (title, body)
     return Entry(tag, texts)
 
