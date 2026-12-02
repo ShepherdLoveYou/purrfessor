@@ -233,9 +233,9 @@ en = { title = "…", body = "…" }
   只有修正的一天用下一个修订号（0.5.0 → 0.5.1）。模板发版不需要打 git tag。
 - **The date / 日期.** It is the day the version goes live on the page (the deploy), not the day it was written. The newest release is the page's version, and a
   device is told about it for 14 days counted from this date: when shipping slips, change that one date (nothing else; no test has it written in) before you
-  push. A date later than tomorrow stops the deploy gate (a typo). A shipped release is history: leave its date and its entries alone.<br>
+  push. A date later than tomorrow stops the deploy gate (a typo). A shipped release is history: leave its date and its entries alone (a statement that turns out to be false is corrected against the code and the git log, not added to).<br>
   日期是这个版本在页面上线（部署）的那一天，不是写的那一天。最新的版本就是页面的版本，设备在这个日期之后的 14 天内会被告知；上线拖后了，推送之前改这一个日期
-  （只改它，没有测试把日期写死）。日期比明天还晚会让部署前的测试失败（多半是写错了）。已经上线的版本是历史：别动它的日期和条目。
+  （只改它，没有测试把日期写死）。日期比明天还晚会让部署前的测试失败（多半是写错了）。已经上线的版本是历史：别动它的日期和条目（写错了的说法对着代码和 git 记录改正，不要在后面补一条）。
 - **What to write / 写什么.** One entry for each change someone would notice, in plain words, zh and en both: a title of up to 24 (zh) / 56 (en) characters and a
   body up to 140 / 260, no private names. Write what changed on the page and its data, never the log itself (nothing about the strip, its version
   numbers or its format). `tests/test_changelog.py` checks the format, the order of versions and dates, both languages, the three version numbers, that a name in quotes

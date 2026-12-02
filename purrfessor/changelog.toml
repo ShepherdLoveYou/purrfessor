@@ -65,8 +65,8 @@ en = { title = "Work still open: the title keeps its line on a phone", body = "T
 
 [[release.entry]]
 tag = "tweak"
-zh = { title = "已结束的课、勾掉的任务不再变淡", body = "已结束的课以前整行变淡，勾掉的任务的倒计时也变淡，小字在浅色模式下只有约 3:1 的对比度（深色约 4:1）；现在改用灰色字，两种模式下都在 4.5:1 以上。" }
-en = { title = "Finished rows are no longer faded out", body = "An ended class was faded as a whole and a ticked task's countdown too, which left their small text at about 3:1 contrast in light mode (about 4:1 in dark). They now use grey text: 4.5:1 or more in both." }
+zh = { title = "已结束的课、勾掉的任务看得清了", body = "已结束的课以前整行变淡，勾掉的任务的倒计时也变淡，小字在浅色模式下只有约 3:1 的对比度（深色约 4:1）；现在改用灰色字，两种模式下都在 4.5:1 以上。" }
+en = { title = "Finished rows stay readable", body = "An ended class was faded as a whole and a ticked task's countdown too, which left their small text at about 3:1 contrast in light mode (about 4:1 in dark). They now use grey text: 4.5:1 or more in both." }
 
 [[release.entry]]
 tag = "tweak"
@@ -99,8 +99,13 @@ en = { title = "Big work with no due date is listed too", body = "Work worth man
 
 [[release.entry]]
 tag = "new"
-zh = { title = "出分了会提醒，有评语会标出来", body = "新出的成绩写在“和上次比”里：一个“出分了”标记，后面是课程、作业名和分数（如 144/150），一次出很多时只列最大的五项；老师留了评语的作业有“有评语”标记，点一下去 Canvas 看。" }
-en = { title = "New grades are announced, feedback is flagged", body = "New grades appear under \"Since last update\": a \"Graded\" badge, the course, the work and its score (such as 144/150); when many come at once the five biggest are listed. Work with a teacher's comment gets a \"Feedback\" badge that opens it in Canvas." }
+zh = { title = "新出的成绩会提醒", body = "新出的成绩写在“和上次比”里：一个“出分了”标记，后面是课程、作业名和分数（如 144/150），一次出很多时只列最大的五项。" }
+en = { title = "New grades are announced", body = "New grades appear under \"Since last update\": a \"Graded\" badge, the course, the work and its score (such as 144/150). When many come at once, the five biggest are listed." }
+
+[[release.entry]]
+tag = "new"
+zh = { title = "老师留了评语的作业会标出来", body = "老师留了评语的作业有“有评语”标记，点一下去 Canvas 看；有评语的已交作业在“最近已交”里留 14 天，以前是 3 天，评语通常过几天才到。" }
+en = { title = "Work with feedback is flagged", body = "Work with a teacher's comment gets a \"Feedback\" badge that opens it in Canvas. Finished work with feedback stays under \"Recently submitted\" for 14 days instead of 3, because comments usually arrive days later." }
 
 [[release.entry]]
 tag = "new"
@@ -109,8 +114,8 @@ en = { title = "Work you can still hand in late says until when", body = "Canvas
 
 [[release.entry]]
 tag = "new"
-zh = { title = "读屏和键盘更好用", body = "每个打勾框的名字里有任务、课程和截止时间，进度条有数值，每张卡片有标题；只有真的被截断的文字才能点开，键盘也能展开。" }
-en = { title = "Better for screen readers and keyboards", body = "Every tick box is named with its task, course and due time, progress bars have values and each card has a heading. Only text that is really cut off can be opened, and it opens from the keyboard too." }
+zh = { title = "读屏和键盘更好用", body = "每个打勾框的名字里有任务、课程和截止时间，进度条有数值，每张卡片有标题；只有真的被截断的文字才能点开，键盘也能展开；打勾框的边框更清楚，键盘选中时有一圈醒目的外框。" }
+en = { title = "Better for screen readers and keyboards", body = "Every tick box is named with its task, course and due time, progress bars have values and each card has a heading. Only text that is really cut off can be opened, and it opens from the keyboard too. Tick boxes have a clearer border and a visible focus ring." }
 
 [[release.entry]]
 tag = "fix"
@@ -134,13 +139,13 @@ en = { title = "The next-deadline countdown is coloured by urgency", body = "The
 
 [[release.entry]]
 tag = "tweak"
-zh = { title = "成绩卡：每门课一条进度条", body = "每门课有总成绩、得分率和一条得分率进度条，数字都保留一位小数；加分的进度条最多到 100%，总成绩不会进位成 100%；手机上每行一样高。" }
-en = { title = "Grades card: a bar for each course", body = "Each course has its total, its rate and a bar for the rate, all with one decimal. Extra credit stops at 100% in the bar, a total never rounds up to 100%, and on a phone every row is the same height." }
+zh = { title = "成绩卡：有成绩的课有进度条", body = "每门课有总成绩和得分率，数字都保留一位小数；有已批改作业的课，还有一条得分率进度条和得分。加分的进度条最多到 100%，总成绩不会进位成 100%；手机上一行比以前矮，最高约 107 像素。" }
+en = { title = "Grades card: a bar for graded courses", body = "Each course has its total and its rate to one decimal; a course with graded work also gets a bar for the rate and its points. Extra credit stops at 100% in the bar, a total never rounds up to 100%, and a phone row is shorter: about 107 px at most." }
 
 [[release.entry]]
 tag = "tweak"
-zh = { title = "逾期的作业写明日期和逾期多久", body = "逾期行写“10/5 周一 12:30”和“已逾期 53 天”，一眼分清是昨晚还是上个月；任务行去掉了多余的小点，长引用最多显示两行。" }
-en = { title = "Overdue rows give the date and how long ago", body = "An overdue row reads \"Mon 10/5 12:30\" and \"overdue 53 days\", so last night and last month look different. Task rows lost a stray dot, and a long quote shows two lines." }
+zh = { title = "逾期的作业写明日期和逾期多久", body = "逾期行写“10/5 周一 12:30”和“已逾期 53 天”，一眼分清是昨晚还是上个月；日期标题下面的行只写时间，不再重复日期；任务行去掉了多余的小点，长引用最多显示两行。" }
+en = { title = "Overdue rows give the date and how long ago", body = "An overdue row reads \"Mon 10/5 12:30\" and \"overdue 53 days\", so last night and last month look different. Under a day heading a row shows only the time. Task rows lost a stray dot, and a long quote shows two lines." }
 
 [[release.entry]]
 tag = "tweak"
@@ -151,11 +156,6 @@ en = { title = "Announcement previews show the message", body = "An announcement
 tag = "tweak"
 zh = { title = "小字在浅色、深色下都看得清", body = "彩色小字的对比度都在 4.5:1 以上；深色模式下日历用和卡片一样的底色、表情包调暗，页面和手机浏览器的顶栏会跟着手机的日夜模式实时切换。" }
 en = { title = "Small text reads clearly in light and dark", body = "Coloured small text now has at least 4.5:1 contrast. In dark mode the calendar uses the card's colours and the meme is dimmed, and the page and the browser's top bar follow your phone's day and night switch while it is open." }
-
-[[release.entry]]
-tag = "infra"
-zh = { title = "每门课的 Canvas 数据只读一次", body = "成绩、缺交和没有截止日期的作业原来各读一遍 Canvas，现在每门课只读一次，更新更快，对 Canvas 的请求也少了。" }
-en = { title = "Each course is read from Canvas once", body = "Grades, missing work and work with no due date each used to read Canvas separately. Each course is now read once and shared: faster updates and fewer requests to Canvas." }
 
 [[release]]
 version = "0.3.0"
@@ -211,13 +211,13 @@ en = { title = "What is due in the next two weeks", body = "Read from Canvas and
 
 [[release.entry]]
 tag = "new"
-zh = { title = "整个学期的课程表", body = "日历里有上课时间、教室和老师，数据来自学校的选课系统；每天最上面一行是当天的截止。" }
-en = { title = "A timetable for the whole term", body = "A calendar with class times, rooms and instructors read from the school's class schedule; the top row of each day shows what is due." }
+zh = { title = "整个学期的课程表", body = "日历里有这学期的每一节课，数据来自学校的选课系统；每天最上面一行是当天的截止。教室和老师写在“今天的课”里。" }
+en = { title = "A timetable for the whole term", body = "A calendar of every class meeting this term, read from the school's class schedule; the top row of each day shows what is due. Rooms and instructors are in \"Today's classes\"." }
 
 [[release.entry]]
 tag = "new"
-zh = { title = "公告，和公告里的截止日期", body = "最近的公告；公告里写到的截止（如“下周五前填问卷”）会自动变成待办；中文页面会把英文标题翻成中文。" }
-en = { title = "Announcements, and the deadlines in them", body = "Recent announcements. A deadline mentioned in one (\"survey due next Friday\") becomes a to-do." }
+zh = { title = "公告，和公告里的截止日期", body = "最近的公告；公告里写到的截止（如“下周五前填问卷”）会自动变成待办；中文页面会把作业和公告的英文标题翻成中文。" }
+en = { title = "Announcements, and the deadlines in them", body = "Recent announcements. A deadline mentioned in one (\"survey due next Friday\") becomes a to-do. On the Chinese page, English assignment and announcement titles are translated into Chinese." }
 
 [[release.entry]]
 tag = "new"
