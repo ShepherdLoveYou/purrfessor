@@ -404,7 +404,14 @@ def builtin_themes(notes: Notes) -> dict:
     return known
 
 
-BUILTIN_IDS = tuple(b.get("id") for b in read_blocks())
+def _builtin_ids() -> tuple:
+    try:
+        return tuple(b.get("id") for b in read_blocks())
+    except Exception:  # noqa: BLE001 - a damaged themes.toml must not fail the import: every command of the CLI imports this module
+        return ()
+
+
+BUILTIN_IDS = _builtin_ids()
 
 
 # ---------------------------------------------------------------- what goes into the page

@@ -668,3 +668,14 @@ def test_the_log_line_says_counts_only():
     assert look.log == "6 themes offered (2 yours), picker on"
     assert prep({"picker": False}).log == "4 themes offered (0 yours), picker off"
     assert "mine" not in look.log
+
+
+def test_a_damaged_themes_file_is_a_default_look_and_one_alert_not_a_failed_import_or_build(tmp_path, monkeypatch, capsys):
+    bad = tmp_path / "themes.toml"
+    bad.write_text("[[theme]\nid = ", encoding="utf-8")
+    monkeypatch.setattr(themes, "FILE", bad)
+    monkeypatch.setattr(themes, "read_blocks", lambda path=bad: themes.tomllib.loads(bad.read_text(encoding="utf-8")).get("theme", []))
+    assert themes._builtin_ids() == ()                          # what happens at import
+    look = prep({"custom": [MINE]})
+    assert look.css == look.script == "" and len(look.problems) == 1 and "default look" in look.problems[0]
+    assert "TOMLDecodeError" in capsys.readouterr().out
