@@ -169,6 +169,10 @@ WEEKDAYS = {"en": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
 MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 RELATIVE = {"en": {-1: "Yesterday", 0: "Today", 1: "Tomorrow"},
             "zh": {-1: "昨天", 0: "今天", 1: "明天", 2: "后天"}}
+# What a version brought, in the quiet line of the changelog ("3 new · 2 fixes"): (one, many) for each kind of entry.
+# 一个版本带来了什么（更新日志那一行里的“新增 3 · 修正 2”）：每种条目（单数，复数）。
+TALLY = {"en": {"new": ("{n} new", "{n} new"), "fix": ("{n} fix", "{n} fixes"), "tweak": ("{n} change", "{n} changes")},
+         "zh": {"new": ("新增 {n}", "新增 {n}"), "fix": ("修正 {n}", "修正 {n}"), "tweak": ("调整 {n}", "调整 {n}")}}
 
 # Text the browser script needs. 前端脚本用的文字。
 JS = {
@@ -226,6 +230,17 @@ class T:
         if self.lang == "zh":
             return f"{d.month}月{d.day}日 {self.weekday(d)}"
         return f"{d:%A}, {MONTHS_EN[d.month - 1]} {d.day}"
+
+    def full(self, d: date) -> str:
+        """2026年12月1日 · Dec 1, 2026: a day with its year, made from the tables here (no strftime, no locale)."""
+        if self.lang == "zh":
+            return f"{d.year}年{d.month}月{d.day}日"
+        return f"{MONTHS_EN[d.month - 1]} {d.day}, {d.year}"
+
+    def tally(self, counts: dict[str, int]) -> str:
+        """'3 new · 2 fixes' · '新增 3 · 修正 2': the kinds with something in them, in the order of TALLY."""
+        kinds = TALLY[self.lang]
+        return " · ".join(kinds[k][counts[k] != 1].format(n=counts[k]) for k in kinds if counts.get(k))
 
     def rel_day(self, day: date, today: date) -> str:
         return RELATIVE[self.lang].get((day - today).days, self.weekday(day))
