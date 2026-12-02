@@ -294,11 +294,13 @@ workflow leave out (your copy runs `pytest -m "not template"`; a plain `pytest` 
 除此之外什么都不用改：读 cron 行和这段注释的测试标了 `template`，你的部署闸门和你仓库的 Tests 工作流都不跑它们（你的仓库跑的是
 `pytest -m "not template"`；直接跑 `pytest` 会连模板自己的定时设置也检查，你改过时间就会失败）。
 
-**When something hiccups / 偶尔出错时.** Fetching the previous page and decrypting it are tried up to 3 times, and a deploy that GitHub
-refuses ("Deployment failed, try again later") is tried once more; a failed fetch fails the run, so a site is never published without its
-archive. Staticrypt and the keepalive action are pinned to exact versions.<br>
-取回上一份页面、解密它都最多试 3 次；GitHub 拒绝部署（"Deployment failed, try again later"）时再试一次；取回失败会让这次运行失败，所以不会发布一个没有历史归档的网站。
-Staticrypt 和 keepalive 动作都钉在确切的版本上。
+**When something hiccups / 偶尔出错时.** Fetching the previous page, and each of the three steps that run Staticrypt (decrypting the previous
+page, encrypting the new one, the check that it opens), are tried up to 3 times, and a deploy that GitHub refuses ("Deployment failed,
+try again later") is tried once more; a failed fetch fails the run, so a site is never published without its archive. A previous page that
+does not decrypt (the site password was changed) is said plainly in the log and the run goes on without the comparison. Staticrypt and the
+keepalive action are pinned to exact versions.<br>
+取回上一份页面、以及三个用到 Staticrypt 的步骤（解密上一份、加密新的一份、检查它能打开）都最多试 3 次；GitHub 拒绝部署（"Deployment failed, try again later"）时再试一次；取回失败会让这次运行失败，所以不会发布一个没有历史归档的网站。
+上一份页面解不开（改过网站口令）时日志里会明说，这次运行不做对比、照常继续。Staticrypt 和 keepalive 动作都钉在确切的版本上。
 
 ---
 
