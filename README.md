@@ -238,10 +238,10 @@ en = { title = "…", body = "…" }
   （只改它，没有测试把日期写死）。日期比明天还晚会让部署前的测试失败（多半是写错了）。已经上线的版本是历史：别动它的日期和条目。
 - **What to write / 写什么.** One entry for each change someone would notice, in plain words, zh and en both: a title of up to 24 (zh) / 56 (en) characters and a
   body up to 140 / 260, no private names. Write what changed on the page and its data, never the log itself (nothing about the strip, its version
-  numbers or its format). `tests/test_changelog.py` checks the format, the order of versions and dates, both languages, the three version numbers and
-  that English text has no Chinese. A build that cannot read the file only loses the strip.<br>
+  numbers or its format). `tests/test_changelog.py` checks the format, the order of versions and dates, both languages, the three version numbers, that a name in quotes
+  (a card, a badge) is text the page really has, and that English text has no Chinese. A build that cannot read the file only loses the strip.<br>
   每个别人会注意到的改动写一条，用平白的话，中英文都要：标题最多 24（中文）/ 56（英文）个字符，正文最多 140 / 260，不写私人名字。只写页面和数据的变化，
-  不写日志自己（不写这一行、版本号和格式）。`tests/test_changelog.py` 检查格式、版本和日期的顺序、两种语言、三处版本号一致，以及英文里没有汉字。
+  不写日志自己（不写这一行、版本号和格式）。`tests/test_changelog.py` 检查格式、版本和日期的顺序、两种语言、三处版本号一致、引号里的名字（卡片、标记）确实是页面上有的字，以及英文里没有汉字。
   文件读不出来时，页面只是没有这一条，其他照常。
 
 ---

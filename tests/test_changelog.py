@@ -26,7 +26,7 @@ import purrfessor
 from purrfessor import changelog
 from purrfessor import render as render_module
 from purrfessor.changelog import Entry, Release
-from purrfessor.i18n import STRINGS, T
+from purrfessor.i18n import JS, STRINGS, T
 from purrfessor.render import FRESH_SHOWN, HISTORY_SHOWN, WHATSNEW_DAYS, whatsnew_card
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -171,6 +171,55 @@ def test_no_entry_is_about_the_log_itself():
             for lang in ("zh", "en"):
                 text = (e.title(lang) + " " + e.body(lang)).lower()
                 assert not [w for w in forbidden if w in text], (r.version, e.title(lang))
+
+
+# Quotes in an entry that are not one string of i18n.py, and why. Every other quote is checked against the page's own words below.
+NOT_PAGE_TEXT = {
+    "数据更新于 11/27 15:11 PST · 3 小时前", "Data updated 11/27 15:11 PST · 3 hours ago",   # the header line, and the age the page script writes after it
+    "10/5 周一 12:30", "Mon 10/5 12:30",                      # a date as the page writes it (made by code)
+    "提交",                                                    # Canvas's own word for a submission
+    "下周五前填问卷", "survey due next Friday",                  # an example of an announcement
+}
+
+
+def page_strings(lang: str) -> list[str]:
+    """Every string of i18n.py (the page's, and the ones its script writes) in a language."""
+    flat = []
+    for table in (STRINGS[lang], JS[lang]):
+        for value in table.values():
+            flat += [value] if isinstance(value, str) else [v for v in value if isinstance(v, str)]
+    return flat
+
+
+def is_page_text(quote: str, strings: list[str]) -> bool:
+    """The quote is a whole string whose {placeholders} are something with a number in it ("Still open · 6d 20h" for "Still open · {t}", not
+    "Still open · until when"), or a piece of one in which a number may be any number ("please check" in "Read by AI, please check")."""
+    quote = re.sub(r"(?<![A-Za-z])N(?![A-Za-z])", "1", quote)                       # an entry writes N for "some number"
+    piece = r"\d+".join(re.escape(part) for part in re.split(r"\d+", quote))
+    return any(re.fullmatch(re.sub(r"\\\{\w+\\\}", r"(?=.*\\d).+", re.escape(t)), quote) or re.search(piece, re.sub(r"\{\w+\}", "0", t)) for t in strings)
+
+
+def test_a_quoted_label_in_an_entry_is_text_the_page_really_has():
+    """A zh entry once called a card "下一个截止" (the page says "最近的截止"), quoted a badge "还能交 · 到几点关闭" that does not exist and a
+    grade line the page does not write. Whatever an entry puts between quotes is a piece of the page's own text, or is listed above."""
+    strings = {lang: page_strings(lang) for lang in ("zh", "en")}
+    for r in changelog.load():
+        for e in r.entries:
+            for lang, quote in (("zh", r"“([^”]+)”"), ("en", r'"([^"]+)"')):
+                for q in re.findall(quote, e.title(lang) + " " + e.body(lang)):
+                    assert q in NOT_PAGE_TEXT or is_page_text(q, strings[lang]), (r.version, lang, q)
+
+
+@pytest.mark.parametrize("lang, quote", [("zh", "下一个截止"), ("zh", "还能交 · 到几点关闭"), ("en", "next deadline"), ("en", "Lab 5 graded: 144/150"),
+                                         ("zh", "第一周"), ("en", "Due today"), ("zh", "Lab 5 出分了：144/150"), ("en", "Still open · until when")])
+def test_the_quote_check_catches_a_label_the_page_does_not_have(lang, quote):
+    assert not is_page_text(quote, page_strings(lang))
+
+
+@pytest.mark.parametrize("lang, quote", [("zh", "最近的截止"), ("zh", "还能交 · 6天20小时"), ("en", "Still open · 6d 20h"), ("en", "Next deadline"),
+                                         ("zh", "出分了"), ("en", "Week 1"), ("en", "please check"), ("en", "No due date yet · 3")])
+def test_the_quote_check_accepts_the_page_s_own_words_with_any_number(lang, quote):
+    assert is_page_text(quote, page_strings(lang))
 
 
 def test_an_entry_has_a_tag_a_title_and_a_body_in_each_language_and_no_date_of_its_own(tmp_path):

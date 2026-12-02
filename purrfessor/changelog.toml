@@ -30,7 +30,7 @@ en = { title = "The header says when the data was read", body = "Under the heade
 
 [[release.entry]]
 tag = "fix"
-zh = { title = "出错时沿用上一次的好数据", body = "选课系统或 Canvas 读不到时，页面用上一次读到的课表、学期日期和待办，并在顶部写明是什么时候读的，不再变成“第 1 周”，也不会藏起最早的逾期作业。" }
+zh = { title = "出错时沿用上一次的好数据", body = "选课系统或 Canvas 读不到时，页面用上一次读到的课表、学期日期和待办，并在顶部写明是什么时候读的，不再变成“Week 1”，也不会藏起最早的逾期作业。" }
 en = { title = "A failed read falls back on the last good data", body = "When the class registry or Canvas cannot be read, the page uses the schedule, term dates and to-dos from the last good read and says when that was. It no longer shows \"Week 1\" or hides the oldest overdue work." }
 
 [[release.entry]]
@@ -50,8 +50,8 @@ en = { title = "A few numbers in grades and countdowns fixed", body = "Extra cre
 
 [[release.entry]]
 tag = "fix"
-zh = { title = "标题里有怪符号也不会弄坏页面", body = "作业或公告的标题里带着 < 之类的符号，以前有可能让整页的脚本停住；现在标题永远只是文字，不会被当成页面的一部分。" }
-en = { title = "An odd title can no longer break the page", body = "A task or announcement title with a symbol such as < in it could stop the page's script from running. A title is now only ever text, never part of the page." }
+zh = { title = "标题长得像页面代码也不会弄坏页面", body = "作业或公告的标题如果写成页面代码的样子（例如 <!--<script> 或 {{DATA}}），以前可能让整页的脚本停住，或把别的标题变成页面代码；现在标题永远只是文字。" }
+en = { title = "A title that looks like page code is only text", body = "A task or announcement title that looked like page code (for example <!--<script> or {{DATA}}) could stop the page's script, or turn other titles into page code. A title is now only ever text." }
 
 [[release.entry]]
 tag = "tweak"
@@ -65,8 +65,8 @@ en = { title = "Work still open: the title keeps its line on a phone", body = "T
 
 [[release.entry]]
 tag = "tweak"
-zh = { title = "已结束的课、勾掉的任务不再整行变淡", body = "以前这些行整行变淡，时间、教室和倒计时的字只有约 3:1 的对比度；现在改用灰色字，浅色和深色模式下都在 4.5:1 以上，更看得清。" }
-en = { title = "Finished rows are no longer faded out", body = "Ended classes and ticked tasks used to be faded as a whole, which left their times, rooms and countdowns at about 3:1 contrast. They now use grey text instead: 4.5:1 or more in light and dark." }
+zh = { title = "已结束的课、勾掉的任务不再变淡", body = "已结束的课以前整行变淡，勾掉的任务的倒计时也变淡，小字在浅色模式下只有约 3:1 的对比度（深色约 4:1）；现在改用灰色字，两种模式下都在 4.5:1 以上。" }
+en = { title = "Finished rows are no longer faded out", body = "An ended class was faded as a whole and a ticked task's countdown too, which left their small text at about 3:1 contrast in light mode (about 4:1 in dark). They now use grey text: 4.5:1 or more in both." }
 
 [[release.entry]]
 tag = "tweak"
@@ -75,18 +75,18 @@ en = { title = "Icons are part of the page", body = "The page used to download a
 
 [[release.entry]]
 tag = "tweak"
-zh = { title = "任务行之间的空隙小了一点", body = "页面用的样式库 Tabler 升级到 1.7.5，每个任务行上下各少了 4 像素，一屏能多看到一点；颜色、字和对比度不变。" }
-en = { title = "A little less space between task rows", body = "The page's style library, Tabler, is now 1.7.5: each task row has 4 px less above and below, so a screen shows a bit more. Colours, type and contrast are the same." }
+zh = { title = "任务行之间的空隙小了一点", body = "页面用的样式库 Tabler 升级到 1.7.5，每个任务行上下各少了 4 像素，一屏能多看到一点；日期标题行的颜色略有不同，其他颜色和字不变，所有文字仍在 4.5:1 以上。" }
+en = { title = "A little less space between task rows", body = "The page's style library, Tabler, is now 1.7.5: each task row has 4 px less above and below, so a screen shows a bit more. The heading rows are coloured slightly differently; other colours and type are the same, and all text keeps 4.5:1 contrast or more." }
 
 [[release.entry]]
 tag = "infra"
-zh = { title = "样式和日历不再依赖外面的服务器", body = "样式和日历文件放在页面自己的网站上，国内网络不稳定时不会卡住整页；日历文件没加载出来时，会用列表显示这一周的课和截止。" }
-en = { title = "Styles and calendar no longer wait for another server", body = "The style and calendar files now come from the page's own site, so a slow network cannot hold the whole page. If the calendar still fails to load, this week's classes and deadlines are shown as a list." }
+zh = { title = "样式和日历不再依赖别的网站", body = "页面的样式和日历以前要从别的网站下载，那个网站慢或打不开时整页会卡住；现在它们放在页面自己的网站上。日历还是没加载出来时，会用列表显示这一周的课和截止。" }
+en = { title = "Styles and calendar no longer wait for another site", body = "The page's look and calendar used to be downloaded from another website, and a slow or blocked one could hold up the whole page. They now come from the page's own site. If the calendar still fails to load, this week's classes and deadlines are listed." }
 
 [[release.entry]]
 tag = "infra"
-zh = { title = "自动更新更稳了", body = "取回上一份页面、解密它失败时会自动重试，口令改了会明说；定时任务避开整点；加密工具的版本固定；依赖外部网络的测试不再挡住部署。" }
-en = { title = "More reliable automatic updates", body = "Fetching and decrypting the previous page is tried again after a hiccup, and a changed password is said out loud. Scheduled runs avoid the busy round minutes, the encryption tool is pinned, and tests that need an outside network no longer block a deploy." }
+zh = { title = "自动更新更稳了", body = "更新时遇到网络小故障会自动重试，不会发布一个没有每日快照的页面；站点口令改了会明确提示；更新改在不那么忙的几分钟开始，GitHub 不容易拖晚。" }
+en = { title = "More reliable automatic updates", body = "An update that hits a network hiccup now tries again, instead of publishing a page without the daily snapshots, and a changed site password is reported clearly. Updates also start at quieter minutes, when GitHub is less likely to run them late." }
 
 [[release]]
 version = "0.4.0"
@@ -99,13 +99,13 @@ en = { title = "Big work with no due date is listed too", body = "Work worth man
 
 [[release.entry]]
 tag = "new"
-zh = { title = "出分了会提醒，有评语会标出来", body = "新出的成绩写在“和上次比”里（例如 Lab 5 出分了：144/150），一次出很多时只列最大的五项；老师留了评语的作业有“有评语”标记，点一下去 Canvas 看。" }
-en = { title = "New grades are announced, feedback is flagged", body = "New grades appear under \"Since last update\" (\"Lab 5 graded: 144/150\"); when many come at once the five biggest are listed. Work with a teacher's comment gets a \"Feedback\" badge that opens it in Canvas." }
+zh = { title = "出分了会提醒，有评语会标出来", body = "新出的成绩写在“和上次比”里：一个“出分了”标记，后面是课程、作业名和分数（如 144/150），一次出很多时只列最大的五项；老师留了评语的作业有“有评语”标记，点一下去 Canvas 看。" }
+en = { title = "New grades are announced, feedback is flagged", body = "New grades appear under \"Since last update\": a \"Graded\" badge, the course, the work and its score (such as 144/150); when many come at once the five biggest are listed. Work with a teacher's comment gets a \"Feedback\" badge that opens it in Canvas." }
 
 [[release.entry]]
 tag = "new"
-zh = { title = "过了截止时间还能交的，写明几点关闭", body = "有些作业过了截止时间 Canvas 仍然收，待办里会写“还能交 · 到几点关闭”（晚交可能扣分）。" }
-en = { title = "Work you can still hand in late says until when", body = "Canvas still takes some work after its due time. The to-do list now says \"Still open\" and until when it closes (late work may lose points)." }
+zh = { title = "过了截止时间还能交的，写明到什么时候", body = "有些作业过了截止时间 Canvas 仍然收：待办里有“还能交 · 6天20小时”这样的标记，说明离关闭还有多久，下面一行写明到几号几点关闭（晚交可能扣分）。" }
+en = { title = "Work you can still hand in late says until when", body = "Canvas still takes some work after its due time. The to-do list shows a badge such as \"Still open · 6d 20h\" for how long is left, and a line under it says until when it closes (late work may lose points)." }
 
 [[release.entry]]
 tag = "new"
@@ -129,8 +129,8 @@ en = { title = "The calendar shows the weekend when something is on", body = "Th
 
 [[release.entry]]
 tag = "tweak"
-zh = { title = "下一个截止的倒计时按紧急程度变色", body = "“下一个截止”卡片上的数字不再跟着课程变色：不到 1 天是红色，不到 3 天是橙色，再往后是普通文字色；课程的颜色还在卡片边上的色条上。" }
-en = { title = "The next-deadline countdown is coloured by urgency", body = "The big number on the \"next deadline\" card no longer takes its course's colour: red under a day, orange under three days, plain text after that. The course colour stays on the bar at the card's edge." }
+zh = { title = "“最近的截止”的倒计时按紧急程度变色", body = "“最近的截止”卡片上的数字不再跟着课程变色：不到 1 天是红色，不到 3 天是橙色，再往后是普通文字色；课程的颜色还在卡片边上的色条上。" }
+en = { title = "The next-deadline countdown is coloured by urgency", body = "The big number on the \"Next deadline\" card no longer takes its course's colour: red under a day, orange under three days, plain text after that. The course colour stays on the bar at the card's edge." }
 
 [[release.entry]]
 tag = "tweak"
@@ -164,7 +164,7 @@ date = "2026-11-23"
 [[release.entry]]
 tag = "new"
 zh = { title = "三个计数会跟着打勾变化", body = "“今天截止”“3 天内截止”“逾期未交”不再把你打过勾的算进去，打勾时数字当场更新；历史快照页保留生成当时的数字。" }
-en = { title = "The counters follow your ticks", body = "\"Due today\", \"Due in 3 days\" and \"Overdue\" skip what you ticked and update the moment you tick. Snapshot pages keep the numbers they were built with." }
+en = { title = "The counters follow your ticks", body = "The three counters (due today, due in 3 days, overdue) skip what you ticked and update the moment you tick. Snapshot pages keep the numbers they were built with." }
 
 [[release.entry]]
 tag = "fix"
@@ -183,8 +183,8 @@ en = { title = "To-do now sits above today's classes", body = "What is due is wh
 
 [[release.entry]]
 tag = "infra"
-zh = { title = "自动更新更稳了", body = "GitHub 偶尔会在最后一步“部署”时报错，那一次更新就没发布出来。现在会先等产物就绪，失败后自动再试一次。" }
-en = { title = "More reliable automatic updates", body = "GitHub sometimes fails at the last step, the deploy, and that update never goes live. The workflow now waits until the build is listed and retries the deploy once." }
+zh = { title = "自动更新更稳了", body = "GitHub 偶尔会在发布的最后一步出错，那一次更新就没上线。现在会先等文件准备好，失败后自动再试一次。" }
+en = { title = "More reliable automatic updates", body = "GitHub sometimes failed at the very last step of publishing, and that update never went live. An update now waits until its files are ready and tries once more if that step fails." }
 
 [[release]]
 version = "0.2.0"
@@ -201,7 +201,7 @@ date = "2026-09-29"
 
 [[release.entry]]
 tag = "new"
-zh = { title = "今天的课和实时倒计时", body = "今天和明天的课；离下一节课、下一个截止还有多久，倒计时实时跳动，不用刷新。" }
+zh = { title = "今天的课和实时倒计时", body = "今天和明天的课；离下一节课、最近的截止还有多久，倒计时实时跳动，不用刷新。" }
 en = { title = "Today's classes and live countdowns", body = "Today's and tomorrow's classes, and how long until the next class and the next deadline, counted live: no refresh needed." }
 
 [[release.entry]]
