@@ -11,6 +11,7 @@ import urllib.parse
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from . import themes
 from .i18n import JS, T
 from .changelog import Release
 from .icons import ICONS
@@ -502,8 +503,9 @@ def freshness(now: datetime, state: dict | None, tz, t: T) -> str:
 def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: list[Task], announcements: list[dict],
            warnings: list[str], ai_model: str = "", brief=None, changes=None, state=None, archive=(),
            archive_base: str = "archive/", grades=(), undated=(), home_url: str = "", from_banner: bool = True,
-           vendor_base: str = "", changelog=()) -> str:
+           vendor_base: str = "", changelog=(), look=None) -> str:
     t, tz, today = T(S.language), S.tz, now.date()
+    look = look if look is not None else themes.prepare(S, t)         # a caller that has not read the theme settings gets them read here (the alerts are dropped)
     holidays = {str(h) for h in S.term.get("holidays", [])}
     colors = course_colors([c["course"] for c in classes + online] + [x.course for x in tasks]
                            + [u["course"] for u in undated])
@@ -522,7 +524,7 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
 
     logo = urllib.parse.quote(LOGO.read_text(encoding="utf-8")) if LOGO.exists() else ""
     p = [f'<div class="page-header"><div class="row g-2 align-items-center">'
-         f'<div class="col-auto"><img class="brand-logo" src="data:image/svg+xml,{logo}" alt="" width="52" height="52"></div>'
+         f'<div class="col-auto"><img class="brand-logo" src="data:image/svg+xml,{logo}" alt="" width="52" height="52">{look.logos_html}</div>'
          f'<div class="col">'
          f'<div class="page-pretitle" id="greet">&nbsp;</div><h1 class="page-title">{esc(t("title", name=S.name))}</h1>'
          f'<div class="text-secondary mt-1">{esc(t.long(today))} · {esc(S.term.get("name", ""))} · {esc(S.school)}</div></div>'
@@ -630,6 +632,8 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
     if archive:
         snaps = " · ".join(f'<a href="{esc(archive_base)}{d}.html">{int(d[5:7])}/{int(d[8:10])}</a>' for d in archive[:14])
         p.append(f'<div class="text-center small mt-4">{icon("history")} {t("history")} {snaps}</div>')
+    if look.picker_html:
+        p.append(look.picker_html)               # a quiet row above the footer: the theme of the page, chosen on this device
     foot = [t("footer_updated", when=t.stamp(now)), t("footer_auto"), t("footer_live")]       # the same stamp as under the header
     if ai_model:
         foot.append(t("footer_ai", model=ai_model))
@@ -658,4 +662,4 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
     blob = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")     # no "<" at all: "</script>" or "<!--<script>" in a title cannot end the block or confuse it
     return fill(template, {"LANG": t("html_lang"), "FAVICON": logo, "TITLE": esc(t("page_title", name=S.name)),
                            "ASSETS": head_tags(t("fc_locale"), vendor_base), "SNAP_LATEST": esc(t("snapshot_latest")),
-                           "BODY": "\n".join(p), "DATA": blob})
+                           "BODY": "\n".join(p), "DATA": blob, "LOOK": themes.head(look)})

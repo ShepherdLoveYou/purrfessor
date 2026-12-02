@@ -19,6 +19,7 @@ Every colour from the config is re-validated before it reaches CSS or the script
 """
 from __future__ import annotations
 
+import html
 import json
 import re
 import tomllib
@@ -41,8 +42,9 @@ NAME_MAX = 24
 LOGO_BOX = 52                              # the header's logo is 52 x 52
 
 # What Tabler draws when a mode has no colour of its own (a theme that sets only the light mode keeps Tabler's dark one; one that sets
-# some of the four gets these for the rest). tests/test_theme_page.py reads what Chrome draws and compares.
-TABLER = {"light": {"page": "#fafafa", "card": "#fefeff", "text": "#262626", "accent": "#066fd1"},
+# some of the four gets these for the rest). They are Tabler 1.7.5's oklch values as sRGB (the light card is white, the light text its
+# gray-700); tests/test_theme_page.py reads what Chrome computes and compares, so an upgrade that moves one shows up there.
+TABLER = {"light": {"page": "#fafafa", "card": "#ffffff", "text": "#404040", "accent": "#066fd1"},
           "dark": {"page": "#171717", "card": "#262626", "text": "#e5e5e5", "accent": "#066fd1"}}
 INK = {"light": "#000000", "dark": "#ffffff"}          # the page's --tone-ink: the labels are mixed toward it
 # Copies of the page's own tables, so that the audit runs where the theme is read (render.py imports this module, and so cannot be
@@ -302,6 +304,7 @@ class Notes:
     t: T
     lines: list = field(default_factory=list)
     shape: bool = False
+    shape_key: str = "warn_theme_shape"            # the text for "wrong kind of value" (the picture card has its own)
 
     def add(self, message: str, /, **params) -> None:
         self.lines.append(self.t(message, **params))
@@ -309,7 +312,7 @@ class Notes:
     def wrong_shape(self) -> None:
         if not self.shape:
             self.shape = True
-            self.add("warn_theme_shape")
+            self.add(self.shape_key)
 
     def keys(self, table: dict, allowed, where: str) -> None:
         bad = [k for k in table if k not in allowed]
@@ -442,7 +445,7 @@ ROUTING = (':root[data-palette] .text-primary{color:var(--primary-ink) !importan
 
 PICKER_CSS = """.look{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.25rem .5rem}
 .look[hidden]{display:none}
-.look-opt{position:relative;display:inline-flex;align-items:center;gap:.375rem;min-width:2.75rem;min-height:2.75rem;padding:0 .5rem;cursor:pointer}
+.look-opt{position:relative;display:inline-flex;align-items:center;gap:.5rem;min-width:2.75rem;min-height:2.75rem;padding:0 .5rem;cursor:pointer}
 .look-opt input{position:absolute;width:1px;height:1px;opacity:0;margin:0}
 .look-sw{--sw1:var(--l1);--sw2:var(--l2);flex:none;width:1.5rem;height:1.5rem;border-radius:50%;border:1px solid var(--tblr-border-color);background:linear-gradient(135deg,var(--sw1) 50%,var(--sw2) 50%)}
 :root[data-bs-theme="dark"] .look-sw{--sw1:var(--d1);--sw2:var(--d2)}
@@ -525,7 +528,6 @@ def picker_markup(offered: list, default: str, t: T) -> str:
 
 
 def html_escape(s) -> str:
-    import html
     return html.escape(str(s), quote=True)
 
 

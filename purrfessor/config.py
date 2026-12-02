@@ -34,6 +34,12 @@ class Settings:
     features: dict = field(default_factory=dict)
     site: dict = field(default_factory=dict)           # [site] path / home: where the page is published
     warnings: list = field(default_factory=list)       # i18n keys
+    # [theme] and [picture_card], exactly as the file has them: load() is called by ci-env, build, lock-args and snapshot, so it checks
+    # nothing about them (a raise here would fail a deploy step); themes.prepare() and picture_card.prepare() read them and cannot raise.
+    # [theme] 和 [picture_card] 原样存放：load() 被好几个部署步骤调用，不能在这里报错；读取和检查交给 prepare()，它不会抛异常。
+    theme: object = None
+    picture_card: object = None
+    base: Path = field(default_factory=Path.cwd)       # the folder of the config file: a relative picture path starts here
 
     @property
     def translate(self) -> bool:
@@ -109,4 +115,7 @@ def load(path: str | Path | None) -> Settings:
                   **cfg.get("features", {})},
         site=cfg.get("site", {}),
         warnings=warnings,
+        theme=cfg.get("theme"),
+        picture_card=cfg.get("picture_card"),
+        base=Path(path).resolve().parent if path and Path(path).exists() else Path.cwd(),
     )

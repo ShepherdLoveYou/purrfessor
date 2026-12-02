@@ -326,7 +326,7 @@ def test_a_mode_with_no_colour_at_all_gets_no_rule_and_keeps_tablers_own_look():
 def test_a_mode_with_some_colours_is_completed_with_tablers_own():
     look, _ = prep_ids({"id": "bit", "light": {"accent": "#17703f"}}, offer=["bit"])
     rule = re.search(r'\[data-palette="bit"\]:not\(\[data-bs-theme="dark"\]\)\{([^}]*)\}', look.css).group(1)
-    assert "--tblr-body-bg:#fafafa" in rule and "--tblr-bg-surface:#fefeff" in rule and "--tblr-body-color:#262626" in rule
+    assert "--tblr-body-bg:#fafafa" in rule and "--tblr-bg-surface:#ffffff" in rule and "--tblr-body-color:#404040" in rule
     assert "--tblr-primary:#17703f" in rule
 
 

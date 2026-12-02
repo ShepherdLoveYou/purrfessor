@@ -16,7 +16,7 @@ from purrfessor.render import TEMPLATE, fill
 
 NOW = pt("2026-10-01 08:00")
 HOSTILE = '<img src=x onerror=alert(document.domain)>'
-NAMES = ["DATA", "BODY", "TITLE", "ASSETS", "LANG", "FAVICON", "SNAP_LATEST", "icon:history"]
+NAMES = ["DATA", "BODY", "TITLE", "ASSETS", "LANG", "FAVICON", "SNAP_LATEST", "LOOK", "icon:history"]
 
 
 class Live(HTMLParser):
