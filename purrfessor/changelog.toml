@@ -24,7 +24,7 @@ en = { title = "A little less space between task rows", body = "The page's style
 
 [[entry]]
 id = "2026-12-01.04"
-tag = "fix"
+tag = "infra"
 zh = { title = "样式和日历不再依赖外面的服务器", body = "样式和日历文件放在页面自己的网站上，国内网络不稳定时不会卡住整页；日历文件没加载出来时，会用列表显示这一周的课和截止。" }
 en = { title = "Styles and calendar no longer wait for another server", body = "The style and calendar files now come from the page's own site, so a slow network cannot hold the whole page. If the calendar still fails to load, this week's classes and deadlines are shown as a list." }
 
@@ -45,6 +45,12 @@ id = "2026-12-01.01"
 tag = "infra"
 zh = { title = "自动更新更稳了", body = "取回上一份页面、解密它失败时会自动重试；定时任务避开整点；加密工具的版本固定；依赖外部网络的测试不再挡住部署。" }
 en = { title = "More reliable automatic updates", body = "Fetching and decrypting the previous page is tried again after a hiccup, scheduled runs avoid the busy round minutes, the encryption tool's version is pinned, and tests that need an outside network no longer block a deploy." }
+
+[[entry]]
+id = "2026-11-27.15"
+tag = "tweak"
+zh = { title = "下一个截止的倒计时按紧急程度变色", body = "“下一个截止”卡片上的数字不再跟着课程变色：不到 1 天是红色，不到 3 天是橙色，再往后是普通文字色；课程的颜色还在卡片边上的色条上。" }
+en = { title = "The next-deadline countdown is coloured by urgency", body = "The big number on the \"next deadline\" card no longer takes its course's colour: red under a day, orange under three days, plain text after that. The course colour stays on the bar at the card's edge." }
 
 [[entry]]
 id = "2026-11-27.14"

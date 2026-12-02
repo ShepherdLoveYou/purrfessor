@@ -213,6 +213,14 @@ languages and that the English text has no Chinese in it. A build that cannot re
 标题最多 24（中文）/ 56（英文）个字符，正文最多 140 / 260；`tests/test_changelog.py` 检查格式、顺序、两种语言，以及英文里没有汉字。
 文件读不出来时，页面只是没有这一条，其他照常。
 
+The date in the id is the day the change is made, and a device is told about an entry for 14 days counted from that day. A change that
+reaches a copy later than that (a push that slipped, a merge that waited) would never show there as new: before you push it, change the
+date in its id to the day it ships (the ids still go down the file). Dates in the future are fine up to tomorrow; the test that checks
+them uses the real clock.<br>
+id 里的日期是改动完成的那一天，设备在这一天之后的 14 天内会被告知这一条。改动到达某个副本时如果已经晚于这个期限（推送拖了、合并等了很久），
+它在那里就永远不会显示为“新”：推送之前，把 id 里的日期改成它真正上线的那一天（id 仍然要从上往下递减）。日期最多可以比今天晚一天；
+检查这一点的测试用的是真实的时钟。
+
 ---
 
 ## 🔒 Privacy and cost / 隐私与费用
