@@ -21,16 +21,32 @@ CHROME = next((p for p in ["/Applications/Google Chrome.app/Contents/MacOS/Googl
                if p and shutil.os.path.exists(p)), None)
 
 
-def render_dom(html: str, tmp_path, name: str = "p.html") -> str:
+def _text(out) -> str:
+    return out.decode(errors="replace") if isinstance(out, bytes) else (out or "")
+
+
+def render_dom(html: str, tmp_path, name: str = "p.html", timeout: int = 40, tries: int = 2) -> str:
+    """The page's DOM after Chrome ran it. A Chrome that gave nothing back (it stalled on a loaded machine and was killed at `timeout`,
+    or quit at once) is started once more, on a profile of its own (the killed one may still hold its lock): a stall costs a retry, not a
+    test, and these tests are the deploy's gate. Still nothing: the error says what Chrome printed.
+    Chrome 在负载高的机器上偶尔卡住：没有输出就换一个新的用户目录再试一次；还是没有，就把 Chrome 的错误输出写进失败信息。"""
     f = tmp_path / name
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(html, encoding="utf-8")
-    cmd = [CHROME, "--headless=new", "--disable-gpu", f"--user-data-dir={tmp_path / 'ud'}",
-           "--virtual-time-budget=4000", "--dump-dom", f.as_uri()]
-    try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=40).stdout
-    except subprocess.TimeoutExpired as e:   # a per-second timer can keep Chrome alive after it dumped the DOM
-        return (e.output or b"").decode() if isinstance(e.output, bytes) else (e.output or "")
+    err = ""
+    for attempt in range(tries):
+        profile = "ud" if attempt == 0 else f"ud-retry{attempt}"       # the first is the one a test may come back to (its localStorage)
+        cmd = [CHROME, "--headless=new", "--disable-gpu", f"--user-data-dir={tmp_path / profile}",
+               "--virtual-time-budget=4000", "--dump-dom", f.as_uri()]
+        try:
+            done = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+            dom, err = done.stdout, done.stderr
+        except subprocess.TimeoutExpired as e:   # a per-second timer can keep Chrome alive after it dumped the DOM
+            dom, err = _text(e.output), _text(e.stderr)
+        if dom.strip():
+            return dom
+    said = err.strip()[-600:] or "(nothing)"
+    raise RuntimeError(f"Chrome gave no page in {tries} tries (killed after {timeout} s each). What it printed last: {said}")
 
 
 needs_chrome = pytest.mark.skipif(CHROME is None, reason="no Chrome")
