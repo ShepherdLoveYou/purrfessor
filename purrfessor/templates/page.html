@@ -225,20 +225,27 @@
 // What is new on this page? Three pure functions, with no page and no storage in them (tests/test_changelog.py runs them on a table
 // of cases). releases: [{version, date, tags}], newest first: the version ("0.4.0"), the day it went live ("YYYY-MM-DD") and the tag of
 // each of its entries ("" = untagged); seen: the version this device stored (any string, or null); built: the day the page was
-// built, "YYYY-MM-DD"; days: how long after its day a version can still be new.
+// built, "YYYY-MM-DD"; days: how long after its day a version can still be new; older: the versions the history is too short to list.
 // A version is new when it has an entry that is not "infra" (behind the scenes), went live within the window, and is newer than `seen`.
-// The answer is the newest such version and how many earlier ones this device has not seen either. A `seen` that is not a version (an old
-// id, junk, nothing, a store the browser would not open) counts as nothing seen: the window decides. Versions compare by number,
-// component by component: 0.10.0 is newer than 0.9.0.
+// The answer is the newest such version and how many earlier versions this device has not seen either: every version between `seen` and
+// it, whatever its age or its entries (the history lists them), and the ones in `older`. A `seen` that is not a version (an old id, junk,
+// nothing, a store the browser would not open) counts as nothing seen: the window decides, for the versions to tell about and to count.
+// Versions compare by number, component by component: 0.10.0 is newer than 0.9.0.
 function wnParse(v) { var m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v || ""); return m ? [+m[1], +m[2], +m[3]] : null; }
 function wnNewer(a, b) { for (var i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i]; return false; }
-function whatsNew(releases, seen, built, days) {
+function whatsNew(releases, seen, built, days, older) {
   var was = wnParse(seen), from = new Date(Date.parse(built + "T00:00:00Z") - days * 864e5).toISOString().slice(0, 10);
-  var open = releases.filter(function (r) {
+  var missed = releases.filter(function (r) {
     var v = wnParse(r.version);
-    return v && r.date >= from && r.tags.some(function (t) { return t !== "infra"; }) && (!was || wnNewer(v, was));
+    return v && (was ? wnNewer(v, was) : r.date >= from);
   });
-  return { release: open[0] || null, earlier: Math.max(open.length - 1, 0) };
+  var told = missed.filter(function (r) { return r.date >= from && r.tags.some(function (t) { return t !== "infra"; }); })[0];
+  if (!told) return { release: null, earlier: 0 };
+  var top = wnParse(told.version);
+  function before(v) { return v && wnNewer(top, v); }
+  var n = missed.filter(function (r) { return before(wnParse(r.version)); }).length;
+  if (was) n += (older || []).filter(function (x) { var v = wnParse(x); return before(v) && wnNewer(v, was); }).length;
+  return { release: told, earlier: n };
 }
 // The version "Got it" stores: the page's newest. null when the stored one is already that or a newer one (an older page, a snapshot):
 // the stored version never goes down.
@@ -313,7 +320,8 @@ function whatsNewAck(seen, latest) {
       var rels = [].map.call(box.querySelectorAll(".wn-rel"), function (r) {
             return { version: r.dataset.version, date: r.dataset.date, el: r,
                      tags: [].map.call(r.querySelectorAll(".wn-row"), function (x) { return x.dataset.tag; }) }; }),
-          news = whatsNew(rels, get(SEEN), box.dataset.built, +box.dataset.window), panel = box.querySelector(".wn-fresh");
+          news = whatsNew(rels, get(SEEN), box.dataset.built, +box.dataset.window, (box.dataset.older || "").split(" ")),
+          panel = box.querySelector(".wn-fresh");
       if (!news.release) return;
       var rows = [].slice.call(news.release.el.querySelectorAll(".wn-row")), list = panel.querySelector(".wn-list"),
           shown = Math.min(rows.length, +box.dataset.shown), rest = rows.length - shown, hist = box.querySelector(".wn-hist");

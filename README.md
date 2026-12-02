@@ -192,13 +192,15 @@ Canvas 数据（那是"和上次比"）。
 
 **What a device is told / 设备会被告知什么.** When this device has not seen the newest version, and that version went live within the last 14 days
 (counted from the day the page was built), a *NEW* panel shows above the line with its version and date, what it added (new first, at most three,
-"+N more") and, if the device missed several versions, how many earlier ones it has not seen. **Got it** folds it away. "Got it" stores the
+"+N more") and, if the device missed several versions, how many earlier ones it has not seen (every version between the one it stored and the one
+told about, whatever its age or its entries; with nothing valid stored, the versions inside the 14 days). **Got it** folds it away. "Got it" stores the
 page's version in this browser (`purrfessor-whatsnew-seen`, compared by number, so 0.10.0 is newer than 0.9.0, and never a smaller one than the one
 already stored). A stored value that is not a version (junk, empty, the id of the first format of this file) counts as nothing seen; with the
 browser's storage blocked the 14-day window decides. A version of only "behind the scenes" entries never makes the page say *new*. A snapshot page keeps
 the log of its own day and reads and stores nothing. Turn it off with `whatsnew = false`.<br>
 这台设备没看过最新版本、而且这个版本是在页面生成日之前 14 天内上线的，就会在这一行上面展开一个标着"新"的面板：版本号和日期、这一版加了什么
-（新功能在前，最多三条，"还有 N 项"）；如果设备错过了好几个版本，还会说更早的有几个没看过。点**知道了**收起来，浏览器里会记下页面的版本号
+（新功能在前，最多三条，"还有 N 项"）；如果设备错过了好几个版本，还会说更早的有几个没看过（存的版本和被告知的版本之间的每一个版本，不管多久以前、有什么条目；
+没有存过有效的版本号时，数 14 天内的版本）。点**知道了**收起来，浏览器里会记下页面的版本号
 （`purrfessor-whatsnew-seen`，按数字比较，所以 0.10.0 比 0.9.0 新，而且不会存比已存的更小的）。存的值不是版本号（乱码、空、或这个文件旧格式里的
 id）就当没看过；浏览器不让存数据时，由 14 天的窗口决定。只有"幕后"条目的版本不会让页面写"新"。历史快照保留它那一天的日志，不读也不存任何东西。
 想关掉就设 `whatsnew = false`。

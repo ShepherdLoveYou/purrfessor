@@ -596,26 +596,26 @@ B = "2026-12-01"
 RELEASES = json.dumps([{"version": r.version, "date": r.date.isoformat(), "tags": [e.tag for e in r.entries]} for r in LOG])
 
 NEW_CASES = [
-    ("nothing stored", "null", "0.12.0", 2),
+    ("nothing stored: the window decides, and counts 0.11.0, 0.10.0 (nothing to see, but a version) and 0.9.0", "null", "0.12.0", 3),
     ("the page's version", '"0.12.0"', None, 0),
     ("a version newer than the page (an old page, a snapshot)", '"0.13.0"', None, 0),
     ("a much newer one", '"1.0.0"', None, 0),
     ("the one before: only the newest is new", '"0.11.0"', "0.12.0", 0),
     ("0.10.0: numbers, not text (as text 0.9.0 is above 0.12.0)", '"0.10.0"', "0.12.0", 1),
-    ("0.9.0 seen: 0.11.0 and 0.12.0 are not", '"0.9.0"', "0.12.0", 1),
-    ("0.2.0 seen: all of the window is not", '"0.2.0"', "0.12.0", 2),
-    ("an old id of the first changelog", '"2026-12-01.02"', "0.12.0", 2),
-    ("garbage: yes", '"yes"', "0.12.0", 2),
-    ("garbage: empty", '""', "0.12.0", 2),
-    ("garbage: two numbers", '"0.12"', "0.12.0", 2),
-    ("garbage: a v in front", '"v0.12.0"', "0.12.0", 2),
-    ("garbage: a space after", '"0.12.0 "', "0.12.0", 2),
-    ("garbage: a newline after", '"0.12.0\\n"', "0.12.0", 2),
-    ("garbage: four numbers", '"0.12.0.1"', "0.12.0", 2),
-    ("garbage: a date", '"2026-12-01"', "0.12.0", 2),
-    ("garbage: a number", '"20261201"', "0.12.0", 2),
-    ("garbage: letters", '"a.b.c"', "0.12.0", 2),
-    ("garbage: a number, not a string", "12", "0.12.0", 2),
+    ("0.9.0 seen: 0.11.0 and 0.10.0 were missed, an infra-only version is a version", '"0.9.0"', "0.12.0", 2),
+    ("0.2.0 seen: the window does not limit what was missed (0.8.0 is a day outside it)", '"0.2.0"', "0.12.0", 4),
+    ("an old id of the first changelog", '"2026-12-01.02"', "0.12.0", 3),
+    ("garbage: yes", '"yes"', "0.12.0", 3),
+    ("garbage: empty", '""', "0.12.0", 3),
+    ("garbage: two numbers", '"0.12"', "0.12.0", 3),
+    ("garbage: a v in front", '"v0.12.0"', "0.12.0", 3),
+    ("garbage: a space after", '"0.12.0 "', "0.12.0", 3),
+    ("garbage: a newline after", '"0.12.0\\n"', "0.12.0", 3),
+    ("garbage: four numbers", '"0.12.0.1"', "0.12.0", 3),
+    ("garbage: a date", '"2026-12-01"', "0.12.0", 3),
+    ("garbage: a number", '"20261201"', "0.12.0", 3),
+    ("garbage: letters", '"a.b.c"', "0.12.0", 3),
+    ("garbage: a number, not a string", "12", "0.12.0", 3),
 ]
 
 
@@ -648,6 +648,40 @@ def test_the_window_edge_the_tags_and_a_newest_version_with_nothing_to_see(build
     for (name, _, version), have in zip(cases, got):
         assert (have["release"] or {}).get("version") == version, name
     assert got[5]["earlier"] == 0
+
+
+@needs_chrome
+def test_the_versions_the_history_does_not_list_are_counted_as_missed_too(build, tmp_path):
+    """The count is of what this device missed, not of what the page happens to draw: the history lists the newest 12, and the window is
+    for what to tell about. (It used to say 11 with 15 versions and nothing stored, and 2 for a device that had missed 3.)"""
+    rels = json.dumps([{"version": f"0.{n}.0", "date": f"2026-11-{n + 10:02d}", "tags": ["new"]} for n in range(15, 3, -1)])     # what is drawn: 0.15.0 to 0.4.0
+    older = '["0.3.0", "0.2.0", "0.1.0"]'
+    cases = [("0.1.0 seen: all 14 newer ones, the 11 listed and 2 not (0.1.0 itself is not)", '"0.1.0"', older, 13),
+             ("0.3.0 seen: nothing older than it is missed", '"0.3.0"', older, 11),
+             ("0.2.0 seen: one of the unlisted", '"0.2.0"', older, 12),
+             ("nothing seen: the window decides, the unlisted are not counted", "null", older, 8),
+             ("a version newer than the told one is not earlier", '"0.1.0"', '["0.99.0", "0.2.0"]', 12),
+             ("no list", '"0.1.0"', "undefined", 11), ("a bad entry in the list is skipped", '"0.1.0"', '["x", "0.2.0", ""]', 12)]
+    probe = "[" + ",".join(f"whatsNew({rels}, {seen}, '{B}', {WHATSNEW_DAYS}, {old})" for _, seen, old, _ in cases) + "]"
+    got = run_page(build(NOW, changelog=LOG), tmp_path, NOW, probe)
+    for (name, _, _, earlier), have in zip(cases, got):
+        assert (have["release"]["version"], have["earlier"]) == ("0.15.0", earlier), name
+
+
+def test_a_history_that_is_cut_tells_the_script_which_versions_it_does_not_list(build):
+    many = [release(f"0.{n}.0", f"2026-11-{n + 10:02d}", entry()) for n in range(15, 0, -1)]
+    assert re.search(r'<aside id="whatsnew"[^>]* data-older="0\.3\.0 0\.2\.0 0\.1\.0"', build(NOW, changelog=many).html)
+    assert "data-older" not in build(NOW, changelog=many[:12]).html and "data-older" not in build(NOW, changelog=LOG).html
+
+
+@needs_chrome
+def test_a_device_that_missed_more_versions_than_the_history_lists_is_told_how_many(build, tmp_path):
+    many = [release(f"0.{n}.0", f"2026-11-{n + 10:02d}", entry("new", f"N{n}")) for n in range(15, 0, -1)]
+    page = build(NOW, changelog=many)
+    for n, (store, earlier, said) in enumerate([(STORE % (KEY, '"0.1.0"'), "13", "更早的 13 个版本你还没看过"), (CLEAR, "8", "更早的 8 个版本你还没看过")]):
+        (tmp_path / str(n)).mkdir()
+        got = run_page(page, tmp_path / str(n), NOW, STATE, init=store)
+        assert got["head"].startswith("v0.15.0") and got["earlier"] == said, (earlier, got)
 
 
 ACK_CASES = [(None, "0.12.0", "0.12.0"), ("0.9.0", "0.12.0", "0.12.0"), ("0.11.0", "0.12.0", "0.12.0"), ("0.12.0", "0.12.0", None),
@@ -686,7 +720,7 @@ def seen(page, tmp_path, store: str, name: str, **kw):
 def test_a_device_that_has_seen_nothing_is_told_the_newest_version_and_what_it_brought(build, tmp_path):
     got = seen(build(NOW, changelog=LOG), tmp_path, CLEAR, "a")
     assert got == {"hidden": False, "head": "v0.12.0 · 2026年12月1日", "titles": ["N1", "F1", "F2"], "tags": ["new", "fix", "fix"],
-                   "badges": ["新功能", "修正", "修正"], "rest": "还有 2 项", "earlier": "更早的 2 个版本你还没看过", "more": True,
+                   "badges": ["新功能", "修正", "修正"], "rest": "还有 2 项", "earlier": "更早的 3 个版本你还没看过", "more": True,
                    "open": False, "key": None}                                # what is new first; the full history stays closed
     assert FRESH_SHOWN == 3
 
@@ -694,7 +728,7 @@ def test_a_device_that_has_seen_nothing_is_told_the_newest_version_and_what_it_b
 @needs_chrome
 def test_the_english_page_is_told_in_english(build, tmp_path):
     got = seen(build(NOW, lang="en", changelog=LOG), tmp_path, CLEAR, "a")
-    assert got["head"] == "v0.12.0 · Dec 1, 2026" and got["rest"] == "+2 more" and got["earlier"] == "2 earlier versions you have not seen"
+    assert got["head"] == "v0.12.0 · Dec 1, 2026" and got["rest"] == "+2 more" and got["earlier"] == "3 earlier versions you have not seen"
     assert got["badges"] == ["New", "Fix", "Fix"] and not CJK.search(json.dumps(got))
     one = seen(build(NOW, lang="en", changelog=LOG), tmp_path, STORE % (KEY, '"0.10.0"'), "b")
     assert one["earlier"] == "1 earlier version you have not seen"
@@ -707,8 +741,8 @@ def test_a_device_that_has_seen_the_newest_version_is_not_told_anything(build, t
 
 
 @needs_chrome
-@pytest.mark.parametrize("stored, earlier", [("0.11.0", ""), ("0.10.0", "更早的 1 个版本你还没看过"), ("0.9.0", "更早的 1 个版本你还没看过"),
-                                              ("0.2.0", "更早的 2 个版本你还没看过")])
+@pytest.mark.parametrize("stored, earlier", [("0.11.0", ""), ("0.10.0", "更早的 1 个版本你还没看过"), ("0.9.0", "更早的 2 个版本你还没看过"),
+                                              ("0.2.0", "更早的 4 个版本你还没看过")])
 def test_a_device_is_told_about_the_newest_version_and_how_many_earlier_ones_it_missed(build, tmp_path, stored, earlier):
     """0.9.0 is above 0.12.0 as text: with that comparison the device that stored it would be told nothing."""
     got = seen(build(NOW, changelog=LOG), tmp_path, STORE % (KEY, json.dumps(stored)), "a")
@@ -719,7 +753,7 @@ def test_a_device_is_told_about_the_newest_version_and_how_many_earlier_ones_it_
 @pytest.mark.parametrize("garbage", ["yes", "2026-12-01.02", "2026-12-01", "", "0.12", "v0.12.0", "0.12.0 ", "99999999.99"])
 def test_a_stored_value_that_is_not_a_version_counts_as_nothing_seen(build, tmp_path, garbage):
     got = seen(build(NOW, changelog=LOG), tmp_path, STORE % (KEY, json.dumps(garbage)), "a")
-    assert got["hidden"] is False and got["head"] == "v0.12.0 · 2026年12月1日" and got["earlier"] == "更早的 2 个版本你还没看过"
+    assert got["hidden"] is False and got["head"] == "v0.12.0 · 2026年12月1日" and got["earlier"] == "更早的 3 个版本你还没看过"
 
 
 @needs_chrome

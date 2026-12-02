@@ -466,8 +466,10 @@ def whatsnew_card(releases: list[Release], built: date, t: T) -> str:
         total = t("wn_all_cut", shown=len(shown), n=len(releases))
     else:
         total = t("wn_all_one" if len(releases) == 1 else "wn_all", n=len(releases))
+    older = " ".join(r.version for r in releases[HISTORY_SHOWN:])      # not listed below, but a device that missed them is told how many
+    older_attr = f' data-older="{esc(older)}"' if older else ""
     return (f'<aside id="whatsnew" data-built="{built.isoformat()}" data-window="{WHATSNEW_DAYS}" data-shown="{FRESH_SHOWN}" '
-            f'data-latest="{esc(newest.version)}" '
+            f'data-latest="{esc(newest.version)}"{older_attr} '
             f'aria-label="{esc(t("wn_aria"))}">'
             f'<div class="wn-fresh" hidden><div class="d-flex align-items-baseline gap-2"><span class="badge bg-blue">{esc(t("wn_new"))}</span>'
             f'<b class="wn-fresh-head"></b></div><ul class="wn-list"></ul>'
