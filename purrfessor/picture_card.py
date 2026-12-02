@@ -1,6 +1,9 @@
-"""A before / after picture card next to the wizard cat: two pictures with captions, an arrow with a title and a note, a footer line with a small
-copy of a picture. Everything comes from the personal config's `[picture_card]` table; nothing here is a picture of anything.
-猫猫旁边的"前后对比"卡片：两张图加说明、一支带标题和注释的箭头、底部一行带小图的文字。全部来自个人配置里的 `[picture_card]`，这里没有任何图片。
+"""A before / after picture card in the wizard cat's place, one meme at a time: two pictures with captions, an arrow with a title and a note, a
+footer line with a small copy of a picture. Everything comes from the personal config's `[picture_card]` table; nothing here is a picture of anything.
+Which meme the page shows is decided by the theme: in the themes the card is limited to (`themes = [...]`) the card is shown and the cat is hidden,
+in every other theme the cat is shown and the card is hidden; a card for every theme takes the cat's place for good and the cat is not on the page.
+猫猫位置上的"前后对比"卡片，页面一次只显示一个表情包：两张图加说明、一支带标题和注释的箭头、底部一行带小图的文字。全部来自个人配置里的 `[picture_card]`，这里没有任何图片。
+显示哪一个由主题决定：在卡片限定的主题（`themes = [...]`）里显示卡片、隐藏猫猫，其他主题里显示猫猫、隐藏卡片；不限主题的卡片永远取代猫猫，页面里不再有猫猫。
 
 No JavaScript. Every picture is an <img> with a data: URI that pictures.load() made (a relative path in the config is read at build time and
 never reaches the page), with its own width and height, so the page never shifts; the card draws a picture at most twice its own pixels, in a
@@ -38,9 +41,7 @@ MINI = 44                                                # the footer's small co
 ARROW_COLUMN = "clamp(4.5rem,24cqw,7.5rem)"
 LABELS = {"before": "where_before", "after": "where_after", "footer": "where_footer"}
 
-CSS = """.pair{display:flex}.pair>.card{flex:1 1 auto;min-width:0}
-.pcard .card-body{display:flex;flex-direction:column;justify-content:center}
-.pc{container-type:inline-size;width:100%;max-width:40rem;margin-inline:auto}
+CSS = """.pc{container-type:inline-size;width:100%;max-width:40rem;margin-inline:auto}
 .pc-title{text-align:center;font-weight:600;line-height:1.35;margin-bottom:.75rem;overflow-wrap:anywhere;text-wrap:balance}
 .pc-row{display:grid;grid-template-columns:var(--cols);column-gap:.5rem;align-items:center}
 .pc-solo .pc-row{grid-template-columns:minmax(0,1fr);justify-items:center}
@@ -101,11 +102,19 @@ def lines(text: str) -> str:
     return esc(text).replace("\n", "<br>")
 
 
+def sel(ident: str) -> str:
+    """The selector of <html> while this theme is chosen ('default' = the attribute is absent)."""
+    assert themes.ID.fullmatch(ident)
+    return ":root:not([data-palette])" if ident == "default" else ':root[data-palette="' + ident + '"]'
+
+
 @dataclass
 class Card:
     """What the page takes from the [picture_card] settings (the defaults are no card at all)."""
     inner: str = ""                 # <div class="card pcard">…</div>
-    allowed: list | None = None     # the themes it may be shown in (None = all of them)
+    allowed: list | None = None     # the themes in which it takes the cat's place (None = every theme: the cat is not on the page)
+    show: str = ""                  # the rule that shows the card in those themes ("" = no limit)
+    hide: str = ""                  # the rule that hides the cat in the same themes, from the same list of selectors
     problems: list = field(default_factory=list)
     log: str = "not configured"
     chars: int = 0                  # characters of picture data it adds to the page
@@ -114,25 +123,20 @@ class Card:
     def ok(self) -> bool:
         return bool(self.inner)
 
-    def column(self, paired: bool) -> str:
-        """The card in its grid column: half the row next to the cat (the cat's own column is the other half), otherwise a row of its own."""
+    def column(self) -> str:
+        """The card in its grid column, a whole row like the cat's. A card that is limited to some themes starts hidden (fail closed: if the
+        page's style or script is ever missing, the cat shows and the card does not); the show rule below un-hides it in its themes."""
         if not self.inner:
             return ""
-        return f'<div class="{"col-12 col-lg-6 pair" if paired else "col-12"}" id="pcard-col">{self.inner}</div>'
+        return '<div class="col-12" id="pcard-col"' + (' style="display:none"' if self.show else "") + ">" + self.inner + "</div>"
 
-    def css(self, paired: bool) -> str:
-        """The card's CSS, and when it is limited to some themes the rules that hide it in the others (and, next to the cat, give the cat
-        the whole row back). The card is always in the markup: the choice of theme is on the device, so only CSS can know it."""
+    def css(self, cat: bool) -> str:
+        """The card's CSS and, when it is limited to some themes, the rule that shows it there and (when the cat is on the page) the rule
+        that hides the cat there. Both lists of selectors are made from the same ids, so in any state of the attribute exactly one of the
+        two columns is displayed. 卡片的 CSS；限定主题时再加：在这些主题里显示卡片、隐藏猫猫的两条规则（用同一份 id 生成，所以永远只显示一个）。"""
         if not self.inner:
             return ""
-        out = [CSS]
-        if self.allowed is not None:
-            names = "".join(f':not([data-palette="{a}"])' for a in self.allowed if a != "default")
-            gate = f":root[data-palette]{names}" if "default" in self.allowed else f":root{names}"      # no attribute = the default theme
-            out.append(f"{gate} #pcard-col{{display:none}}")
-            if paired:
-                out.append(f"{gate} .pair{{flex:0 0 100%;width:100%;max-width:100%}}")
-        return "\n".join(out)
+        return "\n".join([CSS] + ([self.show] if self.show else []) + ([self.hide] if self.show and cat else []))
 
 
 class Reader:
@@ -238,18 +242,21 @@ def build(S, t: T, look: themes.Look) -> Card:
         rd.notes.add("warn_card_none")
         return Card(problems=rd.notes.lines, log="left out")
 
-    allowed = None
-    wanted = cfg.get("themes")
+    wanted, allowed, show, hide = cfg.get("themes"), None, "", ""       # `themes`: the themes in which the card takes the cat's place (no `themes` = all of them)
     if wanted is not None:
         if isinstance(wanted, str):
             wanted = [wanted]
-        if isinstance(wanted, list) and all(isinstance(x, str) for x in wanted):
-            allowed = [x for i, x in enumerate(wanted) if x in look.ids and x not in wanted[:i]]
-            if not allowed:
-                rd.notes.add("warn_card_themes")
-                allowed = None
-        else:
-            rd.notes.wrong_shape()
+        names = wanted if isinstance(wanted, list) and all(isinstance(x, str) for x in wanted) else []
+        kept = [i for i in look.reachable if i in names]                    # only ids the page can ever show: nothing of the config reaches the CSS
+        if not kept:
+            rd.notes.add("warn_card_themes")                                # nothing to honour: the card is left out and the cat stays
+            return Card(problems=rd.notes.lines, log="left out")
+        if len(set(names)) > len(kept):
+            rd.notes.add("warn_card_theme_some", n=len(set(names)) - len(kept))
+        if len(kept) < len(look.reachable):
+            allowed = kept
+            show = ",".join(sel(i) + " #pcard-col" for i in allowed) + "{display:block!important}"      # beats the inline display:none, nothing else needs !important
+            hide = ",".join(sel(i) + " #meme-col" for i in allowed) + "{display:none}"
 
     mains = [x for x in (before, after) if x]
     stack = any(m.pic.width / m.pic.height > LANDSCAPE for m in mains)
@@ -274,7 +281,8 @@ def build(S, t: T, look: themes.Look) -> Card:
     inner = (f'<div class="card pcard" id="pcard"{label}><div class="card-body"><div class="pc{" pc-solo" if len(mains) < 2 else ""}'
              f'{" pc-stack" if stack else ""}">{"".join(body)}</div></div></div>')
     chars = sum(len(u) for u in re.findall(r'src="(data:[^"]+)"', inner))
-    return Card(inner, allowed, rd.notes.lines, "shown" + (f" in {len(allowed)} theme(s)" if allowed is not None else ""), chars)
+    log = "shown in every theme" if allowed is None else f"shown in {len(allowed)} of {len(look.reachable)} themes"
+    return Card(inner, allowed, show, hide, rd.notes.lines, log, chars)
 
 
 def prepare(S, t: T, look: themes.Look) -> Card:

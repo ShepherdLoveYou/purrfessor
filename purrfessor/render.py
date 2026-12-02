@@ -237,9 +237,10 @@ def next_card(id_: str, label_: str, glyph: str, t: T) -> str:
             f'<div class="text-secondary small next-meta"></div></div></div></div>')
 
 
-def meme_card(now: datetime, t: T, tz, col: str = "col-12") -> tuple[str, dict]:
-    """The wizard-cat meme: whole weeks since Jan 1 00:00 in the school's time zone; caption in the UI language. `col` is the grid
-    column it sits in: the whole row, or half of it next to the picture card."""
+def meme_card(now: datetime, t: T, tz, slot: bool = False) -> tuple[str, dict]:
+    """The wizard-cat meme: whole weeks since Jan 1 00:00 in the school's time zone; caption in the UI language. `slot` = the picture card
+    shares this place with it (a theme chooses which one shows): its column gets an id for the style rule that hides it in the card's themes.
+    Without it the markup is, byte for byte, what it has always been."""
     if not CAT.exists():
         return "", {}
     start, nxt = datetime(now.year, 1, 1, tzinfo=tz), datetime(now.year + 1, 1, 1, tzinfo=tz)
@@ -249,7 +250,8 @@ def meme_card(now: datetime, t: T, tz, col: str = "col-12") -> tuple[str, dict]:
     img = "data:image/jpeg;base64," + base64.b64encode(CAT.read_bytes()).decode()
     line1 = esc(t("meme_line1", year="\x00")).replace("\x00", f'<span class="meme-year">{now.year}</span>')
     line2 = esc(t("meme_line2", n="\x00")).replace("\x00", f'<span class="meme-num">{weeks}</span>')
-    card = (f'<div class="{col}"><div class="card"><div class="card-body">'
+    wrap = '<div class="col-12" id="meme-col">' if slot else '<div class="col-12">'
+    card = (f'{wrap}<div class="card"><div class="card-body">'
             f'<div class="meme meme-{t.lang} mx-auto" style="--cat:url({img})" role="img" id="meme" '
             f'aria-label="{esc(t("meme_alt", year=now.year, n=weeks))}">'
             f'<div class="meme-cap" aria-hidden="true"><div>{line1}</div><div>{line2}</div></div></div>'
@@ -558,11 +560,12 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
     p.append(stat_card(icon("alert-triangle", "fs-2"), "red" if overdue else "green", len(overdue), t("stat_overdue"), "#todo", "overdue"))
     p.append(next_card("next-class", t("next_class"), icon("clock"), t))
     p.append(next_card("next-due", t("next_due"), icon("flag"), t))
-    paired = S.on("meme") and CAT.exists() and card.ok      # the cat has a neighbour: both are half a row on a wide screen
-    meme_html, meme_data = meme_card(now, t, tz, "col-12 col-lg-6 pair" if paired else "col-12") if S.on("meme") else ("", {})
+    swap = card.ok and bool(card.show)                                    # the theme chooses: both blocks are in the page, one rule of CSS shows one of them
+    cat_on = S.on("meme") and not (card.ok and not card.show)             # a card for every theme takes the cat's place for good: no cat on the page
+    meme_html, meme_data = meme_card(now, t, tz, swap) if cat_on else ("", {})
     p.append(meme_html)
     if card.ok:
-        p.append(card.column(paired))               # directly after the cat: below it on a phone, beside it on a wide screen
+        p.append(card.column())                                          # the cat's place: below the two "next" cards, above the brief
     if brief:
         p.append(brief_card(brief, tasks, colors, state or {}, t))
     p.append(changes_card(changes or {}, colors, t))
@@ -667,4 +670,4 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
     blob = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")     # no "<" at all: "</script>" or "<!--<script>" in a title cannot end the block or confuse it
     return fill(template, {"LANG": t("html_lang"), "FAVICON": logo, "TITLE": esc(t("page_title", name=S.name)),
                            "ASSETS": head_tags(t("fc_locale"), vendor_base), "SNAP_LATEST": esc(t("snapshot_latest")),
-                           "BODY": "\n".join(p), "DATA": blob, "LOOK": themes.head(look, card.css(paired))})
+                           "BODY": "\n".join(p), "DATA": blob, "LOOK": themes.head(look, card.css(bool(meme_html)))})

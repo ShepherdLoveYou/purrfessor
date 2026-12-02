@@ -477,6 +477,8 @@ PICKER_CSS = """.look{display:flex;flex-wrap:wrap;align-items:center;justify-con
 .look-opt input:checked~.look-name{font-weight:700}
 @media (forced-colors:active){.look-sw{forced-color-adjust:none}.look-opt input:checked+.look-sw{outline:3px solid Highlight;outline-offset:2px}}"""
 
+# The attribute the script sets on <html> is always one of Look.reachable (below): with a picker any offered id (a stored one that is not offered
+# is ignored), without one only the configured default (LOCK = true). The picture card reads that list to know which themes it can be shown in.
 BOOT = """<script>
 (function () {
   var T = __MAP__, DEF = __DEF__, LOCK = __LOCK__, KEY = __KEY__;
@@ -530,6 +532,12 @@ class Look:
     @property
     def active(self) -> bool:
         return bool(self.css or self.script)
+
+    @property
+    def reachable(self) -> list:
+        """The theme ids this page can ever put in data-palette: every offered one while there is a picker, otherwise only the default (the
+        script locks everyone to it). The single definition: a card limited to themes is compared with this list and nothing else."""
+        return list(self.ids) if self.picker else [self.default]
 
 
 def swatch(theme: Theme | None, mode: str) -> tuple[str, str]:

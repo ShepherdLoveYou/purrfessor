@@ -259,5 +259,11 @@ def test_the_preflight_prints_the_look_and_the_card_as_counts_and_no_id(upload):
     gh, out = upload('language = "en"\n[theme]\ndefault = "mine"\noffer = ["default", "mine"]\n[[theme.custom]]\nid = "mine"\nextends = "honey"\n'
                      '[picture_card.before]\nimage = "' + uri(png(20, 30)) + '"\n')
     line = [x for x in out.splitlines() if x.startswith("  · look:")]
-    assert len(line) == 1 and "2 themes offered (1 yours), picker on" in line[0] and line[0].endswith("picture card: shown")
+    assert len(line) == 1 and "2 themes offered (1 yours), picker on" in line[0] and line[0].endswith("picture card: shown in every theme")
     assert "mine" not in line[0] and gh.set
+    gh, out = upload('language = "en"\n[theme]\ndefault = "mine"\noffer = ["default", "mine"]\n[[theme.custom]]\nid = "mine"\nextends = "honey"\n'
+                     '[picture_card]\nthemes = ["mine"]\n[picture_card.before]\nimage = "' + uri(png(20, 30)) + '"\n')
+    assert [x for x in out.splitlines() if x.startswith("  · look:")][0].endswith("picture card: shown in 1 of 2 themes")        # limited as meant, before uploading
+    gh, out = upload('language = "en"\n[theme]\noffer = ["default", "mine"]\n[[theme.custom]]\nid = "mine"\nextends = "honey"\n'
+                     '[picture_card]\nthemes = ["nope"]\n[picture_card.before]\nimage = "' + uri(png(20, 30)) + '"\n')
+    assert [x for x in out.splitlines() if x.startswith("  · look:")][0].endswith("picture card: left out") and "nope" not in out and gh.set

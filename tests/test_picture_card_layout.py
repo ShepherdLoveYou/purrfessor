@@ -1,9 +1,11 @@
-"""The picture card in a browser: below the cat on a phone and beside it as an equal half on a wide screen, every picture at most twice its own
-pixels and 360 px tall whatever its shape, no sideways scrolling, an arrow that turns down when the card is narrow, the badges inside their
-frames, dark mode dimming the picture only, and a card limited to some themes. The hermetic tests give the page a stand-in for the few Tabler
-rules they need (the grid, the card), so they run in the deploy's gate; the ones marked needs_cdn use Tabler's real CSS.
-浏览器里的图片卡片：手机上在猫猫下面、宽屏上和猫猫各占一半；每张图最多按原始像素的两倍显示、不高于 360 像素；不会左右滚动；卡片窄时箭头改成朝下；
-角标在图片框里面；深色模式只压暗图片；以及只在某些主题下显示。不带 needs_cdn 的测试用几条自己写的样式代替 Tabler 的栅格和卡片，所以能在部署闸门里跑。"""
+"""The picture card in a browser: a full row in the cat's place, every picture at most twice its own pixels and 360 px tall whatever its shape,
+no sideways scrolling, an arrow that turns down when the card is narrow, the badges inside their frames, dark mode dimming the picture only, and
+the swap with the cat in the themes it is limited to (the whole matrix of widths, schemes and languages is in test_one_meme.py). The hermetic
+tests give the page a stand-in for the few Tabler rules they need (the grid, the card), so they run in the deploy's gate; the ones marked
+needs_cdn use Tabler's real CSS.
+浏览器里的图片卡片：在猫猫的位置上占一整行；每张图最多按原始像素的两倍显示、不高于 360 像素；不会左右滚动；卡片窄时箭头改成朝下；
+角标在图片框里面；深色模式只压暗图片；以及在限定的主题里和猫猫交换（各种宽度、深浅色、语言的完整组合在 test_one_meme.py）。不带 needs_cdn 的测试用几条
+自己写的样式代替 Tabler 的栅格和卡片，所以能在部署闸门里跑。"""
 from __future__ import annotations
 
 import json
@@ -17,18 +19,19 @@ from test_dark_mode import FAKE_SCHEME
 from test_picture_card import AFTER, BEFORE, FULL, conf, toml_of
 
 NOW = pt("2026-10-09 12:00")
-# The few Tabler rules these tests need, written out: the row and its full-width children, col-lg-6 from 992 px, and a card that can shrink
+# The few Tabler rules these tests need, written out: the row and its full-width children, and a card that can shrink
 GRID = (".row{display:flex;flex-wrap:wrap;margin:0 -8px}.row>*{flex-shrink:0;width:100%;max-width:100%;padding:0 8px;margin-top:16px}"
-        ".col-12{flex:0 0 auto;width:100%}@media (min-width:992px){.col-lg-6{flex:0 0 auto;width:50%}}"
+        ".col-12{flex:0 0 auto;width:100%}"
         ".card{display:flex;flex-direction:column;min-width:0;border:1px solid #ddd;position:relative}.card-body{flex:1 1 auto;padding:20px}"
         "*,*::before,*::after{box-sizing:border-box}body{margin:0}")
 
 RECTS = r"""(function () {
   function rect(el) { var b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }
   var cat = document.getElementById('meme') && document.getElementById('meme').closest('.card'), pc = document.getElementById('pcard'), col = document.getElementById('pcard-col');
-  var catCol = cat && cat.parentElement;
+  var catCol = document.getElementById('meme') && document.getElementById('meme').closest('.col-12');
   return { cat: cat && rect(cat), pc: pc && rect(pc), vw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth,
-           adjacent: !!(catCol && col && catCol.nextElementSibling === col), pcDisplay: col && getComputedStyle(col).display, catWidth: catCol && catCol.getBoundingClientRect().width };
+           pcDisplay: col && getComputedStyle(col).display, catDisplay: catCol && getComputedStyle(catCol).display, catWidth: catCol && catCol.getBoundingClientRect().width,
+           pcWidth: col && col.getBoundingClientRect().width, rowWidth: document.querySelector('.row-cards').getBoundingClientRect().width };
 })()"""
 IMGS = r"""[].map.call(document.querySelectorAll('.pc-img'), function (i) { var b = i.getBoundingClientRect(), f = i.parentElement.getBoundingClientRect();
   return { w: b.width, h: b.height, nw: +i.getAttribute('width'), nh: +i.getAttribute('height'), inside: b.left >= f.left - .5 && b.right <= f.right + .5 }; })"""
@@ -41,49 +44,32 @@ def page_of(build, card, lang="en", features="", config=None):
 # ---------------------------------------------------------------- where it sits
 
 @needs_chrome
+@pytest.mark.parametrize("width", [360, 768, 1280])
 @pytest.mark.parametrize("lang", ["zh", "en"])
-def test_on_a_phone_the_card_is_directly_below_the_cat(build, tmp_path, lang):
-    got = run_page(page_of(build, FULL, lang), tmp_path, NOW, RECTS, size=(360, 900), css=GRID)
-    cat, pc = got["cat"], got["pc"]
-    assert got["adjacent"] and abs(cat[0] - pc[0]) <= 1 and abs(cat[2] - pc[2]) <= 1                       # the same column, the next one
-    assert pc[1] >= cat[3] - 0.5 and pc[1] - cat[3] <= 40, got                                              # under it, with only the gutter between
+def test_a_card_for_every_theme_is_one_full_row_in_the_cats_place_and_there_is_no_cat(build, tmp_path, lang, width):
+    got = run_page(page_of(build, FULL, lang), tmp_path, NOW, RECTS, size=(width, 900), css=GRID)
+    assert got["cat"] is None and got["pcDisplay"] == "block" and abs(got["pcWidth"] - got["rowWidth"]) <= 1, got   # the whole row, like the cat's column
     assert got["sw"] == got["vw"]
-
-
-@needs_chrome
-@pytest.mark.parametrize("width", [992, 1100, 1280, 1600])
-def test_on_a_wide_screen_the_two_cards_are_equal_halves_of_one_row(build, tmp_path, width):
-    got = run_page(page_of(build, FULL), tmp_path, NOW, RECTS, size=(width, 900), css=GRID)
-    cat, pc = got["cat"], got["pc"]
-    assert abs((cat[2] - cat[0]) - (pc[2] - pc[0])) <= 1, got                                              # the same width
-    assert abs(cat[1] - pc[1]) <= 1 and abs(cat[3] - pc[3]) <= 1, got                                      # the same top and the same bottom
-    assert pc[0] >= cat[2] - 0.5                                                                           # on the right
-    assert got["sw"] == got["vw"]
-
-
-@needs_chrome
-def test_the_columns_flip_at_992_px_and_not_before(build, tmp_path):
-    page = page_of(build, FULL)
-    below = run_page(page, tmp_path / "a", NOW, RECTS, size=(991, 900), css=GRID)
-    beside = run_page(page, tmp_path / "b", NOW, RECTS, size=(992, 900), css=GRID)
-    assert below["pc"][1] >= below["cat"][3] - 0.5 and abs(beside["cat"][1] - beside["pc"][1]) <= 1
 
 
 @needs_chrome
 def test_a_card_alone_is_a_whole_row_and_the_cat_alone_is_as_it_was(build, tmp_path):
     lone = run_page(page_of(build, FULL, features="meme = false"), tmp_path / "a", NOW, RECTS, size=(1280, 900), css=GRID)
-    assert lone["cat"] is None and lone["pc"][2] - lone["pc"][0] > 1100
+    assert lone["cat"] is None and abs(lone["pcWidth"] - lone["rowWidth"]) <= 1
     cat = run_page(page_of(build, None), tmp_path / "b", NOW, RECTS, size=(1280, 900), css=GRID)
-    assert cat["pc"] is None and cat["catWidth"] > 1100
+    assert cat["pc"] is None and abs(cat["catWidth"] - cat["rowWidth"]) <= 1
 
 
 @needs_chrome
 def test_the_card_and_the_cat_keep_the_order_with_the_todo_and_the_next_deadline_working(build, tmp_path):
     canvas = FakeCanvas(planner=[item(1, 1001, "First", NOW + timedelta(hours=2)), item(2, 1001, "Second", NOW + timedelta(hours=30))])
-    page = build(NOW, canvas, config=PLAIN + toml_of(FULL, "picture_card"), lang="en")
     probe = ("({next: document.querySelector('#next-due .next-title').textContent, checked: document.querySelector('.tick').checked, order: [].map.call("
              "document.querySelectorAll('#next-due, #meme, #pcard, #todo'), function (e) { return e.id; }), counter: document.querySelector('[data-stat=due_3d]').textContent})")
-    got = run_page(page, tmp_path, NOW, probe, steps=[(1500, "document.querySelector('.tick').click()")], css=GRID)
+    page = build(NOW, canvas, config=PLAIN + toml_of(FULL, "picture_card"), lang="en")                       # for every theme: no cat
+    got = run_page(page, tmp_path / "a", NOW, probe, steps=[(1500, "document.querySelector('.tick').click()")], css=GRID)
+    assert got == {"next": "Second", "checked": True, "order": ["next-due", "pcard", "todo"], "counter": "1"}
+    page = build(NOW, canvas, config=PLAIN + toml_of({**FULL, "themes": ["honey"]}, "picture_card"), lang="en")     # limited: both are in the page, in this order
+    got = run_page(page, tmp_path / "b", NOW, probe, steps=[(1500, "document.querySelector('.tick').click()")], css=GRID)
     assert got == {"next": "Second", "checked": True, "order": ["next-due", "meme", "pcard", "todo"], "counter": "1"}
 
 
@@ -186,43 +172,44 @@ def test_a_badge_is_a_round_label_inside_its_frame_in_the_corner_it_was_given(bu
 
 
 DIM = r"""(function () { var s = function (q) { var e = document.querySelector(q); return e ? getComputedStyle(e) : { filter: null }; };
+  var meme = document.querySelector('.meme'), box = meme && meme.getBoundingClientRect();
   return { img: s('.pc-img').filter, badge: s('.pc-badge').filter, cap: s('.pc-cap').filter, title: s('.pc-title').filter, cat: s('.meme').filter,
-           ratio: document.querySelector('.meme').getBoundingClientRect().width / document.querySelector('.meme').getBoundingClientRect().height }; })()"""
+           ratio: box && box.width / box.height }; })()"""
 
 
 @needs_chrome
 @pytest.mark.parametrize("dark", [False, True])
 def test_dark_mode_dims_the_picture_and_not_the_words_or_the_badge_and_the_cat_is_untouched(build, tmp_path, dark):
     init = FAKE_SCHEME.replace("__dark = false", f"__dark = {str(dark).lower()}")
-    with_card = run_page(page_of(build, FULL), tmp_path / "a", NOW, DIM, size=(1280, 900), css=GRID, init=init)
-    without = run_page(page_of(build, None), tmp_path / "b", NOW, DIM, size=(1280, 900), css=GRID, init=init)
-    assert (with_card["img"] != "none") == dark and with_card["badge"] == with_card["cap"] == with_card["title"] == "none"
+    with_card = run_page(page_of(build, FULL), tmp_path / "a", NOW, DIM, size=(1280, 900), css=GRID, init=init)             # for every theme: the card, no cat
+    assert (with_card["img"] != "none") == dark and with_card["badge"] == with_card["cap"] == with_card["title"] == "none" and with_card["cat"] is None
     assert ("brightness(0.85)" in with_card["img"]) == dark
-    assert with_card["cat"] == without["cat"] and (with_card["cat"] != "none") == dark                      # the cat's own filter, as it was
-    assert abs(with_card["ratio"] - 1170 / 792) < .01 and abs(without["ratio"] - 1170 / 792) < .01          # and its own shape
+    shared = run_page(page_of(build, {**FULL, "themes": ["honey"]}), tmp_path / "b", NOW, DIM, size=(1280, 900), css=GRID, init=init)   # the default theme: the cat
+    without = run_page(page_of(build, None), tmp_path / "c", NOW, DIM, size=(1280, 900), css=GRID, init=init)
+    assert shared["cat"] == without["cat"] and (shared["cat"] != "none") == dark                                              # the cat's own filter, as it was
+    assert abs(shared["ratio"] - 1170 / 792) < .01 and abs(without["ratio"] - 1170 / 792) < .01                               # and its own shape
+    assert (shared["img"] != "none") == dark                                                                                  # the hidden card has its own rule too
 
 
 # ---------------------------------------------------------------- limited to some themes
 
 @needs_chrome
-@pytest.mark.parametrize("stored, shown", [(None, False), ("honey", True), ("mint", False), ("default", False)])
-def test_a_card_for_one_theme_is_hidden_in_the_others_and_the_cat_gets_the_whole_row_back(build, tmp_path, stored, shown):
+@pytest.mark.parametrize("stored, card_shown", [(None, False), ("honey", True), ("mint", False), ("default", False)])
+def test_a_card_for_one_theme_takes_the_cats_place_in_that_theme_and_the_cat_has_it_in_the_others(build, tmp_path, stored, card_shown):
     page = page_of(build, {"before": {"image": BEFORE}, "themes": ["honey"]})
     init = "" if stored is None else f"localStorage.setItem('purrfessor-theme', {json.dumps(stored)});"
     got = run_page(page, tmp_path, NOW, RECTS, size=(1280, 900), css=GRID, init=init)
-    assert (got["pcDisplay"] != "none") == shown, got
-    if shown:
-        assert abs(got["catWidth"] - 640) < 20
-    else:
-        assert got["catWidth"] > 1100, got                                                                # the whole row
+    assert (got["pcDisplay"] != "none") == card_shown and (got["catDisplay"] != "none") == (not card_shown), got      # exactly one of the two
+    assert abs((got["pcWidth"] if card_shown else got["catWidth"]) - got["rowWidth"]) <= 1, got                      # whichever it is, a whole row
 
 
 @needs_chrome
-@pytest.mark.parametrize("stored, shown", [(None, True), ("honey", False), ("default", True)])
-def test_a_card_for_the_default_theme_shows_when_no_theme_is_chosen_and_in_the_default(build, tmp_path, stored, shown):
+@pytest.mark.parametrize("stored, card_shown", [(None, True), ("honey", False), ("default", True)])
+def test_a_card_for_the_default_theme_shows_when_no_theme_is_chosen_and_in_the_default(build, tmp_path, stored, card_shown):
     page = page_of(build, {"before": {"image": BEFORE}, "themes": ["default"]})
     init = "" if stored is None else f"localStorage.setItem('purrfessor-theme', {json.dumps(stored)});"
-    assert (run_page(page, tmp_path, NOW, RECTS, size=(1280, 900), css=GRID, init=init)["pcDisplay"] != "none") == shown
+    got = run_page(page, tmp_path, NOW, RECTS, size=(1280, 900), css=GRID, init=init)
+    assert (got["pcDisplay"] != "none") == card_shown and (got["catDisplay"] != "none") == (not card_shown), got
 
 
 # ---------------------------------------------------------------- with Tabler's real CSS
@@ -230,13 +217,11 @@ def test_a_card_for_the_default_theme_shows_when_no_theme_is_chosen_and_in_the_d
 @needs_chrome
 @needs_cdn
 @pytest.mark.parametrize("lang", ["zh", "en"])
-def test_with_tablers_real_grid_the_card_is_below_the_cat_on_a_phone_and_beside_it_on_a_wide_screen(build, tmp_path, lang):
+def test_with_tablers_real_grid_the_card_is_a_full_row_where_the_cat_would_be_on_a_phone_and_on_a_wide_screen(build, tmp_path, lang):
     page = page_of(build, FULL, lang)
-    phone = run_page(page, tmp_path / "p", NOW, RECTS, size=(360, 900), cdn=True)
-    assert phone["adjacent"] and abs(phone["cat"][0] - phone["pc"][0]) <= 1 and 0 <= phone["pc"][1] - phone["cat"][3] <= 40 and phone["sw"] == phone["vw"], phone
-    wide = run_page(page, tmp_path / "w", NOW, RECTS, size=(1280, 900), cdn=True)
-    assert abs((wide["cat"][2] - wide["cat"][0]) - (wide["pc"][2] - wide["pc"][0])) <= 1 and abs(wide["cat"][1] - wide["pc"][1]) <= 1 and abs(wide["cat"][3] - wide["pc"][3]) <= 1, wide
-    assert wide["pc"][0] >= wide["cat"][2] - .5 and wide["sw"] == wide["vw"]
+    for width in (360, 1280):
+        got = run_page(page, tmp_path / str(width), NOW, RECTS, size=(width, 900), cdn=True)
+        assert got["cat"] is None and got["pcDisplay"] != "none" and abs(got["pcWidth"] - got["rowWidth"]) <= 1 and got["sw"] == got["vw"], got
 
 
 @needs_chrome

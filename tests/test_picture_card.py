@@ -1,7 +1,8 @@
 """The before / after picture card (purrfessor/picture_card.py), as markup: what each field becomes, what is left out when a field is missing, how
-the cat's column and the card's column are written, what a theme restriction does to the CSS, and that nothing a config says can fail a
-build or reach an alert. The layout in a browser is in test_picture_card_layout.py. 前后对比卡片的页面结构、缺字段时省掉什么、主题限制写成什么 CSS，
-以及配置里的任何内容都不会让生成失败或出现在提示里；浏览器里的排版在 test_picture_card_layout.py。"""
+the cat's column and the card's column are written, and that nothing a config says can fail a build or reach an alert. Which themes it takes the
+cat's place in (the matrix, the CSS, the page cases) is in test_meme_slot.py; the layout in a browser is in test_picture_card_layout.py and test_one_meme.py.
+前后对比卡片的页面结构、缺字段时省掉什么、猫猫和卡片两列怎么写，以及配置里的任何内容都不会让生成失败或出现在提示里；在哪些主题里取代猫猫在
+test_meme_slot.py；浏览器里的排版在 test_picture_card_layout.py 和 test_one_meme.py。"""
 from __future__ import annotations
 
 import itertools
@@ -77,15 +78,22 @@ def test_without_a_picture_card_the_page_has_no_card_no_alert_and_the_cat_keeps_
     page = build(NOW, lang=lang)
     assert 'id="pcard' not in page.html and page.warnings == [] and ".pc-" not in page.html and "pcard" not in page.html
     assert '<div class="col-12"><div class="card"><div class="card-body"><div class="meme meme-' in page.html
-    assert "pair" not in re.sub(r'<script type="application/json".*?</script>|<script>.*?</script>', "", page.html, flags=re.S).replace("pairs", "")
+    assert "meme-col" not in page.html and "pair" not in re.sub(r'<script type="application/json".*?</script>|<script>.*?</script>', "", page.html, flags=re.S).replace("pairs", "")
 
 
-def test_the_cat_card_markup_is_the_old_string_unless_it_has_a_neighbour():
+OLD_CAT_OPENING = '<div class="col-12"><div class="card"><div class="card-body"><div class="meme meme-en mx-auto"'
+
+
+def test_the_cat_card_markup_is_the_old_string_unless_the_card_shares_its_place():
+    """Its markup was compared once with fef85f0's own function (the same sha256 in zh and en); this pins the rule: without a neighbour it is that
+    markup, and with a neighbour the only difference is the id of its column."""
     now = NOW
-    old, data = render.meme_card(now, T("en"), now.tzinfo)
-    assert old.startswith('<div class="col-12"><div class="card"><div class="card-body"><div class="meme meme-en mx-auto"')
-    wide, data2 = render.meme_card(now, T("en"), now.tzinfo, "col-12 col-lg-6 pair")
-    assert wide == old.replace('<div class="col-12">', '<div class="col-12 col-lg-6 pair">', 1) and data == data2
+    for lang in ("zh", "en"):
+        old, data = render.meme_card(now, T(lang), now.tzinfo)
+        assert old.startswith(OLD_CAT_OPENING.replace("meme-en", f"meme-{lang}")) and 'id="meme-col"' not in old
+        slot, data2 = render.meme_card(now, T(lang), now.tzinfo, True)
+        assert slot == old.replace('<div class="col-12">', '<div class="col-12" id="meme-col">', 1) and slot.count(' id="meme-col"') == 1 and data == data2
+        assert render.meme_card(now, T(lang), now.tzinfo, False) == (old, data) and set(data) == {"year", "start", "next"}
 
 
 def test_the_card_has_its_own_switch_and_meme_false_does_not_remove_it(build):
@@ -95,6 +103,7 @@ def test_the_card_has_its_own_switch_and_meme_false_does_not_remove_it(build):
     no_cat = build(NOW, config=conf(FULL, features="meme = false"), lang="en")
     assert 'id="meme"' not in no_cat.html and 'id="pcard"' in no_cat.html
     assert '<div class="col-12" id="pcard-col">' in no_cat.html and "col-lg-6" not in no_cat.html.split("<body")[1]
+    assert 'id="meme"' in off.html and 'id="meme-col"' not in off.html                         # the card off: the cat as it was
 
 
 def test_a_broken_card_with_the_switch_off_is_not_even_looked_at(build, monkeypatch):
@@ -107,13 +116,15 @@ def test_a_broken_card_with_the_switch_off_is_not_even_looked_at(build, monkeypa
 
 # ---------------------------------------------------------------- placement
 
-def test_both_cards_are_half_a_row_and_the_order_is_next_cards_cat_picture_todo(build):
+def test_the_card_takes_the_place_of_the_cat_between_the_next_cards_and_the_brief_and_nothing_is_paired(build):
     page = build(NOW, FakeCanvas(planner=[item(1, 1001, "Essay", pt("2026-10-10 23:59"))]), config=conf(FULL), lang="en")
-    h = page.html
-    assert h.count('class="col-12 col-lg-6 pair"') == 2 and 'class="col-12 col-lg-6 pair" id="pcard-col"' in h
-    assert re.search(r'<div class="col-12 col-lg-6 pair"><div class="card"><div class="card-body"><div class="meme meme-en', h)
-    assert h.index('id="next-due"') < h.index('id="meme"') < h.index('id="pcard"') < h.index('id="todo"')
-    assert h.index('id="pcard"') < h.index('id="brief"') if 'id="brief"' in h else True
+    h = page.html.split("<body")[1]
+    assert "col-lg-6" not in h and 'class="col-12 pair"' not in h and "pair" not in re.sub(r'<script.*?</script>', "", h, flags=re.S).replace("pairs", "")
+    assert h.count('id="pcard-col"') == 1 and '<div class="col-12" id="pcard-col">' in h and 'id="meme"' not in h and 'id="meme-col"' not in h      # for every theme: no cat
+    assert h.index('id="next-due"') < h.index('id="pcard"') < h.index('id="todo"') and h.index('id="pcard"') < h.index('id="today"')
+    limited = build(NOW, FakeCanvas(planner=[item(1, 1001, "Essay", pt("2026-10-10 23:59"))]), config=conf({**FULL, "themes": ["honey"]}), lang="en").html.split("<body")[1]
+    assert limited.count('class="col-12"') >= 2 and "col-lg-6" not in limited and "pair" not in re.sub(r'<script.*?</script>', "", limited, flags=re.S).replace("pairs", "")
+    assert limited.index('id="next-due"') < limited.index('id="meme"') < limited.index('id="pcard"') < limited.index('id="todo"')
 
 
 def test_with_the_cat_missing_the_card_is_a_row_of_its_own(build, monkeypatch, tmp_path):
@@ -122,11 +133,11 @@ def test_with_the_cat_missing_the_card_is_a_row_of_its_own(build, monkeypatch, t
     assert 'id="meme"' not in page.html and '<div class="col-12" id="pcard-col">' in page.html and "col-lg-6" not in page.html.split("<body")[1]
 
 
-def test_next_to_the_cat_only_when_the_card_is_there_and_usable(build):
-    for card in (None, {}, {"title": "only a title"}, {"before": {"image": "missing.png"}}):
+def test_the_cat_keeps_its_old_wrapper_whenever_there_is_no_usable_card(build):
+    for card in (None, {}, {"title": "only a title"}, {"before": {"image": "missing.png"}}, {"before": {"image": BEFORE}, "themes": ["nope"]}):
         page = build(NOW, config=conf(card), lang="en")
         assert '<div class="col-12"><div class="card"><div class="card-body"><div class="meme' in page.html, card
-        assert "col-lg-6" not in page.html.split("<body")[1] and 'id="pcard' not in page.html, card
+        assert "col-lg-6" not in page.html.split("<body")[1] and 'id="pcard' not in page.html and 'id="meme-col"' not in page.html, card
 
 
 # ---------------------------------------------------------------- the markup
@@ -134,7 +145,7 @@ def test_next_to_the_cat_only_when_the_card_is_there_and_usable(build):
 def test_a_full_card_is_a_title_two_framed_pictures_an_arrow_and_a_footer_with_a_small_copy():
     card, _ = prep(FULL)
     h = card.inner
-    assert card.problems == [] and card.log == "shown"
+    assert card.problems == [] and card.log == "shown in every theme" and card.show == "" and card.hide == "" and card.allowed is None
     assert h.startswith('<div class="card pcard" id="pcard" role="group" aria-labelledby="pcard-title"><div class="card-body"><div class="pc">')
     assert '<div class="pc-title" id="pcard-title">Study plan</div>' in h
     assert '<div class="pc-row" style="--cols:minmax(0,100fr) clamp(4.5rem,24cqw,7.5rem) minmax(0,200fr)">' in h
@@ -233,7 +244,7 @@ def test_a_card_with_no_usable_picture_is_left_out_with_one_alert():
     for cfg in ({}, {"title": "t"}, {"title": "t", "arrow": {"title": "a"}, "footer": {"text": "x"}}, {"footer": {"image": "before", "text": "x"}},
                 {"before": {"image": "missing.png"}}, {"before": {"caption": "no image"}}):
         card, _ = prep(cfg)
-        assert not card.ok and card.inner == "" and card.column(True) == "" and card.css(True) == "", cfg
+        assert not card.ok and card.inner == "" and card.column() == "" and card.css(True) == "" and card.css(False) == "", cfg
         assert any("no usable picture" in p for p in card.problems), (cfg, card.problems)
 
 
@@ -340,49 +351,6 @@ def test_hostile_text_is_text_only_in_every_field():
 
 
 # ---------------------------------------------------------------- restricting the card to some themes
-
-def gate(card):
-    css = card.css(True)
-    return [r for r in css.split("\n") if "#pcard-col{display:none}" in r or ".pair{flex:0 0 100%" in r]
-
-
-@pytest.mark.parametrize("subset", [s for n in range(1, 4) for s in itertools.combinations(["default", "a", "b"], n)])
-def test_the_hide_rule_for_every_subset_of_the_themes(subset):
-    custom = [{"id": i, "light": {"page": "#fff3c6", "card": "#fffbe8", "text": "#33260a", "accent": "#8f5400"}} for i in ("a", "b")]
-    card, look = prep({"before": {"image": BEFORE}, "themes": list(subset)}, theme={"custom": custom})
-    names = "".join(f':not([data-palette="{x}"])' for x in subset if x != "default")
-    gate_ = f":root[data-palette]{names}" if "default" in subset else f":root{names}"
-    assert gate(card) == [f"{gate_} #pcard-col{{display:none}}", f"{gate_} .pair{{flex:0 0 100%;width:100%;max-width:100%}}"]
-    assert card.log == f"shown in {len(subset)} theme(s)" and card.allowed == list(subset)
-    assert gate(picture_card.Card(card.inner, card.allowed)) and picture_card.Card(card.inner, card.allowed).css(False).count(".pair{flex:0 0 100%") == 0
-
-
-def test_a_card_for_every_theme_has_no_hide_rule_and_the_card_css_comes_only_with_a_card():
-    card, _ = prep({"before": {"image": BEFORE}})
-    assert gate(card) == [] and card.css(True).startswith(".pair{display:flex}")
-    assert picture_card.Card().css(True) == "" and picture_card.Card().column(True) == ""
-
-
-def test_themes_that_are_not_offered_are_dropped_and_none_left_means_every_theme_with_one_alert():
-    card, _ = prep({"before": {"image": BEFORE}, "themes": ["honey", "nope", "Honey", "honey"]})
-    assert card.allowed == ["honey"] and card.problems == []
-    card, _ = prep({"before": {"image": BEFORE}, "themes": ["nope"]})
-    assert card.allowed is None and len(card.problems) == 1 and "every theme" in card.problems[0] and gate(card) == []
-    card, _ = prep({"before": {"image": BEFORE}, "themes": ["mine"]}, theme={"offer": ["honey"], "custom": [{"id": "mine", "accent": "#17703f"}]})
-    assert card.allowed is None                                                                  # a theme that is not offered is not a theme here
-    card, _ = prep({"before": {"image": BEFORE}, "themes": "honey"})
-    assert card.allowed == ["honey"]
-    card, _ = prep({"before": {"image": BEFORE}, "themes": 5})
-    assert card.allowed is None and any("wrong kind" in p for p in card.problems)
-
-
-def test_the_css_of_a_page_has_the_gate_for_a_card_limited_to_themes(build):
-    page = build(NOW, config=conf({"before": {"image": BEFORE}, "themes": ["honey"]}), lang="en")
-    css = re.search(r'<style id="look-css">(.*?)</style>', page.html, re.S).group(1)
-    assert ':root[data-palette="honey"]:not' in css and ':root:not([data-palette="honey"]) #pcard-col{display:none}' in css
-    assert ".pair{display:flex}" in css and css.count("{") == css.count("}")
-    assert 'id="pcard-col"' in page.html                                                          # the card is always in the markup
-
 
 # ---------------------------------------------------------------- never a failed build, never a value in an alert
 
