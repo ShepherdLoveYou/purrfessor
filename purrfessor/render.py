@@ -15,7 +15,7 @@ from .i18n import JS, T
 from .changelog import Entry
 from .icons import ICONS
 from .vendor import head_tags
-from .model import Task, as_date, half_up
+from .model import Task, as_date, elapsed, half_up
 from .schedule import classes_on, classify, label, week_number
 
 PKG = Path(__file__).resolve().parent
@@ -157,9 +157,9 @@ def task_html(task: Task, now: datetime, colors: dict, t: T, state: str = "") ->
     if task.done:
         badge = f'<span class="badge bg-green-lt cd-done">{icon("check")} {t("submitted")}</span>'
     elif window and task.due <= now:
-        badge = f'<span class="badge bg-orange-lt cd">{esc(t("late_open", t=t.countdown(window - now)))}</span>'
+        badge = f'<span class="badge bg-orange-lt cd">{esc(t("late_open", t=t.countdown(elapsed(window, now))))}</span>'
     else:
-        badge = f'<span class="badge {URGENCY_BADGE[urgency(task.due - now)]} cd">{esc(t.countdown(task.due - now))}</span>'
+        badge = f'<span class="badge {URGENCY_BADGE[urgency(elapsed(task.due, now))]} cd">{esc(t.countdown(elapsed(task.due, now)))}</span>'
     lock = f' data-lock="{window.isoformat()}"' if window else ""
     manual = ' data-manual="1"' if task.manual else ""     # not on Canvas: the page script never calls it overdue
     lock_note = (f'<div class="text-secondary small mt-1 lock-note">{icon("lock-open")} '
@@ -240,9 +240,9 @@ def meme_card(now: datetime, t: T, tz) -> tuple[str, dict]:
     if not CAT.exists():
         return "", {}
     start, nxt = datetime(now.year, 1, 1, tzinfo=tz), datetime(now.year + 1, 1, 1, tzinfo=tz)
-    weeks = int((now - start).total_seconds() // (7 * 86400))
-    days = int((now - start).total_seconds() % (7 * 86400) // 86400)
-    pct = (now - start) / (nxt - start) * 100
+    gone = elapsed(now, start).total_seconds()
+    weeks, days = int(gone // (7 * 86400)), int(gone % (7 * 86400) // 86400)
+    pct = gone / elapsed(nxt, start).total_seconds() * 100
     img = "data:image/jpeg;base64," + base64.b64encode(CAT.read_bytes()).decode()
     line1 = esc(t("meme_line1", year="\x00")).replace("\x00", f'<span class="meme-year">{now.year}</span>')
     line2 = esc(t("meme_line2", n="\x00")).replace("\x00", f'<span class="meme-num">{weeks}</span>')
@@ -525,7 +525,7 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
     p.append(stat_card(icon("school", "fs-2"), "blue", len(today_cls), t("stat_classes"), "#today"))
     ahead = [x for x in pending if x.due >= now]     # off-Canvas work stays 12 h after its time, counted nowhere (as in the script)
     p.append(stat_card(icon("alarm", "fs-2"), "red", sum(x.due.date() == today for x in ahead), t("stat_due_today"), "#todo", "due_today"))
-    p.append(stat_card(icon("hourglass-high", "fs-2"), "orange", sum(x.due - now <= timedelta(days=3) for x in ahead),
+    p.append(stat_card(icon("hourglass-high", "fs-2"), "orange", sum(elapsed(x.due, now) <= timedelta(days=3) for x in ahead),
                        t("stat_due_3d"), "#todo", "due_3d"))
     p.append(stat_card(icon("alert-triangle", "fs-2"), "red" if overdue else "green", len(overdue), t("stat_overdue"), "#todo", "overdue"))
     p.append(next_card("next-class", t("next_class"), icon("clock"), t))

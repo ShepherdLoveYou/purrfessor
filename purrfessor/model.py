@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 
@@ -48,7 +48,7 @@ class Task:
     def late_window(self, now: datetime) -> datetime | None:
         """Until when unfinished work can still be handed in after its due time: lock_at, if it is more than an hour
         after the due time (a quiz that locks when it is due has no window) and has not passed. Else None."""
-        if self.done or self.lock_at is None or self.lock_at <= now or self.lock_at - self.due <= LATE_MIN:
+        if self.done or self.lock_at is None or self.lock_at <= now or elapsed(self.lock_at, self.due) <= LATE_MIN:
             return None
         return self.lock_at
 
@@ -63,6 +63,13 @@ def number(v) -> int | float | None:
         except ValueError:
             return None
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+
+
+def elapsed(later: datetime, earlier: datetime) -> timedelta:
+    """How long from `earlier` to `later`, by the clock: Python subtracts two datetimes that share a time zone by their wall times, so
+    across a daylight-saving change the answer is an hour off ("6h 0m" for 7 hours on the night the clocks go back). Both go through UTC.
+    两个时刻之间真实过去了多久：同一时区的两个 datetime 相减，Python 只看墙上的钟点，跨夏令时会差一小时。"""
+    return later.astimezone(timezone.utc) - earlier.astimezone(timezone.utc)
 
 
 def half_up(x, digits: int = 1) -> float:

@@ -22,7 +22,7 @@ from .changelog import as_of, load_safe as load_changelog
 from .config import Settings, load
 from .enrich import enrich, parse_due
 from .i18n import T
-from .model import Task
+from .model import Task, elapsed
 from .render import render
 from .schedule import apply_notes, classes_on, classify, label, recurring_tasks
 from .snapshot import (announcement_tasks_from_state, carry_memory, data_time, diff, had_canvas, load_prev_state,
@@ -70,7 +70,7 @@ def agent_deps(now: datetime, S: Settings, tasks: list[Task], classes: list[dict
     by_id = {x.id: x for x in overdue + pending}
     views = [{"id": x.id, "title": x.display_title, "course": x.course, "due": x.due.isoformat(), "points": x.points,
               "source": x.source, "state": "overdue" if x in overdue else "pending",
-              "hours_left": round((x.due - now).total_seconds() / 3600, 1)} for x in overdue + pending]
+              "hours_left": round(elapsed(x.due, now).total_seconds() / 3600, 1)} for x in overdue + pending]
 
     def cls(day):
         return [{"course": c["course"], "kind": label(c, t), "where": c.get("where", ""),
