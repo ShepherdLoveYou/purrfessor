@@ -483,13 +483,16 @@ def test_a_version_has_one_date_and_no_entry_row_has_one_of_its_own(build, lang)
 
 
 def test_the_real_history_has_no_date_on_any_entry_row_either(build):
+    """The file grows by a release on top (README): nothing here knows how many releases there are, which one has which entries, or
+    that two releases cannot share a day (load() allows it, and a patch release on the day of a version is one)."""
     page = build(REAL_NOW)
-    rows = re.findall(r"<li class=\"wn-row\".*?</li>", strip(page.html))
-    assert len(rows) == sum(len(r.entries) for r in changelog.load())
-    assert not [r for r in rows if re.search(r"wn-date|<time|\btitle=|aria-label|data-date|datetime|class=\"[^\"]*\bwn-when", r)]
     releases = changelog.load()
-    for r in releases:
-        assert strip(page.html).count(T("zh").full(r.date)) == (2 if r is releases[0] else 1), r.version
+    shown = releases[:HISTORY_SHOWN]
+    rows = re.findall(r"<li class=\"wn-row\".*?</li>", strip(page.html))
+    assert len(rows) == sum(len(r.entries) for r in shown)
+    assert not [r for r in rows if re.search(r"wn-date|<time|\btitle=|aria-label|data-date|datetime|class=\"[^\"]*\bwn-when", r)]
+    for r in shown:       # its heading, and for the day of the newest one the quiet line as well
+        assert strip(page.html).count(T("zh").full(r.date)) == sum(x.date == r.date for x in shown) + (r.date == releases[0].date), r.version
 
 
 def test_the_history_shows_the_newest_twelve_versions_and_says_how_many_there_are(build):
@@ -535,8 +538,11 @@ def test_a_page_for_a_day_in_the_past_has_the_log_of_its_day_and_its_version(bui
 
 
 def test_text_of_an_entry_is_escaped(build):
-    html = build(NOW, changelog=[release("0.1.0", "2026-12-01", entry("new", "<b>x</b> & <script>", "a < b"))]).html
+    """The title and the body, in the history; the panel is made from the history's text by textContent, so it cannot break out either."""
+    html = strip(build(NOW, changelog=[release("0.1.0", "2026-12-01", entry("new", "<b>x</b> & <script>", "a < b & \"c\" 'd' <i>e</i>"))]).html)
     assert "<b>x</b>" not in html and "&lt;b&gt;x&lt;/b&gt; &amp; &lt;script&gt;" in html
+    assert "<i>e</i>" not in html and "<script" not in html
+    assert '>a &lt; b &amp; &quot;c&quot; &#x27;d&#x27; &lt;i&gt;e&lt;/i&gt;</div>' in html            # the body, in its own box, whole
 
 
 def test_the_changelog_is_not_part_of_the_snapshot_so_it_is_never_a_change(build):
@@ -886,10 +892,13 @@ def test_every_text_of_the_log_reaches_4_5_in_light_and_dark(build, tmp_path, sc
     badge, the tag badges, the quieter behind-the-scenes rows, the buttons and the grey text of an entry."""
     init = FAKE_SCHEME.replace("__dark = false", f"__dark = {str(scheme == 'dark').lower()}") + CLEAR
     log = changelog.load()                                   # the real log, but the newest version is short enough for the panel to list a behind-the-scenes entry too
-    log[0] = Release(log[0].version, log[0].date, (*log[0].entries[:2], next(e for e in log[0].entries if e.tag == "infra")))
+    quiet = next((e for r in log for e in r.entries if e.tag == "infra"), entry("infra"))        # whichever release has one: the file grows by a release on top
+    log[0] = Release(log[0].version, log[0].date, (*[e for e in log[0].listed() if e.counts][:2], quiet))
+    told = next((r for r in log if r.counts and r.date >= REAL_NOW.date() - timedelta(days=WHATSNEW_DAYS)), None)       # the version the panel is about
+    badges = sum(e.tag == "infra" for e in (told.listed()[:FRESH_SHOWN] if told else [])) + sum(e.tag == "infra" for r in log[:HISTORY_SHOWN] for e in r.entries)
     got = run_page(build(REAL_NOW, lang=lang, changelog=log), tmp_path, REAL_NOW, contrast_probe(), steps=[(1500, OPEN_ALL)], size=(390, 900), cdn=True, init=init)
     assert got["theme"] == scheme and got["rows"] == 1 and len(got["texts"]) >= 60, len(got["texts"])
     low = [t for t in got["texts"] if t["ratio"] < 4.5]
     assert not low, low
     assert {f"v{NEWEST.version}", "知道了" if lang == "zh" else "Got it", "看全部" if lang == "zh" else "See all"} <= {t["text"] for t in got["texts"]}
-    assert len([t for t in got["texts"] if t["text"] in ("稳定性", "Reliability")]) == 4         # the behind-the-scenes badge: in the panel and in three versions
+    assert len([t for t in got["texts"] if t["text"] in ("稳定性", "Reliability")]) == badges >= 2         # the behind-the-scenes badge: in the panel and in each version that has one
