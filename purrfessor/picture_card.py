@@ -155,7 +155,7 @@ class Reader:
             got = re.sub(r"\s+", " ", got)
         return cut(got, limit)
 
-    def table(self, raw, allowed: set, where: str | None = None) -> dict | None:
+    def table(self, raw, allowed: set) -> dict | None:
         if raw is None:
             return None
         if not isinstance(raw, dict):

@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 from conftest import CONFIG, FakeCanvas, item, pt
-from pics import png, svg, uri
+from pics import png, uri
 from test_english import CJK, everything
 from test_template import HOSTILE, live_tags
 

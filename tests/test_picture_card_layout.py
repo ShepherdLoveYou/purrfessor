@@ -11,7 +11,7 @@ from datetime import timedelta
 
 import pytest
 from browser import PLAIN, needs_cdn, needs_chrome, run_page
-from conftest import CONFIG, FakeCanvas, item, pt
+from conftest import FakeCanvas, item, pt
 from pics import png, svg, uri
 from test_dark_mode import FAKE_SCHEME
 from test_picture_card import AFTER, BEFORE, FULL, conf, toml_of

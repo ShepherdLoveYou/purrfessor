@@ -9,7 +9,6 @@ import html
 import json
 import re
 from datetime import timedelta
-from pathlib import Path
 
 import pytest
 from browser import PLAIN, needs_cdn, needs_chrome, run_page

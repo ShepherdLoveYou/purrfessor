@@ -12,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from pics import png, svg, uri
+from pics import png, svg
 from test_contrast import PALETTE, contrast as ref_contrast, luminance as ref_luminance, mix as ref_mix, rgb as ref_rgb
 
 from purrfessor import render, themes
