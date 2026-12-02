@@ -532,7 +532,10 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
     p.append(freshness(now, state, tz, t))
     p += [f'<div class="alert alert-warning mt-3 mb-0" role="alert">{icon("alert-triangle")} {esc(w)}</div>'
           for w in warnings]
-    p.append(whatsnew_card(list(changelog), today, t))        # between the warnings and the nav: not a <section>, not .alert
+    try:
+        p.append(whatsnew_card(list(changelog), today, t))    # between the warnings and the nav: not a <section>, not .alert
+    except Exception as e:      # changelog.load() has checked the file; whatever it missed costs the strip, never the page
+        print(f"  · changelog: not shown ({type(e).__name__}: {e})")
     nav = [("#todo", icon("checklist"), "nav_todo"), ("#today", icon("sun"), "nav_today"), ("#grades", icon("chart-bar"), "nav_grades"),
            ("#timetable", icon("calendar-week"), "nav_timetable"), ("#news", icon("speakerphone"), "nav_news")]
     links = "".join(f'<a class="nav-link" href="{h}">{g} {t(k)}</a>' for h, g, k in nav)

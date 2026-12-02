@@ -29,8 +29,8 @@ from pathlib import Path
 FILE = Path(__file__).resolve().parent / "changelog.toml"
 TAGS = ("new", "fix", "tweak", "infra")           # "infra" = behind the scenes: in the history, never "new"
 ORDER = {"new": 0, "": 0, "fix": 1, "tweak": 2, "infra": 3}   # in a list of a release: what is new first, behind the scenes last
-VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
-DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", re.ASCII)       # ASCII: the page script reads digits with \d too
+DAY = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 LIMITS = {"zh": (24, 140), "en": (56, 260)}        # (title, body) in characters: a row of the history is two lines
 HAN = re.compile(r"[一-鿿]")
 RELEASE_KEYS = {"version", "date", "entry"}
@@ -96,14 +96,15 @@ def check_entry(item, where: str) -> Entry:
     if set(item) - ENTRY_KEYS:
         raise ValueError(f"{where}: unknown key {', '.join(sorted(set(item) - ENTRY_KEYS))} (an entry has tag, zh and en: its date is its release's)")
     tag = item.get("tag", "")
-    if tag and tag not in TAGS:
+    if not isinstance(tag, str) or (tag and tag not in TAGS):          # false, 0 or [] is no tag: listed() would not know where to put it
         raise ValueError(f"{where}: tag must be one of {', '.join(TAGS)}")
     texts = {}
     for lang, (title_max, body_max) in LIMITS.items():
         part = item.get(lang)
-        if not isinstance(part, dict) or not str(part.get("title", "")).strip() or not str(part.get("body", "")).strip():
-            raise ValueError(f"{where}: needs a {lang} title and a {lang} body")
-        title, body = str(part["title"]).strip(), str(part["body"]).strip()
+        if (not isinstance(part, dict) or not isinstance(part.get("title"), str) or not isinstance(part.get("body"), str)
+                or not part["title"].strip() or not part["body"].strip()):
+            raise ValueError(f"{where}: needs a {lang} title and a {lang} body (text)")
+        title, body = part["title"].strip(), part["body"].strip()
         if len(title) > title_max or len(body) > body_max:
             raise ValueError(f"{where}: {lang} title up to {title_max} and body up to {body_max} characters")
         if bool(HAN.search(title + body)) != (lang == "zh"):
@@ -115,11 +116,18 @@ def check_entry(item, where: str) -> Entry:
 def load(path: Path = FILE) -> list[Release]:
     """The releases, newest first. A mistake in the file is a ValueError that names the release (and the entry)."""
     with open(path, "rb") as f:
-        data = tomllib.load(f)
+        return parse(tomllib.load(f))
+
+
+def parse(data: dict) -> list[Release]:
+    """What load() does with the file once TOML has read it: every value of any type is checked, so a ValueError is the only way out."""
     if set(data) - {"release"}:
         raise ValueError(f"unknown top-level key {', '.join(sorted(set(data) - {'release'}))}: the file is a list of [[release]] tables, newest first")
+    items = data.get("release", [])
+    if not isinstance(items, list):                       # release = 5, or release = { ... }: not a list of [[release]] tables
+        raise ValueError("release must be a list of [[release]] tables, newest first")
     releases, seen = [], set()
-    for n, item in enumerate(data.get("release", []), 1):
+    for n, item in enumerate(items, 1):
         where = f"release {n} ({item.get('version', '?') if isinstance(item, dict) else '?'})"
         if not isinstance(item, dict):
             raise ValueError(f"{where}: must be a table")
@@ -153,7 +161,7 @@ def load_safe(path: Path = FILE) -> list[Release]:
     """What the build uses: a file that cannot be read or fails the checks gives no strip, and a line in the log."""
     try:
         return load(path)
-    except (OSError, ValueError) as e:          # tomllib.TOMLDecodeError is a ValueError
+    except Exception as e:          # OSError, ValueError (tomllib.TOMLDecodeError too), and whatever a check missed: the log is never worth the page
         print(f"  · changelog: not shown ({type(e).__name__}: {e})")
         return []
 
