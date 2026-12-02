@@ -21,7 +21,7 @@ from pathlib import Path
 
 from . import pictures, themes
 from .i18n import T
-from .themes import Notes, cut, pick, sane
+from .themes import Notes, cut, pick
 from .themes import html_escape as esc
 
 KEYS = {"title", "themes", "before", "arrow", "after", "footer"}
@@ -161,9 +161,7 @@ class Reader:
         if not isinstance(raw, dict):
             self.notes.wrong_shape()
             return None
-        bad = [k for k in raw if k not in allowed]
-        if bad:
-            self.notes.add("warn_card_key", setting=sane(bad[0]))
+        self.notes.keys(raw, allowed, "", "warn_card_key")
         return raw
 
     def badge(self, value) -> str:

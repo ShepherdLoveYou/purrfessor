@@ -303,10 +303,14 @@ def test_the_limits_cut_with_an_ellipsis_and_the_badge_is_six_characters():
     assert f'>{"x" * 159}…</div></div>' in h and f'>{"x" * 159}…</span>' in h and ">ABCDEF</span>" in h and "ABCDEFG<" not in h
 
 
-def test_unknown_keys_are_ignored_with_a_cleaned_name():
-    card, _ = prep({"before": {"image": BEFORE, "weird key <b>": 1}, "mystery": 2})
+def test_an_unknown_key_is_ignored_and_never_printed_and_a_close_word_of_ours_is_the_hint():
+    card, _ = prep({"before": {"image": BEFORE, "weird key <b>": 1, "captions": "x"}, "mystery": 2, "themess": ["honey"]})
     said = " ".join(card.problems)
-    assert card.ok and len(card.problems) == 2 and "weird?key??b?" in said and "mystery" in said and "<b>" not in said
+    assert card.ok and len(card.problems) == 2 and "weird" not in said and "mystery" not in said and "<b>" not in said and "themess" not in said
+    assert said.count("one setting is not used by the page, so it was ignored") == 2      # one alert for a table, whatever the number of keys
+    assert 'did you mean "themes"?' in card.problems[0] + card.problems[1] and 'did you mean "caption"?' in card.problems[0] + card.problems[1]
+    assert not any("did you mean" in p for p in prep({"before": {"image": BEFORE}, "mystery": 2})[0].problems)
+    assert "（是不是想写“caption”？）" in " ".join(prep({"before": {"image": BEFORE, "captions": "x"}}, "zh")[0].problems)
 
 
 # ---------------------------------------------------------------- the texts
@@ -446,7 +450,7 @@ def test_the_build_log_says_counts_only(build, capsys):
 def test_the_picture_alerts_come_after_the_theme_alerts_and_every_other_alert(build):
     page = build(NOW, token=False, config=conf({"before": {"image": "missing.png"}, "after": {"image": AFTER}}, extra="\n[theme]\nmystery = 1\n"), lang="en")
     assert "CANVAS_TOKEN" in page.warnings[0]
-    assert len(page.warnings) == 3 and "mystery" in page.warnings[1] and "the before picture" in page.warnings[2]
+    assert len(page.warnings) == 3 and page.warnings[1].startswith("[theme]: one setting is not used") and "mystery" not in page.warnings[1] and "the before picture" in page.warnings[2]
 
 
 def test_a_relative_path_is_read_from_the_folder_of_the_config(build, tmp_path):

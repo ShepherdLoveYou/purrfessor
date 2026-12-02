@@ -19,8 +19,10 @@ Every colour from the config is re-validated before it reaches CSS or the script
 """
 from __future__ import annotations
 
+import difflib
 import html
 import json
+import math
 import re
 import tomllib
 from dataclasses import dataclass, field
@@ -106,11 +108,12 @@ def mix(a: str, b: str, share: float) -> str:
 # ---------------------------------------------------------------- the audit and the fitter
 
 class Drop(Exception):
-    """A mode that cannot be made readable: the whole theme is dropped. `code` is polarity | text | accent | labels | final."""
+    """A mode that cannot be made readable: the whole theme is dropped. `code` is polarity | text | accent | labels | final; for `final`
+    `row` is the audit row that failed (the message names the real pair)."""
 
-    def __init__(self, code: str, ratio: float = 0.0):
+    def __init__(self, code: str, ratio: float = 0.0, row: str = ""):
         super().__init__(code)
-        self.code, self.ratio = code, ratio
+        self.code, self.ratio, self.row = code, ratio, row
 
 
 @dataclass(frozen=True)
@@ -247,7 +250,7 @@ def fit(mode: str, slots: dict) -> Fit:
                 done = Fit(page, card, text, accent, fill, fg, muted, link, k, hot)
                 bad = failures(mode, done)
                 if bad:
-                    raise Drop("final", bad[0][1])
+                    raise Drop("final", bad[0][1], bad[0][0])
                 return done
     raise Drop("labels")
 
@@ -290,6 +293,7 @@ class Theme:
     fits: dict                       # mode → Fit (a mode without a colour of its own is not here: Tabler's own look shows)
     logo_ref: object = None
     logo: pictures.Picture | None = None
+    n: int = 0                       # its place among the [[theme.custom]] blocks of the config (0 = a built-in one): what an alert says
 
     def label(self, t: T) -> str:
         text = t(f"theme_{self.id}") if self.builtin else pick(self.name, t.lang)
@@ -317,17 +321,21 @@ class Notes:
             self.shape = True
             self.add(self.shape_key)
 
-    def keys(self, table: dict, allowed, where: str) -> None:
+    def keys(self, table: dict, allowed, where: str, message: str = "warn_theme_key") -> None:
+        """One alert for the first setting the page does not use. The person's own word is never printed (a table named after a private id
+        would reach the public log): only a word of OUR list, and only when it is close to what was written."""
         bad = [k for k in table if k not in allowed]
         if bad:
-            self.add("warn_theme_key", where=where, setting=sane(bad[0]))
+            near = next((m for k in bad if (m := difflib.get_close_matches(sane(k), sorted(allowed), n=1, cutoff=.7))), [])
+            self.add(message, where=where, hint=self.t("hint_word", word=near[0]) if near else "")
 
 
-def why(t: T, code: str, mode: str = "", ratio: float = 0.0) -> str:
+def why(t: T, code: str, mode: str = "", ratio: float = 0.0, row: str = "") -> str:
+    """The reason a mode was dropped, as a sentence. The ratio is rounded DOWN to two decimals: a pair that fails never reads "4.5"."""
     m = t(f"mode_{mode}") if mode else ""
-    return {"polarity": lambda: t("why_polarity", mode=m), "text": lambda: t("why_text", mode=m, ratio=f"{ratio:.1f}"),
+    return {"polarity": lambda: t("why_polarity", mode=m), "text": lambda: t("why_text", mode=m, ratio=f"{math.floor(ratio * 100) / 100:.2f}"),
             "accent": lambda: t("why_accent", mode=m), "labels": lambda: t("why_labels", mode=m),
-            "final": lambda: t("why_labels", mode=m)}[code]()
+            "final": lambda: t("why_wash" if "wash" in row else "why_labels", mode=m)}[code]()
 
 
 def parse_theme(raw, n: int, known: dict, notes: Notes, builtin: bool = False) -> Theme | None:
@@ -355,7 +363,7 @@ def parse_theme(raw, n: int, known: dict, notes: Notes, builtin: bool = False) -
             return None
         parent = known.get(want)
     own: dict = {m: {} for m in MODES}
-    bad_colour = False
+    bad_colour, notes_after = False, []                   # part notices wait until the block is known to be kept: a dropped block gets one alert
     for mode in MODES:
         table = raw.get(mode)
         if table is None:
@@ -378,7 +386,7 @@ def parse_theme(raw, n: int, known: dict, notes: Notes, builtin: bool = False) -
                 own[mode].setdefault("accent", h)
         bad_colour = bad_colour or not h
     if bad_colour:
-        notes.add("warn_theme_part", n=n, why=t("why_colour"))
+        notes_after.append(t("why_colour"))
     slots = {m: {**(parent.slots[m] if parent else {}), **own[m]} for m in MODES}
     name = raw.get("name")
     if not builtin and name is not None:                  # no name at all is fine (the id is shown); one the page cannot show is said
@@ -386,16 +394,18 @@ def parse_theme(raw, n: int, known: dict, notes: Notes, builtin: bool = False) -
             notes.wrong_shape()
             name = None
         elif not pick(name, t.lang):
-            notes.add("warn_theme_part", n=n, why=t("why_name"))
+            notes_after.append(t("why_name"))
     fits = {}
     for mode in MODES:
         if slots[mode]:
             try:
                 fits[mode] = fit(mode, {**TABLER[mode], **slots[mode]})
             except Drop as e:
-                drop(why(t, e.code, mode, e.ratio))
+                drop(why(t, e.code, mode, e.ratio, e.row))
                 return None
-    return Theme(ident, builtin, name if not builtin else None, slots, fits, raw.get("logo") if not builtin else None)
+    for reason in notes_after:
+        notes.add("warn_theme_part", n=n, why=reason)
+    return Theme(ident, builtin, name if not builtin else None, slots, fits, raw.get("logo") if not builtin else None, n=0 if builtin else n)
 
 
 def builtin_themes(notes: Notes) -> dict:
@@ -601,11 +611,10 @@ def build(S, t: T) -> Look:
     emitted = [known[i] for i in ids if i != "default"] if picker else ([known[default]] if default != "default" else [])
     for theme in emitted:                                        # a logo can only fail itself, never the theme
         if theme.logo_ref is not None:
-            n = (mine.index(theme.id) + 1) if theme.id in mine else 0
             try:
                 theme.logo = pictures.load(theme.logo_ref, getattr(S, "base", Path.cwd()), limit=pictures.MAX_LOGO_BYTES)
             except pictures.PictureError as e:
-                notes.add("warn_theme_part", n=n, why=f"{t('where_logo')}: {picture_why(t, e.code, pictures.MAX_LOGO_BYTES)}")
+                notes.add("warn_theme_part", n=theme.n, why=f"{t('where_logo')}: {picture_why(t, e.code, pictures.MAX_LOGO_BYTES)}")
     look = Look(ids=ids, default=default, picker=picker and len(ids) > 1, problems=notes.lines, mine=len(mine))
     look.adjusted = sum(any(f.adjusted for f in th.fits.values()) for th in emitted)
     css = [palette_rules(th) for th in emitted]

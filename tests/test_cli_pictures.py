@@ -201,7 +201,7 @@ def test_the_boundaries_are_in_bytes_and_not_in_characters(upload):
 def test_problems_with_the_themes_or_the_picture_card_are_printed_and_do_not_stop_the_upload(upload):
     gh, out = upload('language = "en"\n[theme]\nmystery = 1\n[picture_card.before]\nimage = "missing.png"\n')
     assert "PURRFESSOR_CONFIG" in gh.set
-    assert "  ! [theme]" in out and "mystery" in out and "the before picture" in out and "no usable picture" in out and "missing.png" not in out
+    assert "  ! [theme]: one setting is not used by the page" in out and "mystery" not in out and "the before picture" in out and "no usable picture" in out and "missing.png" not in out
 
 
 def test_crlf_line_endings_are_fine(upload):

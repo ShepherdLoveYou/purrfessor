@@ -243,13 +243,13 @@ def test_a_dropped_theme_is_an_alert_on_the_page_in_the_page_language(build):
     bad = mine(light='page = "#fff3c6"\ncard = "#fffbe8"\ntext = "#e0d8b0"\naccent = "#8f5400"')
     en = build(NOW, config=conf_tables("", bad), lang="en")
     zh = build(NOW, config=conf_tables("", bad), lang="zh")
-    assert 'value="mine"' not in en.html and "Theme 1 was left out" in en.warnings[-1] and "contrast" in en.warnings[-1]
-    assert "第 1 个主题没有启用" in zh.warnings[-1] and "对比度" in zh.warnings[-1]
+    assert 'value="mine"' not in en.html and "Theme block 1 of [[theme.custom]] was left out" in en.warnings[-1] and "contrast" in en.warnings[-1]
+    assert "[[theme.custom]] 里的第 1 块主题没有启用" in zh.warnings[-1] and "对比度" in zh.warnings[-1]
 
 
 def test_the_theme_alerts_come_after_every_other_alert(build):
     page = build(NOW, token=False, config=conf_tables("", mine(light='page = "#fff3c6"\ncard = "#fffbe8"\ntext = "#e0d8b0"\naccent = "#8f5400"')), lang="en")
-    assert "CANVAS_TOKEN" in page.warnings[0] and "Theme 1 was left out" in page.warnings[-1] and len(page.warnings) == 2
+    assert "CANVAS_TOKEN" in page.warnings[0] and "Theme block 1 of [[theme.custom]] was left out" in page.warnings[-1] and len(page.warnings) == 2
 
 
 def test_nothing_from_the_config_reaches_a_warning_the_log_or_an_alert(build, capsys):
@@ -263,6 +263,15 @@ def test_nothing_from_the_config_reaches_a_warning_the_log_or_an_alert(build, ca
         assert page.warnings and not any(secret in w for w in page.warnings)
         assert secret not in out.out and secret not in out.err
         assert secret not in re.sub(r'<script type="application/json".*?</script>', "", page.html, flags=re.S)
+
+
+def test_a_table_named_after_a_private_id_is_not_printed_in_the_page_the_log_or_an_alert(build, capsys):
+    """Reproduced: `[theme.mysecretname]` was printed as "mysecretname" in the alert, the page and the build log of a public repo."""
+    for lang in ("zh", "en"):
+        page = build(NOW, config=conf_tables("[theme.mysecretname]\nx = 1\n", mine("ok")), lang=lang)
+        out = capsys.readouterr()
+        assert any("[theme]" in w for w in page.warnings), page.warnings
+        assert "mysecretname" not in page.html and "mysecretname" not in out.out + out.err and not any("mysecretname" in w for w in page.warnings)
 
 
 def test_a_failure_nobody_foresaw_still_builds_the_page_with_one_alert(build, monkeypatch, capsys):

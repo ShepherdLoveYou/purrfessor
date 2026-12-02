@@ -283,14 +283,14 @@ def test_an_id_of_lowercase_letters_digits_and_dashes_is_accepted(ident):
 def test_any_other_id_drops_the_block_with_a_page_alert(ident):
     look, ids = prep_ids({**MINE, "id": ident})
     assert ids == ["default", "honey", "mint", "slate"]
-    assert len(look.problems) == 1 and "Theme 1" in look.problems[0] and "left out" in look.problems[0]
+    assert len(look.problems) == 1 and "Theme block 1 of [[theme.custom]]" in look.problems[0] and "left out" in look.problems[0]
 
 
 def test_a_block_without_an_id_is_dropped_and_two_with_the_same_id_keep_the_first():
     look, ids = prep_ids({k: v for k, v in MINE.items() if k != "id"})
     assert "mine" not in ids and len(look.problems) == 1
     look, ids = prep_ids(MINE, {**MINE, "accent": "#112233"})
-    assert ids.count("mine") == 1 and len(look.problems) == 1 and "Theme 2" in look.problems[0]
+    assert ids.count("mine") == 1 and len(look.problems) == 1 and "Theme block 2 of [[theme.custom]]" in look.problems[0]
 
 
 def test_extends_inherits_per_mode_and_per_slot_and_the_own_value_wins():
@@ -346,7 +346,7 @@ def test_a_slot_that_is_not_a_colour_is_ignored_and_inherited_and_said_once():
     look, ids = prep_ids({"id": "mine", "extends": "honey", "light": {"accent": "red", "page": 5}, "dark": {"text": "#12"}},
                          offer=["mine"])
     assert "mine" in ids
-    assert [p for p in look.problems if "Theme 1" in p and "colour" in p] and len(look.problems) <= 2
+    assert [p for p in look.problems if "Theme block 1 of [[theme.custom]]" in p and "colour" in p] and len(look.problems) <= 2
 
 
 def test_a_theme_whose_text_cannot_be_read_is_dropped_with_the_reason_in_the_users_words():
@@ -475,7 +475,7 @@ def test_a_logo_is_fitted_in_52_by_52_and_never_drawn_above_twice_its_pixels(w, 
 def test_a_logo_that_fails_costs_the_logo_and_not_the_theme(tmp_path, ref):
     look = prep({"custom": [{**MINE, "logo": ref}], "offer": ["mine"]}, base=tmp_path)
     assert "mine" in look.ids and look.logos_html == "" and 'data-palette="mine"' in look.css
-    assert len(look.problems) == 1 and "Theme 1" in look.problems[0] and "logo" in look.problems[0]
+    assert len(look.problems) == 1 and "Theme block 1 of [[theme.custom]]" in look.problems[0] and "logo" in look.problems[0]
 
 
 def test_a_logo_over_30_kb_is_refused(tmp_path):
@@ -678,10 +678,90 @@ def test_no_value_from_the_config_is_in_any_alert(tmp_path):
         assert secret not in look.css + look.script + look.picker_html + look.log
 
 
-def test_a_key_in_an_alert_is_cut_and_cleaned():
-    look = prep({"custom": [{"id": "ok", "light": LIGHT, "weird key <b>and a long name that goes on": 1}]})
+GREY_PAIR = {"page": "#ffffff", "card": "#ffffff", "text": "#777777", "accent": "#8f5400"}
+
+
+def test_the_ratio_in_an_alert_is_rounded_down_so_a_failing_pair_never_reads_4_5():
+    """Reproduced: text #777777 on white is 4.478, and the alert said "contrast 4.5 to 1, at least 4.5 is needed"."""
+    look = prep({"custom": [{"id": "grey", "light": GREY_PAIR}]})
+    assert len(look.problems) == 1 and "(contrast 4.47:1, at least 4.5:1 is needed)" in look.problems[0] and "4.5 to 1" not in look.problems[0]
+    assert "对比度 4.47:1，至少要 4.5:1" in prep({"custom": [{"id": "grey", "light": GREY_PAIR}]}, "zh").problems[0]
+    for ratio, want in ((4.478, "4.47"), (4.4999999, "4.49"), (4.499, "4.49"), (1.0, "1.00"), (2.9999, "2.99"), (3, "3.00"), (0.0, "0.00")):
+        said = themes.why(T("en"), "text", "light", ratio)
+        assert f"contrast {want}:1," in said, (ratio, said)
+    sweep = [v for v in range(0x70, 0x78) if 1 < themes.contrast("#ffffff", "#%02x%02x%02x" % (v, v, v)) < 4.5]
+    assert sweep
+    for v in sweep:
+        c = "#%02x%02x%02x" % (v, v, v)
+        said = themes.why(T("en"), "text", "light", themes.contrast("#ffffff", c))
+        assert "contrast 4.50:1" not in said, (c, said)
+
+
+def test_a_dropped_block_gets_one_alert_and_a_kept_block_gets_its_part_notices():
+    """Reproduced: a block with a name this language cannot show and a text too faint got "no name for this language" and then "left out"."""
+    both = {"id": "a", "name": {"zh": "只有中文"}, "light": GREY_PAIR}
+    assert len(prep({"custom": [both]}).problems) == 1
+    assert len(prep({"custom": [{**both, "light": {**GREY_PAIR, "page": "red"}}]}).problems) == 1                      # a bad colour too: still one
+    kept = prep({"custom": [{"id": "a", "name": {"zh": "只有中文"}, "light": {**LIGHT, "accent": "red"}}]})
+    assert len(kept.problems) == 2 and all("one part was ignored" in p for p in kept.problems) and "a" in kept.ids
+
+
+def test_the_evidence_palette_is_dropped_with_the_message_about_the_accent_tint_and_not_the_mid_grey_one():
+    """Reproduced: text 4.98:1 on the card and 4.61:1 on the page, dropped on "text on accent wash", and the alert said to avoid a card of mid-grey."""
+    slots = {"page": "#91f5f6", "card": "#f5eaf4", "text": "#117443", "accent": "#083b9b"}
+    with pytest.raises(Drop) as e:
+        fit("light", slots)
+    assert e.value.code == "final" and e.value.row == "text on accent wash" and e.value.ratio < 4.5
+    en, zh = prep({"custom": [{"id": "a", "light": slots}]}), prep({"custom": [{"id": "a", "light": slots}]}, "zh")
+    assert len(en.problems) == 1 and "tint that the accent colour gives a card" in en.problems[0] and "mid-grey" not in en.problems[0]
+    assert "被强调色染浅的卡片" in zh.problems[0] and "中灰色" not in zh.problems[0]
+    t = T("en")
+    assert themes.why(t, "final", "dark", 4.0, "grey on accent wash") == t("why_wash", mode=t("mode_dark"))
+    assert themes.why(t, "final", "dark", 4.0, "grey on page") == t("why_labels", mode=t("mode_dark"))                # any other row keeps the old sentence
+    assert themes.why(t, "final", "dark", 4.0) == t("why_labels", mode=t("mode_dark"))
+
+
+def test_an_alert_names_the_block_of_the_config_and_the_logo_alert_too():
+    """Reproduced: a logo alert said "Theme 1" for the second block when the first had been left out."""
+    blocks = [{"id": "Bad Id"}, {"id": "two", "logo": "zq-missing-logo.png"}, {"id": "three", "light": {**LIGHT, "text": "#ddd6b0"}}, {"id": "four", "logo": "zq-missing-too.png"}]
+    look = prep({"custom": blocks})
+    said = {n: [p for p in look.problems if f"Theme block {n} of [[theme.custom]]" in p] for n in (1, 2, 3, 4)}
+    assert [len(said[n]) for n in (1, 2, 3, 4)] == [1, 1, 1, 1], look.problems
+    assert "was left out" in said[1][0] and "one part was ignored" in said[2][0] and "logo" in said[2][0] and "was left out" in said[3][0] and "logo" in said[4][0]
+    assert "[[theme.custom]] 里的第 4 块主题" in " ".join(prep({"custom": blocks}, "zh").problems)
+    assert [t.n for t in (themes.parse_theme(b, i, {}, themes.Notes(T("en"))) for i, b in enumerate(blocks, 1)) if t] == [2, 4]
+    assert all(t.n == 0 for t in themes.builtin_themes(themes.Notes(T("en"))).values())
+
+
+def test_the_texts_of_the_alerts_have_the_new_words():
+    en = STRINGS["en"]
+    assert "[section]" in en["warn_theme_shape"] and "table" not in en["warn_theme_shape"]
+    assert "paths such as C:/..." in en["why_pic_url"] and "drive letters" not in en["why_pic_url"]
+    assert en["why_polarity"].endswith("do not suit that mode") and "(" in en["why_polarity"]
+    assert "{setting}" not in en["warn_theme_key"] and "{setting}" not in en["warn_card_key"] and "{hint}" in en["warn_theme_key"] and "{hint}" in en["warn_card_key"]
+    assert "{setting}" not in STRINGS["zh"]["warn_theme_key"] and "{hint}" in STRINGS["zh"]["warn_card_key"]
+
+
+def test_an_unknown_key_is_never_printed_not_even_cut_and_cleaned():
+    """Reproduced: `[theme.mysecretname]` was printed as "mysecretname" in the page alert and in the public Actions log."""
+    look = prep({"custom": [{"id": "ok", "light": LIGHT, "weird key <b>and a long name that goes on": 1}], "mysecretname": {"x": 1}})
     text = " ".join(look.problems)
-    assert "weird?key??b?and" in text and "<b>" not in text and "goes on" not in text
+    assert len(look.problems) == 2 and "mysecretname" not in text and "weird" not in text and "<b>" not in text and "goes on" not in text
+    assert all("one setting is not used by the page, so it was ignored" in p and "did you mean" not in p for p in look.problems)
+
+
+@pytest.mark.parametrize("cfg, typo, word", [
+    ({"pciker": False}, "pciker", "picker"), ({"offers": ["default"]}, "offers", "offer"), ({"defualt": "honey"}, "defualt", "default"),
+    ({"custom": [{"id": "ok", "extend": "honey"}]}, "extend", "extends"), ({"custom": [{"id": "ok", "light": {"pagee": "#fff"}}]}, "pagee", "page"),
+    ({"custom": [{"id": "ok", "dark": {"acent": "#fff"}}]}, "acent", "accent"),
+    ({"zzz-private": 1, "pciker": False}, "zzz-private", "picker")])             # the first bad key has no near word: the second one's is used
+def test_a_key_close_to_a_word_of_ours_gets_that_word_as_a_hint_and_never_the_typo(cfg, typo, word):
+    look = prep(cfg)
+    text = " ".join(look.problems)
+    assert f'(did you mean "{word}"?)' in text and len(look.problems) == 1, look.problems
+    assert typo not in text.replace(f'"{word}"', "") or typo == "extend"      # "extend" is a prefix of the hint "extends"
+    assert "pciker" not in text and "zzz" not in text
+    assert f"（是不是想写“{word}”？）" in " ".join(prep(cfg, "zh").problems)
 
 
 def test_a_failure_nobody_foresaw_is_the_default_look_and_one_alert(monkeypatch, capsys):
