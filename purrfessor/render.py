@@ -15,7 +15,7 @@ from .i18n import JS, T
 from .changelog import Entry
 from .icons import ICONS
 from .vendor import head_tags
-from .model import Task, as_date
+from .model import Task, as_date, half_up
 from .schedule import classes_on, classify, label, week_number
 
 PKG = Path(__file__).resolve().parent
@@ -384,6 +384,11 @@ def below_100(pct: float) -> float:
     return min(pct, 99.9) if pct < 100 else pct
 
 
+def one_decimal(pct: float) -> str:
+    """A grade or a rate with one decimal, a tie rounded up (Canvas's 98.25 is "98.3", as it is when a student rounds it)."""
+    return f"{half_up(pct):.1f}"
+
+
 def grades_card(grades: list[dict], colors: dict, t: T) -> str:
     """One row per course: course and missing / late flags on top, then the grade Canvas shows and the rate on graded
     work (one decimal each), with a thin bar for that rate and the points under it. On a phone a row is about 107 px, at any width from 320 up:
@@ -392,15 +397,15 @@ def grades_card(grades: list[dict], colors: dict, t: T) -> str:
         return ""
     rows = []
     for g in grades:
-        cur = (f'<span class="h3 mb-0">{below_100(g["current"]):.1f}%</span>' if g["current"] is not None
+        cur = (f'<span class="h3 mb-0">{one_decimal(below_100(g["current"]))}%</span>' if g["current"] is not None
                else f'<span class="text-secondary">{t("grade_hidden")}</span>')
         rate, bar = f'<span class="text-secondary">{t("grade_none")}</span>', ""
         if g["rate"] is not None:
             pct = min(g["rate"], 99.9) if g["earned"] < g["possible"] else g["rate"]     # 1459.25/1460 is not "100%"
             points = {"earned": f"{g['earned']:g}", "possible": f"{g['possible']:g}", "n": g["graded"]}
-            label = t("grade_rate_val", rate=f"{pct:.1f}", **points)
+            label = t("grade_rate_val", rate=one_decimal(pct), **points)
             detail = t("grade_rate_detail", **points)
-            rate = f'<span class="h3 mb-0">{pct:.1f}%</span>'
+            rate = f'<span class="h3 mb-0">{one_decimal(pct)}%</span>'
             bar = (f'<div class="col-12 order-sm-2"><div class="progress progress-sm" role="progressbar" aria-label="{esc(label)}" '
                    f'aria-valuenow="{min(pct, 100):.1f}" aria-valuemin="0" aria-valuemax="100">'      # extra credit: the text says 105, the bar is full
                    f'<div class="progress-bar" style="width:{min(pct, 100):.1f}%"></div></div>'

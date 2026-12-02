@@ -11,7 +11,7 @@ import urllib.request
 from datetime import date, datetime, time, timedelta
 from typing import Callable
 
-from .model import Task, parse_iso
+from .model import Task, number, parse_iso, percent
 
 Get = Callable[..., object]
 Fetched = list[tuple[dict, list[dict]]]       # (course, its students/submissions): see submissions()
@@ -265,16 +265,20 @@ def submissions(get: Get, courses: list[dict], section_pattern: re.Pattern | Non
 
 def grades(fetched: Fetched, names: dict) -> list[dict]:
     """Per course: current grade (often hidden by instructors), unweighted rate on graded work,
-    missing and late counts. Lecture + discussion Canvas courses are merged by display name."""
+    missing and late counts. Lecture + discussion Canvas courses are merged by display name.
+    Work worth 0 points still counts what it earned (extra credit, say 3.5 of 0): Canvas adds it to the score, and the
+    rate without it came out lower than Canvas's own. It adds to the points earned and not to the points possible.
+    0 分的作业（加分项）得的分也要算进去：Canvas 把它加进总分；不算的话得分率比 Canvas 低一截。"""
     rows = []
     for c, subs in fetched:
         enr = next((e for e in c.get("enrollments") or [] if e.get("type") == "student"), {})
-        graded = [s for s in subs if s.get("score") is not None and (s.get("assignment") or {}).get("points_possible")
+        points = lambda s: number((s.get("assignment") or {}).get("points_possible"))  # noqa: E731
+        graded = [s for s in subs if number(s.get("score")) is not None and points(s) is not None
                   and not (s.get("assignment") or {}).get("omit_from_final_grade")]
         rows.append({"course": names.get(c["id"]) or course_label(c.get("course_code", "")),
                      "current": enr.get("computed_current_score"), "graded": len(graded),
-                     "earned": sum(s["score"] for s in graded),
-                     "possible": sum(s["assignment"]["points_possible"] for s in graded),
+                     "earned": sum(number(s["score"]) for s in graded),
+                     "possible": sum(points(s) for s in graded),
                      "missing": sum(bool(s.get("missing")) for s in subs),
                      "late": sum(bool(s.get("late")) for s in subs)})
     merged: dict[str, dict] = {}
@@ -285,7 +289,7 @@ def grades(fetched: Fetched, names: dict) -> list[dict]:
         m["current"] = m["current"] if m["current"] is not None else g["current"]
     for m in merged.values():
         m["earned"], m["possible"] = round(m["earned"], 2), round(m["possible"], 2)
-        m["rate"] = round(m["earned"] / m["possible"] * 100, 1) if m["possible"] else None
+        m["rate"] = percent(m["earned"], m["possible"]) if m["possible"] else None
     return sorted(merged.values(), key=lambda g: g["course"])
 
 

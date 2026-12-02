@@ -8,6 +8,8 @@ import pytest
 from browser import needs_cdn, needs_chrome, run_page
 from conftest import COURSES, FakeCanvas, pt
 
+from purrfessor.model import half_up, percent
+
 NOW = pt("2026-10-20 12:00")
 
 
@@ -78,6 +80,52 @@ def test_the_total_is_never_rounded_up_to_100_either(build):
     assert '<span class="h3 mb-0">91.6%</span>' in current_card(build, 91.57)                  # everything else rounds as before
     assert '<span class="h3 mb-0">100.0%</span>' in current_card(build, 100)                  # full marks are still 100
     assert '<span class="h3 mb-0">103.5%</span>' in current_card(build, 103.5)                # and extra credit keeps its number
+
+
+# ---------------------------------------------------------------- work worth 0 points, and a tie
+
+def test_work_worth_zero_points_adds_what_it_earned_to_the_rate(build):
+    """An extra-credit item worth 0 points (3.5 of 0, kept in the final grade) adds to the points earned, not to the points possible;
+    without it the card's rate came out lower than Canvas's own."""
+    card = grades(build, [sub(40, 50), sub(45, 50), sub(3.5, 0)])
+    assert '<span class="h3 mb-0">88.5%</span>' in card and "88.5/100 · 3 项" in card
+    assert 'aria-label="已批改作业得分率 88.5%（88.5/100 分，3 项）"' in card
+
+
+def test_work_worth_zero_points_that_does_not_count_still_does_not(build):
+    """Omitted from the final grade, not graded, or points that are not a number: left out, as before."""
+    odd = [sub(3.5, 0, omit=True), sub(None, 0), {"score": 5, "assignment": {"points_possible": None}}, {"score": 5, "assignment": {}}]
+    card = grades(build, [sub(9, 10), *odd])
+    assert '<span class="h3 mb-0">90.0%</span>' in card and "9/10 · 1 项" in card
+
+
+def test_a_course_with_only_zero_point_work_has_no_rate(build):
+    card = grades(build, [sub(3.5, 0)])
+    assert card.count("progressbar") == 0 and card.count("暂无批改") == 2 and "NaN" not in card and "%" in card
+
+
+def test_points_that_arrive_as_text_are_still_points(build):
+    assert "9/10 · 1 项" in grades(build, [sub("9", "10")])
+
+
+@pytest.mark.parametrize("x,wanted", [(98.25, 98.3), (91.55, 91.6), (31.25, 31.3), (0.05, 0.1), (98.24, 98.2), (91.57, 91.6), (100, 100.0),
+                                      (2.675, 2.7), (-1.25, -1.3), (1e-05, 0.0)])
+def test_a_tie_rounds_up_like_school_not_to_the_even_digit(x, wanted):
+    """Python takes the even digit (98.25 → 98.2, 31.25 → 31.2); Canvas shows 98.25 and the student rounds it to 98.3."""
+    assert half_up(x) == wanted
+
+
+def test_a_rate_is_made_from_the_points_as_written():
+    assert percent(25, 80) == 31.3 and percent(1957, 2000) == 97.9 and percent(214.5, 218) == 98.4 and percent(9, 10) == 90.0
+    assert percent(1, 3) == 33.3 and percent(2, 3) == 66.7 and percent(5, 5) == 100.0
+
+
+def test_the_grade_canvas_shows_with_a_tie_and_the_rate_with_a_tie_are_both_rounded_up(build):
+    assert '<span class="h3 mb-0">98.3%</span>' in current_card(build, 98.25)           # was 98.2
+    assert '<span class="h3 mb-0">91.6%</span>' in current_card(build, 91.55)           # was 91.5
+    card = grades(build, [sub(25, 80)])                                                  # 31.25%
+    assert '<span class="h3 mb-0">31.3%</span>' in card and "25/80 · 1 项" in card and 'aria-label="已批改作业得分率 31.3%' in card
+    assert '<span class="h3 mb-0">97.9%</span>' in grades(build, [sub(1957, 2000)])      # 97.85, as the points say (the float is 97.8499…)
 
 
 def test_each_course_with_graded_work_has_a_labelled_progress_bar(build):

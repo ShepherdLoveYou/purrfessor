@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -62,6 +63,18 @@ def number(v) -> int | float | None:
         except ValueError:
             return None
     return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+
+
+def half_up(x, digits: int = 1) -> float:
+    """x rounded to `digits` decimals, a tie going up: 98.25 is 98.3. Python's round() and format() take the nearest binary number
+    and then the even digit (98.25 → 98.2, 31.25 → 31.2), while Canvas shows its own two decimals and a student rounds like school.
+    Canvas 给两位小数；四舍五入按学校里的算法（98.25 → 98.3），不用 Python 默认的"偶数优先"。"""
+    return float(Decimal(str(x)).quantize(Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP))
+
+
+def percent(part, whole, digits: int = 1) -> float:
+    """part / whole as a percentage, from the decimals as written (97.85 stays 97.85, not 97.8499…), a tie rounded up."""
+    return half_up(Decimal(str(part)) / Decimal(str(whole)) * 100, digits)
 
 
 def as_date(v) -> date:
