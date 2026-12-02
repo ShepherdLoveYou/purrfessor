@@ -3,6 +3,7 @@ The page's CDN files are removed first (unless a layout test asks for them), so 
 在无头 Chrome 里运行生成的页面：假时钟、脚本化的操作、最后读回页面状态。默认去掉 CDN 文件，所以大多数测试不需要网络。"""
 from __future__ import annotations
 
+import glob
 import html as htmllib
 import json
 import re
@@ -10,13 +11,23 @@ import shutil
 import subprocess
 import urllib.request
 from functools import lru_cache
+from pathlib import Path
 
 import pytest
 from conftest import CONFIG
 
 from purrfessor import vendor
 
-CHROME = next((p for p in ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+
+def _shell() -> str:
+    """The stripped-down headless browser (puppeteer's cache or the PATH) if there is one: it has no window, no GPU process and, on macOS, no
+    Dock icon that jumps for every page a test renders, and it starts several times faster than the full app.
+    有精简版无头浏览器（puppeteer 缓存或 PATH 里）就优先用它：没有窗口、没有 GPU 进程，macOS 上也不会每渲染一页就让 Dock 图标跳一下，启动也快得多。"""
+    found = sorted(glob.glob(str(Path.home() / ".cache/puppeteer/chrome-headless-shell/*/*/chrome-headless-shell")))
+    return shutil.which("chrome-headless-shell") or (found[-1] if found else "")
+
+
+CHROME = next((p for p in [_shell(), "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
                            shutil.which("google-chrome") or "", shutil.which("chromium") or ""]
                if p and shutil.os.path.exists(p)), None)
 
