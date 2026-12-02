@@ -143,6 +143,8 @@
   .wn-list { margin: .5rem 0 0; padding: 0; list-style: none; }
   .wn-list li { display: flex; gap: .5rem; align-items: baseline; padding: .25rem 0; }
   .wn-list li > span:not(.badge) { min-width: 0; }
+  /* one word with no break in it (a long link in a body, a title of 56 letters) wraps where the box ends instead of widening the page */
+  .wn-et, .wn-text, .wn-list li > span:not(.badge) { overflow-wrap: anywhere; }
   .wn-list .badge { flex: none; min-width: 3.5rem; text-align: center; }      /* the titles start in one column */
   /* behind the scenes: last, and quieter (the grey of secondary text, still 4.5:1) */
   .wn-list li[data-tag="infra"], .wn-row[data-tag="infra"] .wn-et { color: var(--tblr-secondary-color); }

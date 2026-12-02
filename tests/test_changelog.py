@@ -925,6 +925,28 @@ def test_the_panel_and_the_open_history_fit_the_screen_without_scrolling_sideway
     assert got["heads"] and min(got["heads"]) >= 44 and got["all"] > 800, got               # every version heading is a thumb-sized summary
 
 
+LONG = "https://example.com/" + "ab/" * 80                 # 260 characters with no place to break
+WORD = "Unbreakable" * 5 + "x"                              # 56 characters: the longest title the file allows
+
+
+def test_the_text_of_an_entry_may_break_inside_a_word():
+    assert re.search(r"\.wn-et, \.wn-text, \.wn-list li > span:not\(\.badge\) \{ overflow-wrap: anywhere; \}", TEMPLATE_HTML)
+
+
+@needs_chrome
+@needs_cdn
+@pytest.mark.parametrize("width", [320, 390, 768])
+def test_one_word_longer_than_the_line_wraps_instead_of_widening_the_page(build, tmp_path, width):
+    """The length limits do not stop it: a 260-character link has no place to break, and used to make the whole page scroll sideways
+    (the history 1500 px wide, the page 1521) with the history open, and a 56-letter title did the same in the panel."""
+    log = [release("0.2.0", "2026-12-01", Entry("new", {"zh": (WORD[:24], "说" + LONG[:139]), "en": (WORD, LONG[:260])})), release("0.1.0", "2026-11-04")]
+    assert len(WORD) == 56 and len(LONG) >= 260
+    for n, lang in enumerate(("zh", "en")):
+        (tmp_path / lang).mkdir()
+        got = run_page(build(NOW, lang=lang, changelog=log), tmp_path / lang, NOW, PANEL, size=(width, 900), cdn=True, init=CLEAR, steps=[(1500, OPEN_ALL)])
+        assert got["sw"] <= got["cw"] and got["wide"] == 0, (lang, got)
+
+
 def contrast_probe() -> str:
     return MEASURE.replace("'.cls.past, .task.checked'", "'#whatsnew'")
 
