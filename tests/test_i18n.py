@@ -88,3 +88,12 @@ def test_every_text_the_theme_and_picture_code_asks_for_exists_in_both_languages
         assert asked <= set(STRINGS[lang]), sorted(asked - set(STRINGS[lang]))
     pictures = {f"why_pic_{c}" for c in ("missing", "outside", "url", "type", "mime", "base64", "big", "pixels", "broken")}
     assert pictures <= set(STRINGS["en"]) and pictures <= set(STRINGS["zh"])
+
+
+def test_every_text_this_release_added_is_used_by_the_code_and_has_both_languages():
+    code = "".join(f.read_text(encoding="utf-8") for f in (Path(__file__).resolve().parents[1] / "purrfessor").glob("*.py") if f.name != "i18n.py")
+    for key in ("hint_word", "why_wash", "why_dname", "warn_theme_name"):
+        assert f'"{key}"' in code and key in STRINGS["en"] and key in STRINGS["zh"], key
+        assert not CJK.search(STRINGS["en"][key]) and CJK.search(STRINGS["zh"][key]), key
+    assert set(re.findall(r"\{(\w+)\}", STRINGS["zh"]["warn_theme_key"])) == set(re.findall(r"\{(\w+)\}", STRINGS["en"]["warn_theme_key"])) == {"where", "hint"}
+    assert re.findall(r"\{(\w+)\}", STRINGS["en"]["warn_card_key"]) == ["hint"] and re.findall(r"\{(\w+)\}", STRINGS["zh"]["warn_card_key"]) == ["hint"]

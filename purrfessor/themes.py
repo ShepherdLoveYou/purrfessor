@@ -474,7 +474,8 @@ PICKER_CSS = """.look{display:flex;flex-wrap:wrap;align-items:center;justify-con
 :root[data-bs-theme="dark"] .look-sw{--sw1:var(--d1);--sw2:var(--d2)}
 .look-opt input:focus-visible+.look-sw{outline:2px solid var(--ring);outline-offset:2px}
 .look-opt input:checked+.look-sw{box-shadow:0 0 0 2px var(--tblr-bg-surface),0 0 0 4px var(--tblr-body-color)}
-.look-opt input:checked~.look-name{font-weight:700}"""
+.look-opt input:checked~.look-name{font-weight:700}
+@media (forced-colors:active){.look-sw{forced-color-adjust:none}.look-opt input:checked+.look-sw{outline:3px solid Highlight;outline-offset:2px}}"""
 
 BOOT = """<script>
 (function () {
@@ -521,6 +522,7 @@ class Look:
     logos_html: str = ""
     problems: list = field(default_factory=list)
     log: str = ""
+    default_name: str = ""                                       # what the swatch of the built-in theme is called ("" = the stock name)
     adjusted: int = 0
     mine: int = 0
     logo_chars: int = 0
@@ -535,12 +537,12 @@ def swatch(theme: Theme | None, mode: str) -> tuple[str, str]:
     return (f.page, f.fill) if f else (TABLER[mode]["page"], TABLER[mode]["accent"])
 
 
-def picker_markup(offered: list, default: str, t: T) -> str:
+def picker_markup(offered: list, default: str, t: T, default_name: str = "") -> str:
     label = t("theme_label")
     opts = []
     for theme in offered:
         (l1, l2), (d1, d2) = swatch(theme, "light"), swatch(theme, "dark")
-        name = theme.label(t) if theme else t("theme_default")
+        name = theme.label(t) if theme else (default_name or t("theme_default"))          # the name is escaped below, and is in no script or style
         ident = theme.id if theme else "default"
         checked = " checked" if ident == default else ""
         opts.append(f'<label class="look-opt"><input type="radio" name="theme" value="{ident}"{checked}>'
@@ -562,7 +564,12 @@ def build(S, t: T) -> Look:
     elif not isinstance(cfg, dict):
         notes.wrong_shape()
         cfg = {}
-    notes.keys(cfg, {"default", "picker", "offer", "custom"}, "[theme]")
+    notes.keys(cfg, {"default", "picker", "offer", "custom", "default_name"}, "[theme]")
+    named, dname = cfg.get("default_name"), ""                  # the name of the swatch of the built-in theme: NOT which theme a new visitor sees (that is `default`)
+    if named is not None:
+        dname = cut(pick(named, t.lang), NAME_MAX) if isinstance(named, (str, dict)) else ""
+        if not dname:
+            notes.add("warn_theme_name", why=t("why_dname"))
     known = builtin_themes(Notes(t))
     builtin_ids = list(known)
     custom = cfg.get("custom", [])
@@ -615,14 +622,14 @@ def build(S, t: T) -> Look:
                 theme.logo = pictures.load(theme.logo_ref, getattr(S, "base", Path.cwd()), limit=pictures.MAX_LOGO_BYTES)
             except pictures.PictureError as e:
                 notes.add("warn_theme_part", n=theme.n, why=f"{t('where_logo')}: {picture_why(t, e.code, pictures.MAX_LOGO_BYTES)}")
-    look = Look(ids=ids, default=default, picker=picker and len(ids) > 1, problems=notes.lines, mine=len(mine))
+    look = Look(ids=ids, default=default, picker=picker and len(ids) > 1, problems=notes.lines, mine=len(mine), default_name=dname)
     look.adjusted = sum(any(f.adjusted for f in th.fits.values()) for th in emitted)
     css = [palette_rules(th) for th in emitted]
     if emitted:
         css.append(ROUTING)
     if look.picker:
         css.append(PICKER_CSS)
-        look.picker_html = picker_markup([None if i == "default" else known[i] for i in ids], default, t)
+        look.picker_html = picker_markup([None if i == "default" else known[i] for i in ids], default, t, dname)
     logos = [th for th in emitted if th.logo]
     if logos:
         css.append(".brand-alt{display:none}")

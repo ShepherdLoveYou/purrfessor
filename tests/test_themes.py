@@ -446,6 +446,46 @@ def test_names_are_picked_per_language_and_the_english_page_never_shows_chinese(
     assert f'class="look-name">{"x" * 23}…</span>' in long.picker_html
 
 
+def default_radio(look) -> tuple[str, str]:
+    """(value, name) of the built-in theme's option in the picker markup."""
+    m = re.search(r'<input type="radio" name="theme" value="(default)"[^>]*>.*?<span class="look-name">([^<]*)</span>', look.picker_html)
+    return m.group(1), m.group(2)
+
+
+@pytest.mark.parametrize("value, lang, shown, alerts", [
+    (None, "en", "Default", 0), (None, "zh", "默认", 0),
+    ("Purrfessor", "en", "Purrfessor", 0), ("Purrfessor", "zh", "Purrfessor", 0),
+    ({"zh": "喵教授", "en": "Purrfessor"}, "zh", "喵教授", 0), ({"zh": "喵教授", "en": "Purrfessor"}, "en", "Purrfessor", 0),
+    ({"en": "Purrfessor"}, "zh", "Purrfessor", 0), ({"en": "Purrfessor"}, "en", "Purrfessor", 0),
+    ("喵教授", "zh", "喵教授", 0), ("喵教授", "en", "Default", 1), ({"zh": "喵教授"}, "en", "Default", 1),     # a name this language cannot show: the stock one, said once
+    ("", "en", "Default", 1), ("  ", "zh", "默认", 1), ({}, "en", "Default", 1), ({"zh": ""}, "zh", "默认", 1), (5, "en", "Default", 1),
+    (True, "zh", "默认", 1), ([], "en", "Default", 1), ({"en": 5}, "en", "Default", 1), ({"zh": 5, "en": ["x"]}, "zh", "默认", 1),
+    ("x" * 40, "en", "x" * 23 + "…", 0), ("<b>x</b> & \"q\"", "en", "&lt;b&gt;x&lt;/b&gt; &amp; &quot;q&quot;", 0)])
+def test_the_built_in_theme_can_be_given_a_name_and_a_name_that_cannot_be_shown_is_the_stock_one_with_one_alert(value, lang, shown, alerts):
+    look = prep({} if value is None else {"default_name": value}, lang)
+    assert default_radio(look) == ("default", shown), look.picker_html
+    assert len(look.problems) == alerts and all("default theme" in p or "默认主题" in p for p in look.problems)
+    assert not any("not used by the page" in p or "页面用不到" in p for p in look.problems)             # it is a setting of [theme]
+    if alerts:
+        assert themes.T(lang)("warn_theme_name", why=T(lang)("why_dname")) in look.problems
+
+
+def test_the_name_of_the_built_in_theme_is_in_the_picker_and_nowhere_else_and_the_radio_keeps_its_value():
+    secret = "Zq9-private-name"
+    look = prep({"default_name": secret, "default": "honey"})
+    assert secret in look.picker_html and 'value="default"' in look.picker_html and 'value="honey" checked' in look.picker_html
+    assert look.default_name == secret
+    assert secret not in look.css + look.script + look.log + look.logos_html and not any(secret in p for p in look.problems)
+    assert prep({"default_name": secret, "picker": False}).picker_html == ""                  # no picker, no name anywhere
+    assert STRINGS["en"]["theme_default"] == "Default" and STRINGS["zh"]["theme_default"] == "默认"               # the stock names are unchanged
+
+
+def test_default_name_is_not_a_table_of_its_own_and_a_wrong_one_does_not_fail_the_build():
+    for odd in (None, 0, -1, 1.5, "x", ["x"], [], {}, {"a": 1}, {"zh": {"x": 1}}, datetime.date(2026, 12, 2)):
+        look = prep({"default_name": odd, "default": "mint"})
+        assert look.picker and look.default == "mint" and default_radio(look)[0] == "default"
+
+
 def test_hostile_names_are_text_only():
     for name in ('<img src=x onerror=alert(1)>', "{{DATA}}", "</script><script>alert(1)</script>", '" onmouseover="x', "a & b < c"):
         look = prep({"custom": [{**MINE, "name": name}]})
@@ -533,7 +573,7 @@ def test_the_css_never_touches_what_must_stay_the_same_in_every_theme():
 
 def test_the_css_has_only_plain_characters_and_balanced_braces():
     css = prep({"custom": [MINE, {"id": "kid", "extends": "mint", "accent": "#7a3d00"}]}).css
-    assert css.count("{") == css.count("}") and re.fullmatch(r"[\w\s:.,;#%()\[\]{}=\"!>+*~-]*", css), set(css) - set("abc")
+    assert css.count("{") == css.count("}") and re.fullmatch(r"[\w\s:.,;#%()\[\]{}=\"!>+*~@-]*", css), set(css) - set("abc")
     assert "</style" not in css.lower() and "<" not in css
 
 
@@ -599,6 +639,19 @@ def test_the_check_mark_on_the_fill_is_at_least_3_in_500_random_palettes_and_a_f
     f = fit("light", LIGHT)
     bad = themes.Fit(**{**f.__dict__, "fg": f.fill})                                    # the mark in the colour of its own fill
     assert ("check mark on fill", 1.0, 3.0) in themes.failures("light", bad)
+
+
+FORCED = ("@media (forced-colors:active){.look-sw{forced-color-adjust:none}"
+          ".look-opt input:checked+.look-sw{outline:3px solid Highlight;outline-offset:2px}}")
+
+
+def test_a_chosen_swatch_survives_forced_colours_and_only_a_page_with_a_picker_carries_the_rule():
+    """Reproduced in the emulator of the review: with forced colours every swatch lost its gradient and its ring and only the bold name was left.
+    (Headless Chrome here has no forced-colors switch, so this pins the CSS text.)"""
+    assert FORCED in themes.PICKER_CSS and prep({}).css.count(FORCED) == 1 and "Highlight" in prep({}).css
+    assert prep({"picker": False}).css == "" and prep({"picker": False, "default": "honey"}).css.count("forced-colors") == 0
+    css = prep({}).css
+    assert css.count("{") == css.count("}") and css.endswith(FORCED)                       # the last rule of the picker, balanced
 
 
 def test_the_boot_script_is_one_plain_script_with_only_ids_and_colours_in_it():

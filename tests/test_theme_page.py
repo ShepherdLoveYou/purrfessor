@@ -207,6 +207,26 @@ def test_the_english_page_has_no_chinese_even_with_chinese_theme_names_and_texts
     assert any("no name" in w for w in page.warnings)
 
 
+@pytest.mark.parametrize("name", ['{ zh = "喵教授", en = "Purrfessor" }', '"喵教授"', '{ zh = "喵教授" }', '"Purrfessor"'])
+def test_the_english_page_has_no_chinese_with_any_name_given_to_the_default_theme(build, name):
+    page = build(NOW, FakeCanvas(planner=[item(1, 1001, "Essay", pt("2026-10-10 23:59"))]), config=conf_tables(f"default_name = {name}", mine()), lang="en")
+    assert not CJK.search(everything(page.html)), CJK.findall(everything(page.html))[:5]
+    got = re.search(r'value="default"[^>]*>.*?class="look-name">([^<]*)</span>', page.html).group(1)
+    assert got == ("Purrfessor" if "Purrfessor" in name else "Default")
+    assert (len([w for w in page.warnings if "default theme" in w]) == (0 if "Purrfessor" in name else 1)), page.warnings
+
+
+def test_the_name_of_the_default_theme_is_in_the_picker_of_both_pages_and_the_radio_value_is_still_default(build, capsys):
+    config = conf_tables('default_name = { zh = "喵教授", en = "Purrfessor" }\ndefault = "mine"\noffer = ["default", "mine"]', mine())
+    zh, en = build(NOW, config=config, lang="zh"), build(NOW, config=config, lang="en")
+    assert 'value="default"><span class="look-sw"' in zh.html and 'class="look-name">喵教授</span>' in zh.html and 'class="look-name">Purrfessor</span>' in en.html
+    assert 'value="mine" checked' in en.html and "喵教授" not in en.html
+    head = en.html[en.html.index('<style id="look-css">'):en.html.index("</script>", en.html.index('<style id="look-css">'))]
+    assert "Purrfessor" not in head and "喵教授" not in zh.html[zh.html.index('<style id="look-css">'):zh.html.index("</script>", zh.html.index('<style id="look-css">'))]
+    out = capsys.readouterr().out
+    assert "Purrfessor" not in out and "喵教授" not in out                                   # the log has counts only
+
+
 def test_a_chinese_name_is_shown_on_the_chinese_page(build):
     page = build(NOW, config=conf_tables("", mine(extra='name = "我的配色"')))
     assert 'class="look-name">我的配色</span>' in page.html
