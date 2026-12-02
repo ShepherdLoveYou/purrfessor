@@ -45,10 +45,13 @@ def ask(prompt: str, default: str = "") -> str:
 
 
 def gh(*args: str, stdin: str | None = None, check: bool = True) -> str:
-    r = subprocess.run(["gh", *args], input=stdin, capture_output=True, text=True)
+    """Run gh. What goes in is sent as UTF-8 bytes: text mode would write every line break as the OS's own (CRLF on Windows), so the secret
+    that arrived would be longer than the number of bytes the preflight counted. 送进去的是 UTF-8 字节：文本模式在 Windows 上会把每个换行写成 CRLF，
+    上传的 secret 就会比预检查数的字节数多。"""
+    r = subprocess.run(["gh", *args], input=None if stdin is None else stdin.encode("utf-8"), capture_output=True)
     if check and r.returncode != 0:
-        raise SystemExit(f"gh {' '.join(args[:3])} failed: {r.stderr.strip()[:300]}")
-    return r.stdout.strip()
+        raise SystemExit(f"gh {' '.join(args[:3])} failed: {r.stderr.decode('utf-8', 'replace').strip()[:300]}")
+    return r.stdout.decode("utf-8", "replace").strip()
 
 
 def gh_ok(*args: str) -> bool:
@@ -218,6 +221,7 @@ def preflight(path: Path, text: str) -> None:
     t = T(S.language)
     look = themes.prepare(S, t)
     card = picture_card.prepare(S, t, look)
+    print(f"  · look: {look.log} · picture card: {card.log}")                  # counts only: the person sees the card is limited as meant before uploading
     for problem in look.problems + card.problems:
         print(f"  ! {problem}")
 

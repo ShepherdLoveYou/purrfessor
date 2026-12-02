@@ -109,7 +109,8 @@ def test_a_picture_over_10_kb_says_that_this_command_cannot_make_it_smaller(tmp_
 
 @pytest.mark.parametrize("make, why", [
     (lambda: b"hello world", "not a PNG"), (lambda: b"", "empty"), (lambda: png(20, 20).ljust(60_001, b"\0"), "bigger than 60 KB"),
-    (lambda: png_header(60000, 60000), "claims more than 4096"), (lambda: png()[:12], "cannot be read"), (lambda: svg(extra="<script/>"), "not a PNG")])
+    (lambda: png_header(60000, 60000), "claims more than 4096"), (lambda: png()[:12], "cannot be read"), (lambda: svg(extra="<script/>"), "not a PNG"),
+    (lambda: svg("9" * 400, 30), "cannot be read"), (lambda: svg(None, None, box="0 0 1e999 1e999"), "cannot be read")])
 def test_what_is_not_a_usable_picture_is_one_plain_sentence_and_exit_2(tmp_path, capsys, make, why):
     (tmp_path / "f").write_bytes(make())
     out = run([tmp_path / "f"], capsys, code=2)
@@ -217,3 +218,46 @@ def test_the_pictures_in_a_config_are_resolved_from_its_folder_during_the_check(
     (tmp_path / "b.png").write_bytes(png(20, 30))
     gh, out = upload('language = "en"\n[picture_card.before]\nimage = "b.png"\n')
     assert gh.set and "!" not in out
+
+
+# ---------------------------------------------------------------- what is counted is what is uploaded
+
+class Ran:
+    def __init__(self, out=b"", err=b"", code=0):
+        self.stdout, self.stderr, self.returncode = out, err, code
+
+
+def test_gh_sends_the_secret_as_the_utf8_bytes_that_were_counted_with_no_carriage_return(monkeypatch):
+    """Text mode on Windows would write every line break as CRLF: the secret that arrived was longer than the number the preflight printed."""
+    seen = {}
+
+    def run(cmd, **kw):
+        seen.update(kw, cmd=cmd)
+        return Ran(b"ok \xe5\x96\xb5\n")
+    monkeypatch.setattr(cli.subprocess, "run", run)
+    text = 'a = 1\nname = "喵"\n'
+    assert cli.gh("secret", "set", "X", stdin=text) == "ok 喵"
+    assert seen["input"] == text.encode("utf-8") and b"\r" not in seen["input"] and len(seen["input"]) == len(text.encode("utf-8"))
+    assert not seen.get("text") and not seen.get("universal_newlines") and seen["capture_output"] is True
+
+
+def test_gh_without_stdin_sends_nothing_and_a_failure_is_one_sentence_with_the_decoded_error(monkeypatch):
+    seen = {}
+
+    def run(cmd, **kw):
+        seen.update(kw)
+        return Ran(b"", "no 喵 here".encode("utf-8"), 1)
+    monkeypatch.setattr(cli.subprocess, "run", run)
+    with pytest.raises(SystemExit) as e:
+        cli.gh("secret", "list", "-R", "a/b")
+    assert seen["input"] is None and "gh secret list -R failed: no 喵 here" in str(e.value)
+    monkeypatch.setattr(cli.subprocess, "run", lambda *a, **k: Ran(b"\xff\xfe bad bytes", b"", 0))
+    assert "bad bytes" in cli.gh("api", "x")                                       # a byte that is not UTF-8 is a replacement character, not a crash
+
+
+def test_the_preflight_prints_the_look_and_the_card_as_counts_and_no_id(upload):
+    gh, out = upload('language = "en"\n[theme]\ndefault = "mine"\noffer = ["default", "mine"]\n[[theme.custom]]\nid = "mine"\nextends = "honey"\n'
+                     '[picture_card.before]\nimage = "' + uri(png(20, 30)) + '"\n')
+    line = [x for x in out.splitlines() if x.startswith("  · look:")]
+    assert len(line) == 1 and "2 themes offered (1 yours), picker on" in line[0] and line[0].endswith("picture card: shown")
+    assert "mine" not in line[0] and gh.set
