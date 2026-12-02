@@ -373,3 +373,41 @@ def test_the_picture_card_can_use_a_different_picture_for_each_theme_limit_witho
     a = build(NOW, config=e2e({"before": {"image": BEFORE}, "themes": ["mine"]}), lang="en").html
     b = build(NOW, config=e2e({"before": {"image": uri(png(30, 40))}, "after": {"image": AFTER}, "themes": ["mine"]}), lang="en").html
     assert CAT_COL.search(a).group(0) == CAT_COL.search(b).group(0)
+
+
+# ---------------------------------------------------------------- only what is offered costs anything (E3)
+
+def look_css(page) -> str:
+    return (re.search(r'<style id="look-css">(.*?)</style>', page.html, re.S) or [None, ""])[1]
+
+
+@pytest.mark.parametrize("lang", ["zh", "en"])
+def test_a_built_in_theme_that_is_not_offered_adds_not_one_byte_to_the_page(build, lang):
+    """A: offer = [default, mine] (mine extends honey). B: the same config without `offer`, so every built-in theme is offered too. Diffing the two
+    pages shows what the built-ins cost: all of it is in B."""
+    a = build(NOW, config=conf(None, extra=E2E_TOML), lang=lang)
+    b = build(NOW, config=conf(None, extra=E2E_TOML.replace('offer = ["default", "mine"]\n', "")), lang=lang)
+    css_a, css_b = look_css(a).split("\n"), look_css(b).split("\n")
+    picker = re.search(r'<div id="look".*?(?=\n<footer)', a.html, re.S).group(0)
+    script = re.search(r"<script>\n\(function \(\) \{\n  var T = .*?</script>", a.html, re.S).group(0)
+    what_it_would_say = r'data-palette="(?:honey|mint|slate)"|value="(?:honey|mint|slate)"|Honey|Mint|Slate|蜂蜜黄|薄荷绿|石板灰|"(?:honey|mint|slate)"'
+    for part in (picker, script, "\n".join(css_a)):
+        assert not re.search(what_it_would_say, part), "a built-in theme that is not offered is in the page"
+    assert set(css_a) <= set(css_b)                                                                              # every line of A is a line of B
+    only_b = [line for line in css_b if line not in css_a]
+    assert only_b and all(re.search(r'data-palette="(?:honey|mint|slate)"', line) for line in only_b), only_b      # and what is only in B names a built-in theme
+    keys = lambda page: set(json.loads(re.search(r"var T = (\{.*?\}), DEF", page.html).group(1)))     # noqa: E731
+    assert keys(a) == {"default", "mine"} and keys(b) == {"default", "honey", "mint", "slate", "mine"}
+    assert a.html.count('name="theme"') == 2 and b.html.count('name="theme"') == 5
+    assert len(look_css(b)) > len(look_css(a)) and len(b.html) > len(a.html) + 2500, (len(a.html), len(b.html))
+    assert len(b.html) - len(a.html) < 9000                                                                       # about 3.6 KB lighter, as the README says
+
+
+def test_a_theme_that_extends_a_built_in_theme_carries_its_colours_without_the_built_in_theme():
+    honey = themes.builtin_themes(themes.Notes(T("en")))["honey"]
+    look = themes.prepare(type("S", (), {"theme": E2E, "base": Path.cwd()})(), T("en"))
+    assert 'data-palette="honey"' not in look.css and 'data-palette="mine"' in look.css and 'value="honey"' not in look.picker_html
+    for mode in ("light", "dark"):
+        assert honey.fits[mode].fill in look.css and honey.fits[mode].page in look.css                              # honey's colours, written once, under "mine"
+    assert look.css.count(honey.fits["light"].fill) >= 2 and look.mine == 1 and look.ids == ["default", "mine"]
+    assert [i for i in re.findall(r'value="([a-z-]+)"', look.picker_html)] == ["default", "mine"]
