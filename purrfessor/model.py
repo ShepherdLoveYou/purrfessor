@@ -1,6 +1,7 @@
 """Shared data model and small helpers. 共用的数据结构和小工具。"""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -31,6 +32,9 @@ class Task:
     lock_at: datetime | None = None   # Canvas closes submissions then (None: never, or unknown)
     submittable: bool = False         # Canvas takes work for it (the planner item came with a submissions record)
 
+    def __post_init__(self):
+        self.points = number(self.points)
+
     @property
     def manual(self) -> bool:
         """Not on Canvas → completion can't be read; the student ticks it off on the page."""
@@ -46,6 +50,18 @@ class Task:
         if self.done or self.lock_at is None or self.lock_at <= now or self.lock_at - self.due <= LATE_MIN:
             return None
         return self.lock_at
+
+
+def number(v) -> int | float | None:
+    """A number from what Canvas (or a state read back from a page) holds: a number as it is, a numeric string as the number it
+    says, anything else (nothing, text, true, NaN) as None. A school whose API sends "10" must not stop the build at a format
+    that takes only numbers. Canvas 或旧状态里的数字：数字照旧，数字字符串转成数字，其他都当没有。"""
+    if isinstance(v, str):
+        try:
+            v = float(v)
+        except ValueError:
+            return None
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
 
 
 def as_date(v) -> date:

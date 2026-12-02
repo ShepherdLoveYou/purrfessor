@@ -165,34 +165,42 @@ def newly_graded(old: dict, new: dict) -> bool:
     return None not in (old.get("score"), new.get("score")) and old["score"] != new["score"]
 
 
+def _mapping(v) -> dict:
+    return v if isinstance(v, dict) else {}
+
+
 def diff(prev: dict | None, cur: dict) -> dict:
     """Compare with the previous snapshot: new tasks, just submitted, due date changed, withdrawn, newly graded,
-    new announcements, timetable changes."""
+    new announcements, timetable changes. The previous state was read back from a page (an old one, maybe damaged or edited by
+    hand), the current one was just made: an entry of the previous one that is not a task with a due time, a title and a
+    course is left out, as tasks_from_state leaves it out, and a build never fails because of it."""
     if not prev:
         return {}
     # Only real Canvas assignments are compared. Items read out of announcements are AI-extracted and may vary
     # slightly between runs, which would show up as false "withdrawn"; new announcements are reported on their own.
-    p = {k: v for k, v in prev.get("tasks", {}).items() if v.get("source") == "Canvas"}
+    p = {k: v for k, v in _mapping(prev.get("tasks")).items()
+         if isinstance(v, dict) and v.get("source") == "Canvas" and all(isinstance(v.get(f), str) for f in ("due", "title", "course"))}
     c = {k: v for k, v in cur["tasks"].items() if v.get("source") == "Canvas"}
     now = cur["generated"]
     graded = [dict(id=k, old_score=p[k].get("score"), **v) for k, v in c.items() if k in p and newly_graded(p[k], v)]
     announced = {x["id"] for x in graded}
+    classes_before = [x for x in prev.get("classes") or [] if isinstance(x, str)]
     out = {
         "since": prev.get("data_at") or prev.get("generated", ""),     # when its data was read, not when the page was made
         "new_tasks": [dict(id=k, **v) for k, v in c.items() if k not in p and not v["done"]],
         # graded work without a hand-in turns "done" at the very moment it is graded: one notice (the grade), not two
         "completed": [dict(id=k, **v) for k, v in c.items()
-                      if k in p and v["done"] and not p[k]["done"] and k not in announced],
+                      if k in p and v["done"] and not p[k].get("done") and k not in announced],
         "due_changed": [dict(id=k, old_due=p[k]["due"], **v) for k, v in c.items()
                         if k in p and v["due"] != p[k]["due"]],
         "graded": graded,
         # only items that vanished before their due time (withdrawn by the instructor), not ones that simply expired
         "removed": [dict(id=k, **v) for k, v in p.items()
-                    if k not in c and not v["done"] and v["due"] > now],
+                    if k not in c and not v.get("done") and v["due"] > now],
         "new_announcements": [dict(id=k, **v) for k, v in cur["announcements"].items()
-                              if k not in prev.get("announcements", {})],
-        "classes_added": [x for x in cur["classes"] if x not in set(prev.get("classes", []))],
-        "classes_removed": [x for x in prev.get("classes", []) if x not in set(cur["classes"])],
+                              if k not in _mapping(prev.get("announcements"))],
+        "classes_added": [x for x in cur["classes"] if x not in set(classes_before)],
+        "classes_removed": [x for x in classes_before if x not in set(cur["classes"])],
     }
     return {k: v for k, v in out.items() if v}
 
@@ -212,10 +220,8 @@ def evaluate(prev: dict | None, cur: dict, today: str) -> dict | None:
     day = past[-1]
     items = []
     for tid in briefs[day].get("priorities", []):
-        t = cur["tasks"].get(tid) or (prev or {}).get("tasks", {}).get(tid)
-        if not t:
-            outcome = "unverifiable"
-        elif t["source"] != "Canvas":
+        t = cur["tasks"].get(tid) or _mapping((prev or {}).get("tasks")).get(tid)
+        if not isinstance(t, dict) or t.get("source") != "Canvas" or not isinstance(t.get("due"), str):
             outcome = "unverifiable"
         elif cur["tasks"].get(tid, {}).get("done"):
             outcome = "done"
@@ -223,7 +229,8 @@ def evaluate(prev: dict | None, cur: dict, today: str) -> dict | None:
             outcome = "missed"
         else:
             outcome = "open"
-        items.append({"task_id": tid, "title": (t or {}).get("title", tid), "due": (t or {}).get("due", ""),
+        t = t if isinstance(t, dict) else {}
+        items.append({"task_id": tid, "title": t.get("title", tid), "due": t.get("due", ""),
                       "outcome": outcome})
     count = {k: sum(i["outcome"] == k for i in items) for k in ("done", "missed", "open", "unverifiable")}
     return {"brief_date": day, "checked_at": cur["generated"], "items": items, **count}
@@ -262,9 +269,10 @@ def load_prev_state(path: str | None) -> dict | None:
     m = re.search(r'<script type="application/json" id="data">(.*?)</script>',
                   Path(path).read_text(encoding="utf-8", errors="ignore"), re.S)
     try:
-        return json.loads(m.group(1).replace("<\\/", "</")).get("state") if m else None
-    except ValueError:
+        state = json.loads(m.group(1).replace("<\\/", "</")).get("state") if m else None
+    except (ValueError, AttributeError):          # not JSON, or JSON that is not an object
         return None
+    return state if isinstance(state, dict) else None
 
 
 # ---------- online archive: fetch, add, prune ----------
