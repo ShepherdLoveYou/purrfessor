@@ -115,7 +115,6 @@ def test_an_entry_has_an_id_an_optional_tag_and_a_title_and_body_in_each_languag
     (one(eb="x" * 261), "body up to 260"),
     (one(et="Has 中文"), "the en text has Chinese"),
     (one(zt="English only", zb="no Chinese"), "the zh text has no Chinese"),
-    (one(zb="用 {{BODY}} 占位符"), "placeholder of the page template"),
     ("[[entry]]\nid = \"2026-11-23.04\"\nzh = { title = \"标题\", body = \"说明\" }\n", "needs a en title"),
 ])
 def test_a_mistake_in_the_file_is_an_error_that_names_the_entry(tmp_path, text, why):

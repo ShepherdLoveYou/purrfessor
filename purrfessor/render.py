@@ -52,6 +52,17 @@ def icon(name: str, cls: str = "") -> str:
     return svg_icon(name, cls)
 
 
+def fill(template: str, values: dict[str, str]) -> str:
+    """The page template with its {{NAME}} and {{icon:name}} placeholders filled in ONE pass: what goes in is never searched for
+    placeholders again. (A chain of .replace() read the body for {{DATA}}, so a Canvas title that said {{DATA}} became the JSON blob, whose "<"
+    is not escaped, and every other title in it became live markup.) A placeholder without a value is a KeyError at build time.
+    页面模板的占位符一次填完：填进去的文字不会再被当成占位符（以前链式 replace 会让标题里的 {{DATA}} 变成 JSON，别的标题就成了标签）。"""
+    def one(m: re.Match) -> str:
+        key = m.group(1)
+        return svg_icon(key[5:]) if key.startswith("icon:") else values[key]
+    return re.sub(r"\{\{(icon:[a-z0-9-]+|[A-Z_]+)\}\}", one, template)
+
+
 def same_words(s: str) -> str:
     """'Lab 1：Hello, World' and 'Lab 1: Hello, World' are the same title — no need to show the original."""
     return re.sub(r"[\W_]+", "", s.casefold())
@@ -615,10 +626,7 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
         "calendar": calendar_payload(today, S.term, classes, tasks, colors, holidays, tz, t),
         "meme": meme_data, "state": state or {}, "icons": {n: ICONS[n] for n in script_icons},
     }
-    page = re.sub(r"\{\{icon:([a-z0-9-]+)\}\}", lambda m: svg_icon(m.group(1)),       # before the body goes in: a title may say {{icon:x}}
-                  template)
-    return (page.replace("{{LANG}}", t("html_lang")).replace("{{FAVICON}}", logo).replace("{{TITLE}}", esc(t("page_title", name=S.name)))
-                .replace("{{ASSETS}}", head_tags(t("fc_locale"), vendor_base))
-                .replace("{{SNAP_LATEST}}", esc(t("snapshot_latest")))
-                .replace("{{BODY}}", "\n".join(p))
-                .replace("{{DATA}}", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")))
+    blob = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")     # no "<" at all: "</script>" or "<!--<script>" in a title cannot end the block or confuse it
+    return fill(template, {"LANG": t("html_lang"), "FAVICON": logo, "TITLE": esc(t("page_title", name=S.name)),
+                           "ASSETS": head_tags(t("fc_locale"), vendor_base), "SNAP_LATEST": esc(t("snapshot_latest")),
+                           "BODY": "\n".join(p), "DATA": blob})

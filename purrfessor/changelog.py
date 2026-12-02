@@ -79,8 +79,6 @@ def load(path: Path = FILE) -> list[Entry]:
                 raise ValueError(f"{where}: {lang} title up to {title_max} and body up to {body_max} characters")
             if bool(HAN.search(title + body)) != (lang == "zh"):
                 raise ValueError(f"{where}: the {lang} text {'has no Chinese' if lang == 'zh' else 'has Chinese in it'}")
-            if "{{" in title + body:
-                raise ValueError(f"{where}: {{{{ would be taken for a placeholder of the page template")
             texts[lang] = (title, body)
         seen.add(eid)
         entries.append(Entry(eid, tag, texts))
