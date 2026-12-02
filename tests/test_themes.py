@@ -561,6 +561,46 @@ def test_the_accent_routing_is_written_once_whatever_the_number_of_themes():
     assert css.count(":root[data-palette] .wn-fresh{border-left-color:var(--tblr-primary)}") == 1
 
 
+TICK_RULE = ":root[data-palette] .tick{--tblr-form-check-icon-color:var(--tblr-primary-fg)}"
+
+
+def test_the_check_mark_of_a_ticked_box_takes_the_text_colour_of_the_fill_once_and_only_where_a_theme_is_written():
+    """Reproduced: Tabler draws the mark in a fixed white; on the dark fills of the built-in themes that is 1.73 (honey), 1.94 (mint), 2.18 (slate)."""
+    known = themes.builtin_themes(themes.Notes(T("en")))
+    assert [round(themes.contrast("#ffffff", known[i].fits["dark"].fill), 2) for i in ("honey", "mint", "slate")] == [1.73, 1.94, 2.18]
+    assert themes.ROUTING.count(TICK_RULE) == 1 and prep({"custom": [MINE]}).css.count(TICK_RULE) == 1
+    assert TICK_RULE in prep({}).css                                                                      # the built-in themes are written: the routing is there
+    assert prep({"picker": False}).css == "" and prep({"offer": ["default"]}).css == ""                    # no theme written: nothing at all
+    assert "data-palette" not in prep({"picker": False}).css
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_the_audit_has_a_row_for_the_check_mark_and_the_built_ins_and_a_theme_of_your_own_pass_it(mode):
+    f = fit(mode, {"light": LIGHT, "dark": DARK}[mode])
+    rows = {name: (ratio, need) for name, ratio, need in themes.audit(mode, f)}
+    assert rows["check mark on fill"][1] == themes.UI == 3.0 and rows["check mark on fill"][0] == themes.contrast(f.fg, f.fill) >= 3
+    for ident, theme in themes.builtin_themes(themes.Notes(T("en"))).items():
+        mark = {name: ratio for name, ratio, _ in themes.audit(mode, theme.fits[mode])}["check mark on fill"]
+        assert mark >= 3, (ident, mode, mark)
+
+
+def test_the_check_mark_on_the_fill_is_at_least_3_in_500_random_palettes_and_a_failing_pair_is_dropped_by_the_audit():
+    rng, seen = random.Random(1202), 0
+    for i in range(500):
+        mode = ("light", "dark")[i % 2]
+        slots = random_palette(rng, mode)
+        try:
+            f = fit(mode, slots)
+        except Drop:
+            continue
+        seen += 1
+        assert themes.contrast(f.fg, f.fill) >= 3 and [r for r in themes.audit(mode, f) if r[0] == "check mark on fill"][0][1] >= 3
+    assert seen > 100
+    f = fit("light", LIGHT)
+    bad = themes.Fit(**{**f.__dict__, "fg": f.fill})                                    # the mark in the colour of its own fill
+    assert ("check mark on fill", 1.0, 3.0) in themes.failures("light", bad)
+
+
 def test_the_boot_script_is_one_plain_script_with_only_ids_and_colours_in_it():
     look = prep({"custom": [{**MINE, "id": "constructor"}], "default": "constructor"})
     s = look.script

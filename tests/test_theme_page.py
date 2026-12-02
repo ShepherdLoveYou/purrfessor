@@ -532,7 +532,8 @@ PROBE = (MEASURE.split("  [].forEach.call(document.querySelectorAll")[0] +
   return { scheme: document.documentElement.dataset.bsTheme, palette: document.documentElement.getAttribute('data-palette'), texts: out,
     samples: { muted: pick('#next-class .next-meta'), badgeRed: pick('.badge.bg-red-lt'), hotRed: pick('.next-big.tone-red'), secondaryBadge: pick('.cls .badge.bg-secondary-lt') },
     ui: { tick: ratio(colour(getComputedStyle(tick).borderTopColor), card), checkedFill: ratio(colour(getComputedStyle(checked).backgroundColor), card),
-          bar: ratio(colour(getComputedStyle(bar).backgroundColor), card), ring: ratio(colour(cs.getPropertyValue('--ring').trim()), card) } };
+          bar: ratio(colour(getComputedStyle(bar).backgroundColor), card), ring: ratio(colour(cs.getPropertyValue('--ring').trim()), card),
+          mark: ratio(colour(getComputedStyle(checked, '::before').backgroundColor), colour(getComputedStyle(checked).backgroundColor)) } };      // the check mark itself
 })()""" % json.dumps(SCAN))
 
 
@@ -557,10 +558,52 @@ def test_every_text_of_a_built_in_theme_reaches_4_5_in_the_real_page_and_the_mod
     low = [t for t in got["texts"] if t["ratio"] < 4.5]
     assert not low, low
     assert got["ui"]["tick"] >= 3 and got["ui"]["checkedFill"] >= 3 and got["ui"]["bar"] >= 3 and got["ui"]["ring"] >= 3, got["ui"]
+    assert got["ui"]["mark"] >= 3, got["ui"]                      # the check mark itself (Tabler draws it in white): 1.73, 1.94 and 2.18 in the dark mode before
     pairs = {key: (got["samples"][key], rows[name]) for key, name in (("muted", "grey on card"), ("badgeRed", "badge red"), ("hotRed", "countdown red"),
                                                                          ("secondaryBadge", "badge secondary"))}
     close = [k for k, (measured, model) in pairs.items() if measured is not None and abs(measured - model) <= .25]
     assert len(close) >= 3, pairs                      # a Tabler upgrade that changes a variable the model reads shows up here
+
+
+@needs_chrome
+@needs_cdn
+@pytest.mark.parametrize("lang", ["zh", "en"])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("theme", ["default", "mine"])
+def test_the_check_mark_of_a_ticked_box_is_readable_in_the_default_look_and_in_a_theme_of_your_own(build, tmp_path, theme, scheme, lang):
+    """The default look keeps Tabler's white mark on its blue (about 5.0); the other themes' marks are measured above, with the dark fills that
+    made white fail."""
+    page = rich_page(build, lang, conf_tables('offer = ["default", "mine"]', mine()))
+    got = run_page(page, tmp_path, NOW, PROBE, steps=[(1200, TICK_TWO)], size=(390, 900), cdn=True, init=dark_init(theme, scheme))
+    assert got["scheme"] == scheme and got["palette"] == (None if theme == "default" else theme)
+    assert got["ui"]["mark"] >= 3, got["ui"]
+    if theme == "default":
+        assert 4.9 <= got["ui"]["mark"] <= 5.1                       # Tabler's own white on its own blue: nothing was changed there
+
+
+STAND_IN = (".form-check-input{--tblr-form-check-icon-color:#fff;width:1rem;height:1rem;position:relative}"
+            ".form-check-input::before{content:'';position:absolute;inset:0;background-color:var(--tblr-form-check-icon-color)}"
+            ".form-check-input:checked{background-color:var(--tblr-primary,#066fd1)}:root{--tblr-primary-fg:var(--tblr-light);--tblr-light:#f8fafc}")
+MARK = ("(function () { var t = document.querySelector('.tick'), cs = getComputedStyle(t), m = getComputedStyle(t, '::before');"
+        " return { checked: t.checked, mark: m.backgroundColor, fill: cs.backgroundColor, var: cs.getPropertyValue('--tblr-form-check-icon-color').trim() }; })()")
+
+
+@needs_chrome
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_a_theme_draws_the_check_mark_in_the_text_colour_of_its_fill_and_the_default_look_keeps_white(build, tmp_path, scheme):
+    """Hermetic (no Tabler): a stand-in for the two Tabler rules that draw the mark. The default look must keep the white (nothing is written
+    for it); a theme's routing line beats the stand-in's specificity and gives the mark --tblr-primary-fg, the fg the fitter chose for the fill."""
+    canvas = FakeCanvas(planner=[item(1, 1001, "First", NOW + timedelta(hours=2))])
+    page = build(NOW, canvas, config=conf_tables('offer = ["default", "mine"]', mine()))
+    known = themes.Notes(themes.T("en"))
+    fit = themes.parse_theme({"id": "mine", "light": {"page": "#fff3c6", "card": "#fffbe8", "text": "#33260a", "accent": "#8f5400"},
+                              "dark": {"page": "#1b1606", "card": "#262011", "text": "#f6ecd2", "accent": "#f2bd4a"}}, 1, {}, known).fits[scheme]
+    plain = run_page(page, tmp_path / "a", NOW, MARK, steps=[(1200, "document.querySelector('.tick').click()")], css=STAND_IN, init=dark_init("default", scheme))
+    assert plain["checked"] and plain["mark"] == "rgb(255, 255, 255)" and plain["var"] == "#fff"
+    got = run_page(page, tmp_path / "b", NOW, MARK, steps=[(1200, "document.querySelector('.tick').click()")], css=STAND_IN, init=dark_init("mine", scheme))
+    want = lambda h: "rgb(%d, %d, %d)" % tuple(themes.rgb(h))      # noqa: E731
+    assert got["checked"] and got["mark"] == want(fit.fg) and got["fill"] == want(fit.fill), (got, fit.fg, fit.fill)
+    assert themes.contrast(fit.fg, fit.fill) >= 3
 
 
 CREAM = mine("cream", light='page = "#fdf0d5"\ncard = "#fdf0d5"\ntext = "#33260a"\naccent = "#8f5400"')

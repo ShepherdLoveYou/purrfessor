@@ -190,7 +190,10 @@ def audit(mode: str, f: Fit) -> list[tuple[str, float, float]]:
             ("focus ring on card", contrast(ring(mode, f.fill), f.card), UI),
             ("accent text on page", contrast(f.link, f.page), TEXT), ("accent text on card", contrast(f.link, f.card), TEXT),
             ("accent text on wash", contrast(f.link, wash), TEXT),
-            ("text on fill", contrast(f.fg, f.fill), TEXT), ("text on hover fill", contrast(f.fg, hov), TEXT)]
+            ("text on fill", contrast(f.fg, f.fill), TEXT), ("text on hover fill", contrast(f.fg, hov), TEXT),
+            # the check mark of a ticked box is drawn in the text colour of the fill (ROUTING below): the pair is a piece of the interface (3:1);
+            # weaker than "text on fill" on purpose, named so that a change of the routing has a row to fail on
+            ("check mark on fill", contrast(f.fg, f.fill), UI)]
     rows += [(name, contrast(a, b), TEXT) for name, a, b in tone_pairs(mode, f.page, f.card, f.muted, f.k, f.hot)]
     return rows
 
@@ -448,7 +451,10 @@ def palette_rules(theme: Theme) -> str:
 
 ROUTING = (':root[data-palette] .text-primary{color:var(--primary-ink) !important}\n'
            ':root[data-palette] .nav-sticky .nav-link.active{color:var(--primary-ink)}\n'
-           ':root[data-palette] .wn-fresh{border-left-color:var(--tblr-primary)}')
+           ':root[data-palette] .wn-fresh{border-left-color:var(--tblr-primary)}\n'
+           # Tabler draws the check mark of a ticked box in a fixed white (--tblr-form-check-icon-color:#fff), which is 1.7 to 2.2:1 on the
+           # pale fills of a dark theme: the mark takes the text colour of the fill instead (specificity 0,3,0 beats Tabler's 0,1,0)
+           ':root[data-palette] .tick{--tblr-form-check-icon-color:var(--tblr-primary-fg)}')
 
 PICKER_CSS = """.look{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.25rem .5rem}
 .look[hidden]{display:none}
