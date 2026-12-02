@@ -12,7 +12,7 @@ import pytest
 from pics import gif, jpeg, png, png_header, svg, uri, webp
 
 from purrfessor import pictures
-from purrfessor.pictures import MAX_BYTES, Picture, PictureError, display_cap, dimensions, load, sniff
+from purrfessor.pictures import MAX_BYTES, Picture, PictureError, check, dimensions, display_cap, load, sniff
 
 CANON = re.compile(r"data:image/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/]*=*")
 
@@ -86,6 +86,17 @@ def test_every_prefix_of_a_picture_parses_or_is_refused_and_never_raises(make):
         if kind:
             got = dimensions(kind, data[:n])
             assert got is None or all(isinstance(v, int) for v in got)
+
+
+@pytest.mark.parametrize("data", [svg("9" * 400, 30), svg(30, "9" * 400), svg(None, None, box="0 0 1e999 1e999"), svg(None, None, box="0 0 1e400 5"),
+                                  svg("1" + "0" * 330, "1" + "0" * 330)])
+def test_an_svg_whose_size_is_infinity_is_a_picture_error_and_not_a_crash(data, tmp_path):
+    """float() of a 400-digit width or of 1e999 is infinity, and round(inf) is an OverflowError: this module raises only PictureError."""
+    assert dimensions("svg", data) is None
+    with pytest.raises(PictureError) as e:
+        check(data)
+    assert e.value.code == "broken"
+    assert code(uri(data, "image/svg+xml"), tmp_path) == "broken"
 
 
 def test_a_picture_whose_size_cannot_be_read_is_refused(tmp_path):

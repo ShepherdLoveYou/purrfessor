@@ -207,7 +207,7 @@ def dimensions(kind: str, data: bytes) -> tuple[int, int] | None:
             return _webp_size(data)
         if kind == "svg":
             return _svg_size(data)
-    except (struct.error, ValueError, IndexError):
+    except (struct.error, ValueError, IndexError, OverflowError):      # OverflowError: round() of an SVG size such as 1e999 (float infinity)
         return None
     return None
 
