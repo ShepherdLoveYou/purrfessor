@@ -147,7 +147,7 @@ def main(argv: list[str] | None = None) -> None:
         try:
             courses = client.get("courses", {"enrollment_state": "active", "include[]": ["sections", "total_scores"],
                                              "per_page": 100})
-            tasks = canvas.tasks(client.get, now, S.courses, S.tz, S.canvas_url)
+            tasks = canvas.tasks(client.get, now, S.courses, S.tz, S.canvas_url, t)
             read_tasks = True
             announcements = canvas.announcements(client.get, now, S.courses, courses, S.tz)
             read_news = True
@@ -164,7 +164,7 @@ def main(argv: list[str] | None = None) -> None:
                         grades = canvas.grades(fetched, S.courses)
                     canvas.attach_submissions(tasks, fetched, S.tz, scores=S.on("grades"))
                     if S.on("undated"):
-                        undated = canvas.undated(fetched, S.courses, now, S.tz, S.canvas_url, S.undated_min_points,
+                        undated = canvas.undated(fetched, S.courses, now, S.tz, S.canvas_url, t, S.undated_min_points,
                                                  {x.aid for x in tasks if x.aid})
                 except Exception as e:  # noqa: BLE001 - grades and unscheduled work are optional
                     print(f"  · grades unavailable: {type(e).__name__}")

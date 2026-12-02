@@ -606,7 +606,7 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
     if archive:
         snaps = " · ".join(f'<a href="{esc(archive_base)}{d}.html">{int(d[5:7])}/{int(d[8:10])}</a>' for d in archive[:14])
         p.append(f'<div class="text-center small mt-4">{icon("history")} {t("history")} {snaps}</div>')
-    foot = [t("footer_updated", when=f"{now:%m/%d %H:%M}", tz=now.tzname()), t("footer_auto"), t("footer_live")]
+    foot = [t("footer_updated", when=t.stamp(now)), t("footer_auto"), t("footer_live")]       # the same stamp as under the header
     if ai_model:
         foot.append(t("footer_ai", model=ai_model))
     built = t("footer_built", tabler='<a href="https://tabler.io" target="_blank" rel="noopener">Tabler</a>',

@@ -47,8 +47,23 @@ def test_a_build_that_fell_back_on_old_data_says_when_the_data_was_read_not_when
     good = build(NOW - timedelta(hours=9), FakeCanvas(planner=[item(1, 1001, "Essay", NOW + timedelta(days=2))]))
     failed = build(NOW, FakeCanvas(fail=503), prev=good)
     assert line(failed) == "数据更新于 11/27 06:11 PST"
-    assert "数据更新于 11/27 15:11（PST）" in failed.html                  # the footer still says when the page was made
+    assert footer(failed) == "页面生成于 11/27 15:11 PST · 每天自动更新 4 次 · 倒计时实时计算"      # the footer still says when the page was made
     assert f'data-at="{(NOW - timedelta(hours=9)).isoformat()}"' in failed.html
+
+
+def footer(page) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.search(r"<footer.*?<br>", page.html, re.S).group(0))).strip()
+
+
+@pytest.mark.parametrize("lang,text", [("zh", "页面生成于 {s} · 每天自动更新 4 次 · 倒计时实时计算"),
+                                       ("en", "Page made {s} · refreshes 4× a day · countdowns are live")])
+@pytest.mark.parametrize("day,stamp", [("2026-11-27 15:11", "11/27 15:11 PST"), ("2026-10-09 09:05", "10/9 09:05 PDT")])
+def test_the_footer_writes_the_time_like_the_header_does_and_says_it_is_the_page_s(build, lang, text, day, stamp):
+    """The footer said "数据更新于 11/27 15:11（PST）": the date zero-padded, the zone in fullwidth brackets, and the words of the header's line
+    for a different time (the page made, not the data read). Same stamp, and words that do not contradict the header."""
+    page = build(pt(day), FakeCanvas(), lang=lang)
+    assert footer(page) == text.format(s=stamp) and stamp in line(page)
+    assert "（" not in footer(page) and "(" not in footer(page).split("·")[0]
 
 
 def test_a_state_without_a_data_time_uses_the_build_time():

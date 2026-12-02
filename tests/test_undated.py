@@ -182,7 +182,9 @@ def test_degrades_silently(build):
     assert 'id="undated"' not in failing.html and failing.state("canvas-assignment-1") == "soon"
     bare = {"assignment_id": 9, "assignment": {"points_possible": 80}}               # a school that sends little
     page = build(NOW, FakeCanvas(submissions={1001: [bare, {"assignment": None}, {}]}))
-    assert titles(undated_html(page)) == ["(untitled)"]
+    assert titles(undated_html(page)) == ["（无标题）"]                                   # in the page's language, not hard-coded English
+    en = build(NOW, FakeCanvas(submissions={1001: [bare]}), lang="en")
+    assert titles(undated_html(en)) == ["(untitled)"]
 
 
 def test_english_page_has_no_chinese(build):

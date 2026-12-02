@@ -4,6 +4,7 @@ heading, and a long quote from an announcement clamped to two lines that open on
 from __future__ import annotations
 
 import re
+import urllib.parse
 from datetime import timedelta
 
 import pytest
@@ -139,3 +140,15 @@ def test_the_row_still_has_its_countdown_badge_and_tick_box(build, hours):
     page = build(NOW, FakeCanvas(planner=[item(1, 1001, "Essay", NOW + timedelta(hours=hours))]))
     block = row(page, "canvas-assignment-1")
     assert 'class="form-check-input m-0 tick"' in block and re.search(r'<span class="badge bg-\w+-lt cd">', block)
+
+
+def test_an_item_with_no_title_gets_one_in_the_pages_language(build):
+    """"(untitled)" was written in canvas.py, so a Chinese page said it in English; the text comes from i18n now."""
+    nameless = item(1, 1001, "x", pt("2026-10-10 23:59"))
+    nameless["plannable"].pop("title")
+    zh = build(NOW, FakeCanvas(planner=[nameless]))
+    assert 'fw-medium title"><a class="text-reset"' in row(zh, "canvas-assignment-1") and "（无标题）" in row(zh, "canvas-assignment-1")
+    assert "(untitled)" not in zh.html and zh.data["state"]["tasks"]["canvas-assignment-1"]["title"] == "（无标题）"
+    en = build(NOW, FakeCanvas(planner=[nameless]), lang="en")
+    assert "(untitled)" in row(en, "canvas-assignment-1")
+    assert not re.search(r"[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]", urllib.parse.unquote(en.html))        # no Chinese anywhere on the English page

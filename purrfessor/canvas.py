@@ -62,7 +62,7 @@ def assignment_id(kind: str | None, plannable_id, plannable: dict) -> int | None
         return None
 
 
-def tasks(get: Get, now: datetime, names: dict, tz, base_url: str) -> list[Task]:
+def tasks(get: Get, now: datetime, names: dict, tz, base_url: str, t) -> list[Task]:
     items = get("planner/items", {
         "start_date": (now - timedelta(days=120)).date().isoformat(),   # keep long-overdue work
         "end_date": (now + timedelta(days=60)).date().isoformat(),
@@ -83,7 +83,7 @@ def tasks(get: Get, now: datetime, names: dict, tz, base_url: str) -> list[Task]
         # a grade the teacher has not posted yet is not visible to the student: not "graded" either
         graded = bool(subs.get("graded") and not subs.get("excused") and subs.get("posted_at", True))
         out.append(Task(
-            id=f"canvas-{kind}-{it.get('plannable_id')}", title=p.get("title") or p.get("name") or "(untitled)",
+            id=f"canvas-{kind}-{it.get('plannable_id')}", title=p.get("title") or p.get("name") or t("untitled"),
             course=names.get(it.get("course_id")) or course_label(it.get("context_name", "")), due=when,
             url=urllib.parse.urljoin(base_url, it.get("html_url") or ""), source="Canvas", kind=kind,
             points=p.get("points_possible"), aid=assignment_id(kind, it.get("plannable_id"), p), graded=graded,
@@ -308,7 +308,7 @@ def uploads_on_canvas(a: dict) -> bool:
     return not types or not set(types) <= NO_HAND_IN
 
 
-def undated(fetched: Fetched, names: dict, now: datetime, tz, base_url: str, min_points: float = 25,
+def undated(fetched: Fetched, names: dict, now: datetime, tz, base_url: str, t, min_points: float = 25,
             known: frozenset | set = frozenset()) -> list[dict]:
     """Published work worth `min_points` or more that has no due date and nothing handed in yet: the planner only
     lists dated items, so the biggest project or exam of the term can be missing from the page. Biggest first, but
@@ -345,7 +345,7 @@ def undated(fetched: Fetched, names: dict, now: datetime, tz, base_url: str, min
                 if m["due"] >= now and m["due"] not in seen:
                     seen.add(m["due"])
                     hints.append({"due": m["due"], "quote": m["quote"]})
-            out.append({"id": f"canvas-undated-{aid}", "title": a.get("name") or "(untitled)", "course": course,
+            out.append({"id": f"canvas-undated-{aid}", "title": a.get("name") or t("untitled"), "course": course,
                         "points": points, "hints": sorted(hints, key=lambda h: h["due"])[:2],
                         "upload": uploads_on_canvas(a),
                         "url": a.get("html_url") or (urllib.parse.urljoin(base_url, f"/courses/{c['id']}/assignments/{aid}")
