@@ -122,19 +122,32 @@ def test_every_test_that_loads_the_real_cdn_is_marked_network():
 needs_bash = pytest.mark.skipif(shutil.which("bash") is None, reason="no bash")
 
 
-def run_step(name: str, tmp_path: Path, env: dict, tools: dict | None = None) -> subprocess.CompletedProcess:
+def job_shell_flags() -> str:
+    """How the runner starts every `run:` of the job: `shell: bash` is `bash -eo pipefail`, no `shell:` is plain `bash -e` (GitHub's
+    documentation: a command that fails at the start of a pipe goes unnoticed). The steps are run as the workflow says."""
+    return "-eo pipefail" if re.search(r"^    defaults:\n      run:\n        shell: bash$", DEPLOY, re.M) else "-e"
+
+
+def run_step(name: str, tmp_path: Path, env: dict, tools: dict | None = None, files: dict | None = None,
+             flags: str | None = None) -> subprocess.CompletedProcess:
     """A step's `run:` script as GitHub runs it (bash, stop at the first failing command), in an empty folder, with the
     tools it calls replaced by scripts that write what they were asked into $LOG. `tools` = {name: shell text}. `sleep` is
-    always replaced (by nothing, but it is logged): a pause between two tries must not make a test wait."""
+    always replaced (by nothing, but it is logged): a pause between two tries must not make a test wait. `files` = {path: text}
+    exist in the folder before the step runs. $RUNNER_TEMP and $GITHUB_ENV are the runner's: tmp_path/"runner" and its "env" file."""
     bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(exist_ok=True)
+    bin_dir.mkdir(parents=True, exist_ok=True)
     for tool, body in {"sleep": "exit 0", **(tools or {})}.items():
         (bin_dir / tool).write_text(f"#!/bin/sh\necho \"{tool} $*\" >> \"$LOG\"\n{body}\n", encoding="utf-8")
         (bin_dir / tool).chmod(0o755)
-    work = tmp_path / "work"
+    work, runner = tmp_path / "work", tmp_path / "runner"
     work.mkdir(exist_ok=True)
-    return subprocess.run(["bash", "-eo", "pipefail", "-c", run_script(step(DEPLOY, name))], cwd=work, capture_output=True, text=True,
-                          env={"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LOG": str(tmp_path / "log"), **env})
+    runner.mkdir(exist_ok=True)
+    for path, body in (files or {}).items():
+        (work / path).parent.mkdir(parents=True, exist_ok=True)
+        (work / path).write_text(body, encoding="utf-8")
+    return subprocess.run(["bash", *(flags or job_shell_flags()).split(), "-c", run_script(step(DEPLOY, name))], cwd=work, capture_output=True,
+                          text=True, env={"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "LOG": str(tmp_path / "log"),
+                                          "RUNNER_TEMP": str(runner), "GITHUB_ENV": str(runner / "env"), **env})
 
 
 def calls(tmp_path: Path) -> list[str]:
@@ -147,6 +160,9 @@ RESTORE_ENV = {**JOB_ENV, "PAGE_URL": "https://someone.github.io/repo/today", "P
                "SITE_PASSWORD": "a long password"}
 FETCH_OK = "mkdir -p _prev"
 FETCH_OK_WITH_A_PAGE = "mkdir -p _prev && echo encrypted > _prev/index.html"
+OUR_PAGE = '<!doctype html><script type="application/json" id="data">{}</script>'
+DECRYPTS = f"mkdir -p _prev/plain && echo '{OUR_PAGE}' > _prev/plain/index.html"       # what Staticrypt does when the password is right
+WRONG_PASSWORD = 'echo "ERROR: could not decrypt $3"'                                   # what Staticrypt 3.5.4 does when it is not: it exits 0
 
 
 @needs_bash
@@ -167,21 +183,57 @@ def test_a_first_deploy_has_nothing_to_decrypt_and_goes_on(tmp_path):
 
 @needs_bash
 def test_a_previous_page_is_decrypted_with_the_site_password(tmp_path):
-    done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": "exit 0"})
+    done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": DECRYPTS})
     assert done.returncode == 0 and "previous snapshot decrypted" in done.stdout
     decrypt = calls(tmp_path)[1]
     assert decrypt.startswith("npx --yes staticrypt@3.5.4 _prev/index.html --decrypt") and "-p a long password" in decrypt
 
 
 @needs_bash
-def test_a_page_that_cannot_be_decrypted_skips_only_the_comparison(tmp_path):
-    """A changed password is not a failed fetch: the build goes on without a previous page."""
+def test_npm_failing_for_good_skips_only_the_comparison(tmp_path):
+    """Staticrypt could not even be run: not a failed fetch, the build goes on without a previous page."""
     done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": "exit 1"})
-    assert done.returncode == 0 and "Could not decrypt the previous snapshot" in done.stdout
+    assert done.returncode == 0 and "Could not run Staticrypt to decrypt the previous snapshot" in done.stdout
+    assert not (tmp_path / "work" / "_prev" / "plain").exists()
+
+
+@needs_bash
+def test_staticrypt_exiting_0_on_a_wrong_password_is_not_a_decrypt(tmp_path):
+    """Checked with 3.5.4 (npx staticrypt@3.5.4 page.html --decrypt -p WRONG ...): it prints "ERROR: could not decrypt <file>", writes
+    nothing and exits 0. The step used to read the exit status, say "previous snapshot decrypted" and go on, and the real tries,
+    pauses and message were out of reach (they ran only when npm itself failed). Now: no retry, no pause, and the owner is told."""
+    done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": WRONG_PASSWORD})
+    assert done.returncode == 0                                                      # the build still goes on without a comparison
+    assert "previous snapshot decrypted" not in done.stdout
+    assert "does not decrypt with the SITE_PASSWORD secret (was the password changed?)" in done.stdout
+    assert "ERROR: could not decrypt _prev/index.html" in done.stdout                 # what Staticrypt said is shown
+    assert [c.split()[0] for c in calls(tmp_path)] == ["purrfessor", "npx"]           # one try: a wrong password is the same every time
+    assert not (tmp_path / "work" / "_prev" / "plain").exists()                        # so the build finds no previous page
+
+
+@needs_bash
+def test_a_file_that_is_not_our_page_is_not_a_decrypt_either(tmp_path):
+    other = "mkdir -p _prev/plain && echo '<html>something else</html>' > _prev/plain/index.html"
+    done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": other})
+    assert done.returncode == 0 and "previous snapshot decrypted" not in done.stdout and "does not decrypt" in done.stdout
+    assert not (tmp_path / "work" / "_prev" / "plain").exists()
+    empty = run_step("Restore last snapshot", tmp_path / "e", RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE,
+                                                                           "npx": "mkdir -p _prev/plain && : > _prev/plain/index.html"})
+    assert "previous snapshot decrypted" not in empty.stdout and not (tmp_path / "e" / "work" / "_prev" / "plain").exists()
+
+
+@needs_bash
+def test_the_password_is_never_printed_even_when_a_tool_prints_its_command_line(tmp_path):
+    """The Actions log of a public repository is public (secrets are masked there too: this is a second lock). A tool that echoes
+    its arguments, as npm does for some failures, must not put the password into what the step shows."""
+    echoing = 'echo "failed: $*" >&2; echo "ERROR: could not decrypt"'
+    for npx in (echoing, f"{echoing}; exit 1"):
+        done = run_step("Restore last snapshot", tmp_path / str(len(npx)), RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": npx})
+        assert "a long password" not in done.stdout + done.stderr and "-p ***" in done.stdout, done.stdout
 
 
 TRY = 'n=$(cat tries 2>/dev/null || echo 0); n=$((n + 1)); echo $n > tries; echo "npm error try $n" >&2'      # counts its calls
-FLAKY = f'{TRY}; [ "$n" -ge 2 ]'            # fails once, works the second time
+FLAKY = f'{TRY}; [ "$n" -ge 2 ] && {DECRYPTS}'            # fails once, works the second time
 BROKEN = f"{TRY}; exit 1"                   # never works (a changed password, or npm down for good)
 
 
@@ -191,7 +243,7 @@ def test_a_decrypt_that_fails_once_is_tried_again_and_says_nothing_of_it(tmp_pat
     done = run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": FLAKY})
     assert done.returncode == 0 and "previous snapshot decrypted" in done.stdout
     assert [c.split()[0] for c in calls(tmp_path)] == ["purrfessor", "npx", "sleep", "npx"]
-    assert "Could not decrypt" not in done.stdout and "npm error" not in done.stdout + done.stderr      # a retried failure is not shown
+    assert "Could not" not in done.stdout and "npm error" not in done.stdout + done.stderr      # a retried failure is not shown
 
 
 @needs_bash
@@ -201,7 +253,7 @@ def test_a_decrypt_that_never_works_is_tried_three_times_with_short_pauses_and_s
     assert [c.split()[0] for c in calls(tmp_path)] == ["purrfessor", "npx", "sleep", "npx", "sleep", "npx"]
     pauses = [int(c.split()[1]) for c in calls(tmp_path) if c.startswith("sleep")]
     assert pauses and all(0 < p <= 15 for p in pauses) and sum(pauses) <= 30      # short: a changed password costs half a minute at most
-    assert "Could not decrypt the previous snapshot (password changed?)" in done.stdout
+    assert "Could not run Staticrypt to decrypt the previous snapshot (3 tries)" in done.stdout
     assert "npm error try 3" in done.stdout and "npm error try 1" not in done.stdout and "npm error try 2" not in done.stdout
 
 
@@ -215,12 +267,115 @@ def test_the_output_of_a_failed_decrypt_cannot_pass_for_a_workflow_command(tmp_p
 
 @needs_bash
 def test_a_first_deploy_and_a_good_decrypt_never_pause(tmp_path):
-    run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": "exit 0"})
+    run_step("Restore last snapshot", tmp_path, RESTORE_ENV, {"purrfessor": FETCH_OK_WITH_A_PAGE, "npx": DECRYPTS})
     assert not any(c.startswith("sleep") for c in calls(tmp_path))
     other = tmp_path / "other"
     other.mkdir()
     run_step("Restore last snapshot", other, RESTORE_ENV, {"purrfessor": FETCH_OK, "npx": BROKEN})
     assert [c.split()[0] for c in calls(other)] == ["purrfessor"]                  # no page: nothing to decrypt, nothing to wait for
+
+
+# ---------------------------------------------------------------- the other steps that run Staticrypt
+
+ENCRYPT_ENV = {**JOB_ENV, "PAGE": "today/", "SALT": "salt", "SITE_PASSWORD": "a long password"}
+ENCRYPTS = 'mkdir -p _site/today && echo encrypted > _site/today/index.html'             # what Staticrypt does: the page is where -d says
+PURRFESSOR = 'case "$1" in lock-args) echo --template-title; echo "Tester\'s Today";; esac'      # `lock-args` prints Staticrypt's arguments
+CHECK_ENV = {**JOB_ENV, "PAGE": "today/", "SALT": "salt", "SITE_PASSWORD": "a long password"}
+BUILT = {"_build/index.html": "the page", "_site/today/index.html": "encrypted"}
+DECRYPTS_BACK = "mkdir -p _check && cp _build/index.html _check/index.html"
+
+
+def order(tmp_path) -> list[str]:
+    return [c.split()[0] if c.split()[0] != "purrfessor" else " ".join(c.split()[:2]) for c in calls(tmp_path)]
+
+
+@needs_bash
+def test_the_job_runs_every_step_with_pipefail_and_the_tests_run_the_steps_the_same_way():
+    """No `shell:` means `bash -e {0}` on GitHub's runners (the docs say so; `shell: bash` is `bash -eo pipefail {0}`): a pipe whose
+    first command fails went unnoticed there, and the tests ran the steps with pipefail, so they could not see it."""
+    assert re.search(r"^    defaults:\n      run:\n        shell: bash$", DEPLOY, re.M)
+    assert job_shell_flags() == "-eo pipefail"
+    assert len(re.findall(r"^\s+shell:", DEPLOY, re.M)) == 1                              # and not a step with a shell of its own
+
+
+@needs_bash
+@pytest.mark.parametrize("flags", ["-e", "-eo pipefail"])
+def test_a_failing_ci_env_fails_its_step_whatever_the_shell_does_about_pipes(tmp_path, flags):
+    """`purrfessor ci-env … | tee -a $GITHUB_ENV` was green with an empty $GITHUB_ENV when ci-env failed (a bad [site] path, a damaged
+    .staticrypt.json): the later steps ran with no PAGE, SALT or PAGE_URL and died two steps later on "unknown url type"."""
+    env = {"BASE_URL": "https://someone.github.io/repo/", "REPO_ID": "42"}
+    broken = run_step("Site layout and salt", tmp_path, env, {"purrfessor": 'echo "Traceback: bad path" >&2; exit 1'}, flags=flags)
+    assert broken.returncode != 0 and "Traceback" in broken.stderr and not (tmp_path / "runner" / "env").exists()
+    fine = run_step("Site layout and salt", tmp_path / "ok", env, {"purrfessor": "echo SALT=abc; echo PAGE=today/"}, flags=flags)
+    assert fine.returncode == 0 and (tmp_path / "ok" / "runner" / "env").read_text() == "SALT=abc\nPAGE=today/\n"
+    assert "SALT=abc" in fine.stdout                                                      # and the values are still in the log
+
+
+@needs_bash
+def test_a_failing_lock_args_fails_the_encrypt_step_before_anything_is_encrypted(tmp_path):
+    """`mapfile -t LOCK < <(purrfessor lock-args …)` swallows a failure of the command in the process substitution: the page would
+    have been encrypted with Staticrypt's own English texts, the wrong language, and published."""
+    done = run_step("Encrypt and assemble site", tmp_path, ENCRYPT_ENV, {"purrfessor": "exit 1", "npx": ENCRYPTS})
+    assert done.returncode != 0 and [c.split()[0] for c in calls(tmp_path)] == ["purrfessor"]
+
+
+@needs_bash
+def test_the_page_is_encrypted_with_the_texts_of_lock_args_and_then_archived(tmp_path):
+    done = run_step("Encrypt and assemble site", tmp_path, ENCRYPT_ENV, {"purrfessor": PURRFESSOR, "npx": ENCRYPTS})
+    assert done.returncode == 0 and order(tmp_path) == ["purrfessor lock-args", "npx", "purrfessor snapshot"]
+    encrypt = calls(tmp_path)[1]
+    assert encrypt.startswith("npx --yes staticrypt@3.5.4 _build/index.html -d _site/today/ -c false --salt salt -p a long password --short")
+    assert encrypt.endswith("--template-title Tester's Today") and "snapshot add --site-dir _site/today/" in calls(tmp_path)[2]
+
+
+@needs_bash
+def test_an_npm_hiccup_in_the_encrypt_step_is_tried_again_and_does_not_lose_the_run(tmp_path):
+    done = run_step("Encrypt and assemble site", tmp_path, ENCRYPT_ENV, {"purrfessor": PURRFESSOR, "npx": f'{TRY}; [ "$n" -ge 2 ] && {ENCRYPTS}'})
+    assert done.returncode == 0 and "npm error" not in done.stdout + done.stderr
+    assert order(tmp_path) == ["purrfessor lock-args", "npx", "sleep", "npx", "purrfessor snapshot"] and "sleep 5" in calls(tmp_path)
+
+
+@needs_bash
+def test_an_encrypt_that_never_works_fails_the_step_after_three_tries_and_publishes_nothing(tmp_path):
+    done = run_step("Encrypt and assemble site", tmp_path, ENCRYPT_ENV, {"purrfessor": PURRFESSOR, "npx": f'{BROKEN}; echo "failed: $*" >&2'})
+    assert done.returncode != 0 and "Staticrypt failed 3 times, so nothing was published" in done.stdout
+    assert order(tmp_path) == ["purrfessor lock-args", "npx", "sleep", "npx", "sleep", "npx"] and [c for c in calls(tmp_path) if c.startswith("sleep")] == ["sleep 5", "sleep 10"]
+    assert "a long password" not in done.stdout + done.stderr and "npm error try 3" in done.stdout and "npm error try 1" not in done.stdout
+
+
+@needs_bash
+def test_staticrypt_that_exits_0_and_writes_no_page_fails_the_encrypt_step_at_once(tmp_path):
+    """With a short password and no one to answer "[y/N]" (see the comment above the step): exit 0 and no page. The step says so,
+    with what Staticrypt printed, and does not go on to archive a page that is not there."""
+    done = run_step("Encrypt and assemble site", tmp_path, ENCRYPT_ENV, {"purrfessor": PURRFESSOR, "npx": 'echo "Do you want to still want to use the shorter password? [y/N]"'})
+    assert done.returncode != 0 and "Staticrypt wrote no page, so nothing was published" in done.stdout and "[y/N]" in done.stdout
+    assert order(tmp_path) == ["purrfessor lock-args", "npx"]
+
+
+@needs_bash
+def test_the_check_opens_the_page_with_the_password_and_compares_it_with_the_built_one(tmp_path):
+    done = run_step("Check the page opens with the password", tmp_path, CHECK_ENV, {"npx": DECRYPTS_BACK}, files=BUILT)
+    assert done.returncode == 0 and "page decrypts with the site password" in done.stdout
+    assert calls(tmp_path) == ["npx --yes staticrypt@3.5.4 _site/today/index.html --decrypt -c false --salt salt -p a long password -d _check"]
+    other = run_step("Check the page opens with the password", tmp_path / "o", CHECK_ENV, {"npx": "mkdir -p _check && echo other > _check/index.html"}, files=BUILT)
+    assert other.returncode != 0 and "does not decrypt back to the built page" in other.stdout
+    nothing = run_step("Check the page opens with the password", tmp_path / "n", CHECK_ENV, {"npx": WRONG_PASSWORD}, files=BUILT)
+    assert nothing.returncode != 0 and "does not decrypt back" in nothing.stdout
+
+
+@needs_bash
+def test_an_npm_hiccup_in_the_check_is_tried_again_and_one_that_lasts_fails_the_step(tmp_path):
+    flaky = run_step("Check the page opens with the password", tmp_path, CHECK_ENV, {"npx": f'{TRY}; [ "$n" -ge 3 ] && {DECRYPTS_BACK}'}, files=BUILT)
+    assert flaky.returncode == 0 and [c.split()[0] for c in calls(tmp_path)] == ["npx", "sleep", "npx", "sleep", "npx"]
+    assert [c for c in calls(tmp_path) if c.startswith("sleep")] == ["sleep 5", "sleep 10"] and "npm error" not in flaky.stdout + flaky.stderr
+    broken = run_step("Check the page opens with the password", tmp_path / "b", CHECK_ENV, {"npx": BROKEN}, files=BUILT)
+    assert broken.returncode != 0 and "Staticrypt failed 3 times" in broken.stdout and "npm error try 3" in broken.stdout
+
+
+def test_the_site_gets_no_nojekyll_file_that_the_upload_would_leave_out_anyway():
+    """upload-pages-artifact v4 and later leave dotfiles out of the artifact (its release notes), and a Pages site deployed from
+    Actions is not run through Jekyll: `touch _site/.nojekyll` did nothing."""
+    assert ".nojekyll" not in DEPLOY and "actions/upload-pages-artifact@v5" in DEPLOY
 
 
 # ---------------------------------------------------------------- the schedule
