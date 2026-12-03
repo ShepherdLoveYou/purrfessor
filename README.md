@@ -197,10 +197,10 @@ picture, caption and dimming.<br>
 **The picker.** `[theme] picker_style` says what it looks like. `"auto"` (the default) draws a **switch** in a slim bar at the very top of the page when exactly two themes
 are offered (the name of the first on its left, the name of the second on its right), and the **row of swatches** above the footer when three or more are offered. A tap on a name or on either half of the
 switch chooses that side, and the arrow keys work too. `"switch"` asks for the switch (with any number of themes but two the page keeps the swatches and shows an alert), `"swatches"` keeps the row even for
-two themes. The bar has its height from the first paint, so nothing moves when the switch appears, and without JavaScript it takes no room. `[theme] picker = false` still removes any picker.<br>
+two themes. The bar has its height from the first paint, so nothing moves when the switch appears, and without JavaScript it takes no room. Changing the theme eases from one look to the other: the whole page fades over about a third of a second (at once when the device asks for reduced motion). `[theme] picker = false` still removes any picker.<br>
 **选择器。** `[theme] picker_style` 决定它的样子。`"auto"`（默认）：恰好提供两个主题时，页面最上方的一条窄栏里是一个**开关**（左边写第一个主题的名字，右边写第二个的），提供三个或更多时，是页脚上面的那一排**色块**。
 点名字，或者点开关的任意一半，就选中那一边；方向键也能用。`"switch"` 表示想要开关（主题不是两个时，页面仍显示色块，并写一条提示），`"swatches"` 表示两个主题时也保留那一排色块。
-这条窄栏从第一帧起就占着高度，所以开关出现时页面不会动；没有 JavaScript 时它不占任何地方。`[theme] picker = false` 仍然会去掉任何选择器。
+这条窄栏从第一帧起就占着高度，所以开关出现时页面不会动；没有 JavaScript 时它不占任何地方。换主题时页面会从一个主题慢慢过渡到另一个：整页用大约三分之一秒淡入淡出（设备开了“减少动态效果”时则立刻切换）。`[theme] picker = false` 仍然会去掉任何选择器。
 
 **The contrast promise.** The build checks every pair a theme decides: text 4.5:1, the pieces of the interface 3:1 (the check mark of a ticked box included), on the page and on the card, in both
 modes. It never changes your page, card or text colours. It silently darkens an accent (lightens it in the dark mode) until it works, and mixes the small

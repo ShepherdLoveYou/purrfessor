@@ -28,6 +28,11 @@ tag = "new"
 zh = { title = "两个主题时，开关放在页面顶部", body = "页面只提供两个主题时，最上方有一个开关：左边是第一个主题的名字，右边是第二个，点名字或开关的任意一半就切换，选择仍然只记在这台设备上。三个或更多主题时，还是页面最下面的一排色块；配置里可以改用哪一种。" }
 en = { title = "A switch at the top for two themes", body = "With two themes offered, a switch at the very top shows the first theme's name on its left and the second's on its right: tap a name or half of the switch to change. The choice stays on this device. Three or more themes keep the swatch row at the bottom." }
 
+[[release.entry]]
+tag = "tweak"
+zh = { title = "换主题时会慢慢过渡", body = "换主题时，页面会从一个主题慢慢变成另一个，不再一下子跳过去；如果设备设置了减少动态效果，仍然立刻切换。" }
+en = { title = "Changing theme now eases between looks", body = "When you change the theme, the page now fades from one look to the other instead of jumping. If your phone or computer is set to reduce motion, it still changes at once." }
+
 [[release]]
 version = "0.6.0"
 date = "2026-12-02"

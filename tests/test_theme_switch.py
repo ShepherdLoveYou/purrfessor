@@ -465,7 +465,8 @@ def test_the_readme_says_what_the_picker_is_in_both_languages_and_no_sentence_ca
     for must in ("**The picker.** `[theme] picker_style` says what it looks like", "**选择器。** `[theme] picker_style` 决定它的样子", '`"auto"` (the default) draws a **switch**',
                  "when exactly two themes are offered", "the **row of swatches** above the footer when three or more are offered", "A tap on a name or on either half of the switch chooses that side",
                  "the arrow keys work too", '`"switch"` asks for the switch', '`"swatches"` keeps the row even for two themes', "so nothing moves when the switch appears",
-                 "without JavaScript it takes no room", "`[theme] picker = false` still removes any picker", 'picker_style = "auto"',
+                 "without JavaScript it takes no room", "Changing the theme eases from one look to the other", "at once when the device asks for reduced motion",
+                 "`[theme] picker = false` still removes any picker", 'picker_style = "auto"', "换主题时页面会从一个主题慢慢过渡到另一个", "设备开了“减少动态效果”时则立刻切换",
                  "A switch at the top of the page (two themes) or a row of swatches above the footer (three or more) switches the theme", "页面最上面的开关（两个主题）",
                  'add `picker_style = "swatches"` to keep the row', '想保留色块，加一行 `picker_style = "swatches"`', "`default_name` only renames the page's own look in the picker"):
         assert must in readme, must
@@ -474,17 +475,20 @@ def test_the_readme_says_what_the_picker_is_in_both_languages_and_no_sentence_ca
         assert gone not in readme, gone
 
 
-def test_release_0_6_1_is_the_version_of_the_page_and_has_one_new_entry_about_the_switch_and_the_entries_of_0_6_0_are_as_they_were():
+def test_release_0_6_1_is_the_version_of_the_page_and_has_a_new_entry_about_the_switch_and_a_tweak_about_the_easing_and_the_entries_of_0_6_0_are_as_they_were():
     import tomllib
     log = tomllib.loads((ROOT / "purrfessor" / "changelog.toml").read_text(encoding="utf-8"))["release"]
     assert [r["version"] for r in log][:3] == ["0.6.1", "0.6.0", "0.5.0"]
     newest = log[0]
-    assert newest["date"] == "2026-12-02" and len(newest["entry"]) == 1 and newest["entry"][0].get("tag") == "new"
-    entry = newest["entry"][0]
+    assert newest["date"] == "2026-12-02" and [e.get("tag") for e in newest["entry"]] == ["new", "tweak"]       # the switch, then how a change eases
+    entry, eases = newest["entry"]
     assert "switch" in entry["en"]["title"] and "开关" in entry["zh"]["title"] and "two themes" in entry["en"]["title"]
     said = " ".join(entry["en"].values())
     assert not CJK.search(said) and "swatch row" in said and "on this device" in entry["en"]["body"] and "这台设备上" in entry["zh"]["body"]
     assert not re.search(r"picker_style|\[theme\]|changelog|release log|更新日志|Honey|Mint|Slate|蜂蜜|薄荷|石板", said + " ".join(entry["zh"].values()))       # plain words, no key, no log talk, no built-in name
+    easing = " ".join(eases["en"].values())
+    assert "ease" in eases["en"]["title"] and "过渡" in eases["zh"]["title"] and "reduce motion" in eases["en"]["body"] and "减少动态效果" in eases["zh"]["body"]
+    assert not CJK.search(easing) and not re.search(r"View Transition|transition|picker|\[theme\]|changelog|release log|更新日志|Honey|Mint|Slate|蜂蜜|薄荷|石板", easing + " ".join(eases["zh"].values()), re.I)
     from purrfessor import __version__
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     assert __version__ == pyproject == newest["version"] == "0.6.1"
