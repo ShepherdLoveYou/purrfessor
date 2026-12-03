@@ -39,7 +39,8 @@ def test_a_page_with_a_picker_carries_the_easing_once_the_switch_and_the_swatch_
     look = prep(WITH_PICKER[name], lang)
     assert look.picker and look.problems == []
     assert look.css.count(themes.FADE_CSS) == 1 and look.script.count(themes.FADE_JS) == 1
-    assert look.css.count("view-transition") == 2 and look.css.count("look-fade") == 4          # the two pseudo-elements; the four selectors of the fallback class
+    assert look.css.count("::view-transition") == 2 and look.css.count("look-fade") == 4          # the two pseudo-elements; the four selectors of the fallback class
+    assert look.css.count("view-transition-name") == (1 if name == "switch" else 0)                # the knob of the switch has a name of its own, nothing else does
     assert "startViewTransition" in look.script and "look-fade" in look.script and "__FADE__" not in look.script and "__GO__" not in look.script
     assert "go(el.value)" in look.script and "apply(el.value)" not in look.script               # the handler of a change the person made
     assert look.css.index(themes.FADE_CSS) > look.css.index(themes.SWITCH_CSS if name == "switch" else themes.PICKER_CSS)
@@ -92,6 +93,13 @@ def test_the_stylesheet_is_one_media_query_for_no_preference_and_holds_the_two_r
         assert re.fullmatch(r"[a-z-]+ \.3s ease", i), i                                          # about 300 ms
     assert items[-1] == "transform .2s ease"                                                    # the knob of the switch still slides while the colours ease
     assert fade.group(2).endswith(" !important")                                                # it has to beat the transitions Tabler gives a button or a form control
+
+
+def test_the_knob_of_the_switch_is_named_for_the_transition_inside_the_media_query_for_no_preference_and_the_swatches_name_nothing():
+    rule = "@media (prefers-reduced-motion:no-preference){.look-knob{view-transition-name:look-knob}}"
+    assert themes.SWITCH_CSS.count(rule) == 1 and themes.SWITCH_CSS.count("view-transition-name") == 1
+    assert "view-transition-name" not in themes.PICKER_CSS + themes.FADE_CSS + themes.ROUTING and "view-transition-name" not in prep(SWATCHES).css
+    assert themes.SWITCH_CSS.index(rule) < themes.SWITCH_CSS.index("forced-colors")
 
 
 def test_the_easing_is_small():

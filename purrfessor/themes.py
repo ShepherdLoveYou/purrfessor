@@ -488,7 +488,9 @@ PICKER_CSS = """.look{display:flex;flex-wrap:wrap;align-items:center;justify-con
 # The switch of two themes (a slim bar at the very top of the page). The two radios come first and are siblings of everything the CSS
 # moves, so the track, the knob and the names follow the checked one with sibling combinators only (no :has(): older iPhones lack it).
 # The bar has its height from the first paint and the control is only `visibility:hidden` until the script reveals it (the script flips
-# `hidden`), so the page never moves when it appears. 两个主题的开关：页面最顶上的一条窄栏。栏从第一帧起就占着高度，开关本身只是不可见，脚本一显示它，页面不会动。
+# `hidden`), so the page never moves when it appears. The knob has a view-transition name of its own: when the page cross-fades (FADE_CSS) it slides from one
+# side to the other instead of two knobs blending. 两个主题的开关：页面最顶上的一条窄栏。栏从第一帧起就占着高度，开关本身只是不可见，脚本一显示它，页面不会动。
+# 滑块有自己的 view-transition 名字：整页淡入淡出时，它从一边滑到另一边，而不是两个滑块叠着淡入淡出。
 SWITCH_CSS = """.look-bar{display:flex;justify-content:flex-end;align-items:center;min-height:2.75rem}
 .look-switch{position:relative;display:flex;align-items:center;gap:.5rem;min-width:0;max-width:100%}
 .look-switch[hidden]{display:flex !important;visibility:hidden}
@@ -507,6 +509,7 @@ SWITCH_CSS = """.look-bar{display:flex;justify-content:flex-end;align-items:cent
 .look-half-b{left:50%;right:-.5rem}
 .look-in:focus-visible~.look-track{outline:2px solid var(--ring);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.look-switch .look-knob{transition:none !important}}
+@media (prefers-reduced-motion:no-preference){.look-knob{view-transition-name:look-knob}}
 @media (forced-colors:active){.look-track{forced-color-adjust:none;border-color:CanvasText;background:Canvas}.look-knob{forced-color-adjust:none;background:Highlight}.look-in-a:checked~.look-lab-a .look-name,.look-in-b:checked~.look-lab-b .look-name{text-decoration:underline}.look-in:focus-visible~.look-track{outline-color:Highlight}}"""
 NOSCRIPT = "<noscript><style>.look-bar{display:none}</style></noscript>"      # without JavaScript the control is never revealed: the empty bar takes no room
 

@@ -124,8 +124,9 @@ def test_at_load_with_tablers_real_css_the_page_has_the_same_transitions_with_th
 @needs_drive
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 @steady
-def test_a_tap_starts_one_view_transition_that_cross_fades_the_page_at_the_stylesheets_duration_and_ends_with_one_meme(build, tmp_path, scheme):
-    """On a page with no picture card: the cat is on both sides, so the page has the same height in both themes."""
+def test_a_tap_starts_one_view_transition_that_cross_fades_the_page_at_the_stylesheets_duration_slides_the_knob_and_ends_with_one_meme(build, tmp_path, scheme):
+    """On a page with no picture card: the cat is on both sides, so the page has the same height in both themes. The knob has a name of its own: it slides from one
+    side to the other instead of two knobs blending."""
     url = url_of(plain_page(build), tmp_path)
     with Chrome(tmp_path) as chrome:
         tab = tab_of(chrome, url, scheme=scheme)
@@ -136,6 +137,7 @@ def test_a_tap_starts_one_view_transition_that_cross_fades_the_page_at_the_style
         assert found is not None, "no animation on a ::view-transition pseudo-element: the page did not cross-fade"
         fades = {n: d for n, d in zip(found["names"], found["ms"]) if n.endswith("-old(root)") or n.endswith("-new(root)")}       # (the group of the root has a duration of the browser's own)
         assert set(fades) == {"::view-transition-new(root)", "::view-transition-old(root)"} and set(fades.values()) == {350} and found["css"] == "0.35s", found
+        assert "::view-transition-group(look-knob)" in found["names"], found["names"]               # the knob moves as a group of its own
         tab.sleep(.3)
         got = watched(tab)
         assert got["calls"] == 1 and got["palettes"] == [None] and got["cls"] == [] and got["rej"] == [] and got["now"] == "" and got["live"] == 0, got   # the new look was in place when the callback returned
@@ -148,6 +150,18 @@ def test_a_tap_starts_one_view_transition_that_cross_fades_the_page_at_the_style
         plain(state(tab), "right", "and back")
         got = watched(tab)
         assert got["calls"] == 2 and got["palettes"] == [None, "mine"] and got["rej"] == [] and got["now"] == ""
+
+
+@needs_drive
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@steady
+def test_the_knob_is_a_group_of_the_transition_only_when_the_device_does_not_ask_for_reduced_motion(build, tmp_path, scheme):
+    url = url_of(plain_page(build), tmp_path)
+    with Chrome(tmp_path) as chrome:
+        for media, name in (({}, "look-knob"), ({"reduced": True}, "none")):
+            tab = tab_of(chrome, url, scheme=scheme, **media)
+            assert tab.eval("getComputedStyle(document.querySelector('.look-knob')).viewTransitionName") == name
+            tab.close()
 
 
 @needs_drive
