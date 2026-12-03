@@ -382,8 +382,8 @@ def test_the_knob_slides_only_while_someone_is_using_the_switch_and_never_when_t
         assert tab.eval(duration) == "0s"                                         # at rest, and when the script reveals the control: no slide to a stored choice
         t = tab.eval("box('.look-track')")
         tab.tap(t["x"] + t["w"] * .25, t["y"] + t["h"] / 2)                       # the pointer is on it
-        assert tab.eval(duration) == "0.15s" and state(tab)["radio"] == "default"          # (the knob is on its way: its place is read in the other tests, once it is there)
-        tab.sleep(.3)
+        tab.sleep(.5)                                                             # (this page has a picture card: a change eases its colours with a class for 400 ms, and the knob slides at that class's 0.2 s)
+        assert tab.eval(duration) == "0.15s" and state(tab)["radio"] == "default"
         assert state(tab)["knob"] == "left"
         keys = chrome.tab(360, 900)
         load(keys, url)
