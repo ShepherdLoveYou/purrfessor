@@ -12,13 +12,10 @@
   <a href="https://github.com/ShepherdLoveYou/purrfessor/commits/main"><img src="https://img.shields.io/github/last-commit/ShepherdLoveYou/purrfessor?style=flat-square&logo=git&logoColor=white" alt="Last commit"></a>
   <a href="https://github.com/ShepherdLoveYou/purrfessor/stargazers"><img src="https://img.shields.io/github/stars/ShepherdLoveYou/purrfessor?style=flat-square&logo=github" alt="Stars"></a>
   <br>
-  <img src="https://img.shields.io/badge/Canvas-LMS-E4032E?logo=instructure&logoColor=white&style=flat-square" alt="Canvas LMS">
   <img src="https://img.shields.io/badge/runs%20on-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white&style=flat-square" alt="Runs on GitHub Actions">
   <img src="https://img.shields.io/badge/hosted%20on-GitHub%20Pages-222222?logo=githubpages&logoColor=white&style=flat-square" alt="Hosted on GitHub Pages">
   <a href="https://ai.pydantic.dev"><img src="https://img.shields.io/badge/agent-PydanticAI-E92063?logo=pydantic&logoColor=white&style=flat-square" alt="PydanticAI"></a>
-  <img src="https://img.shields.io/badge/Gemini-free%20tier-8E75B2?logo=googlegemini&logoColor=white&style=flat-square" alt="Gemini free tier">
-  <img src="https://img.shields.io/badge/%F0%9F%94%92%20page-AES--256-2E7D32?style=flat-square" alt="AES-256 encrypted page">
-  <img src="https://img.shields.io/badge/cost-%240-brightgreen?style=flat-square" alt="Cost: $0">
+  <img src="https://img.shields.io/badge/%F0%9F%94%92%20page-encrypted-2E7D32?style=flat-square" alt="Encrypted page">
   <img src="https://img.shields.io/badge/docs-English%20%2B%20%E4%B8%AD%E6%96%87-red?style=flat-square" alt="English + 中文">
   <img src="https://img.shields.io/badge/dependabot-enabled-025E8C?logo=dependabot&logoColor=white&style=flat-square" alt="Dependabot">
 </p>
@@ -27,18 +24,29 @@
   <a href="https://github.com/ShepherdLoveYou/purrfessor/generate"><img src="https://img.shields.io/badge/Use%20this%20template-%E4%BD%BF%E7%94%A8%E6%A8%A1%E6%9D%BF-2f6fd6?style=for-the-badge&logo=github&logoColor=white" alt="Use this template / 使用模板"></a>
 </p>
 
-**Purrfessor** reads your **Canvas** four times a day and publishes one **password-protected** page to GitHub Pages:
-what to attend, what is due, and what changed since the last update. You never have to open Canvas just to find
-out what you forgot.
+**Purrfessor** reads your **Canvas** up to four times a day and publishes one **encrypted** page to your own GitHub
+Pages: what to attend, what is due, and what changed since the last update. You never have to open Canvas just to
+find out what you forgot. The encrypted file is public, so the page is only as safe as your password.
 
-**喵教授**每天 4 次读取你的 **Canvas**，在 GitHub Pages 上发布一页**加密**网页：今天上什么课、什么作业快到期、
-和上次比有什么变化。再也不用为了"我是不是漏了什么"去翻 Canvas。
+**喵教授**每天最多 4 次读取你的 **Canvas**，把一页**加密**网页发布到你自己的 GitHub Pages：今天上什么课、什么作业快到期、
+和上次比有什么变化。再也不用为了"我是不是漏了什么"去翻 Canvas。加密文件本身是公开的，页面有多安全，取决于你的口令。
 
-It runs entirely on **GitHub Actions**: no server, and nothing runs on your computer. It works for **any school
-that uses Canvas**, and **UC Riverside** is the first built-in preset.
+> [!IMPORTANT]
+> **Will it work for you? A two-minute check. / 适合你吗？两分钟自查。**
+> 1. In Canvas open Account → Settings. If **New Access Token** is missing or disabled, or your school says students may not create tokens, this tool is not for you. Do not ask anyone to make one for you.<br>
+>    在 Canvas 里打开 Account → Settings。如果没有 **New Access Token**，或者被禁用，或者学校规定学生不能创建 token，这个工具不适合你；也不要请别人替你创建。
+> 2. The code only makes read (GET) requests, but a Canvas access token has your full permissions: treat it like a password. Canvas says student tokens expire after 30 days, so expect to renew yours about monthly.<br>
+>    代码只发起读取（GET）请求，但 Canvas token 拥有你的全部权限，请当作密码保管。Canvas 规定学生 token 30 天后过期，大约每月要换一次。
+> 3. Use a long site password (16 characters or more).<br>
+>    请用足够长的网站口令（16 位以上）。
+> 4. Built-in school preset: **UC Riverside**. At other schools you enter your classes and term dates yourself, or add a preset.<br>
+>    内置的学校预设只有 **UC Riverside（UCR）**；其他学校要自己填课表和学期日期，或者添加预设。
+> 5. Instructure's developer documentation says that asking any other user to manually generate a token and enter it into your application is a violation of its [API Policy](https://www.instructure.com/policies/api-policy). Here you create your own token for your own copy: I can't tell whether the policy covers that, so read it and your school's rules.<br>
+>    Instructure 的开发者文档写明：要求其他用户手动生成 token 并填进你的应用，违反其 [API 政策](https://www.instructure.com/policies/api-policy)。这里是你自己为自己的那份项目创建 token：我无法判断政策是否涵盖这种情况，请读一读政策和你学校的规定。
 
-全部跑在 **GitHub Actions** 上：不需要服务器，也不用开着自己的电脑。**所有使用 Canvas 的学校**都能用，
-**UC Riverside（UCR）** 是第一个内置的学校预设。
+No server of your own to run: it runs on **GitHub Actions** and GitHub Pages, and you run the setup command once on your computer. Free to run on a free GitHub account with a public repository; the Gemini key is optional (see *Privacy and cost* below). An early release by one person: expect rough edges. Not affiliated with Instructure, Google or any university.
+
+不用自己的服务器：跑在 **GitHub Actions** 和 GitHub Pages 上，只需要在自己电脑上运行一次配置命令。在免费的 GitHub 账号 + 公开仓库上不用花钱；Gemini 密钥是可选的（见下面的“隐私与费用”）。这是一个人开发的早期版本，难免有粗糙的地方。本项目与 Instructure、Google 及任何大学无关。
 
 > [!TIP]
 > Set `language = "zh"` and English Canvas content (titles, announcement summaries) is translated with Gemini;
@@ -52,11 +60,11 @@ that uses Canvas**, and **UC Riverside** is the first built-in preset.
     <th>中文</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshot-en.png" width="400" alt="Purrfessor in English: stats, next class and deadline, the wizard-cat meme and today's brief"></td>
-    <td><img src="docs/screenshot-zh.png" width="400" alt="喵教授中文界面：统计卡片、下一节课和截止、巫师猫表情包、今日简报"></td>
+    <td><img src="docs/screenshot-en.png" width="400" alt="Purrfessor in English: the theme switch at the top, stats, next class and deadline, and the Since last update card"></td>
+    <td><img src="docs/screenshot-zh.png" width="400" alt="喵教授中文界面：顶部的主题开关、统计卡片、下一节课和截止、“和上次比”卡片"></td>
   </tr>
 </table>
-<p align="center"><sub>Demo with made-up courses. / 演示数据，课程均为虚构。</sub></p>
+<p align="center"><sub>Demo with made-up courses; two themes are offered, so the theme switch sits at the top. / 演示数据，课程均为虚构；提供了两个主题，所以主题开关在页面顶部。</sub></p>
 
 ---
 
@@ -98,6 +106,8 @@ About 10 minutes. You need a GitHub account, Python 3.11 or newer, and the [GitH
    git clone https://github.com/<you>/<repo> && cd <repo>
    python3 -m venv .venv && . .venv/bin/activate && pip install -e .
    ```
+   These commands are for macOS and Linux; Windows is untested.<br>
+   这些命令适用于 macOS 和 Linux；Windows 没有测试过。
 3. Run the setup and answer its questions. / 运行配置向导，按提示回答：
    ```bash
    purrfessor init
@@ -124,7 +134,7 @@ About 10 minutes. You need a GitHub account, Python 3.11 or newer, and the [GitH
 
 | Secret / variable | | What it's for | 用途 |
 |---|---|---|---|
-| `CANVAS_TOKEN` | required / 必需 | Reads your Canvas (read-only use) | 读取你的 Canvas（只读使用） |
+| `CANVAS_TOKEN` | required / 必需 | Reads your Canvas (GET requests only; the token itself has your full permissions) | 读取你的 Canvas（代码只发 GET 请求；token 本身拥有你的全部权限） |
 | `SITE_PASSWORD` | required / 必需 | Unlocks the page | 网页口令 |
 | `PURRFESSOR_CONFIG` | required / 必需 | Your `purrfessor.toml`, never committed | 你的 `purrfessor.toml`，不进仓库 |
 | `GEMINI_API_KEY` | optional / 可选 | Translation, announcement reading, today's brief | 翻译、理解公告、今日简报 |
@@ -369,30 +379,32 @@ en = { title = "…", body = "…" }
 
 ## 🔒 Privacy and cost / 隐私与费用
 
-- **Free.** Public repositories get unlimited GitHub Actions minutes; four runs a day take about 3 minutes each.
-  Gemini's free tier is enough.<br>
-  **免费。** 公开仓库的 GitHub Actions 分钟数不限；每天 4 次，每次约 3 分钟。Gemini 免费额度就够用。
+- **Free on a free GitHub account with a public repository.** Public repositories get unlimited GitHub Actions minutes; up to four runs a day take about 3 minutes each.
+  The Gemini key is optional (Google's free tier, with Google's data terms: see below).<br>
+  **免费 GitHub 账号 + 公开仓库，不用花钱。** 公开仓库的 GitHub Actions 分钟数不限；每天最多 4 次，每次约 3 分钟。
+  Gemini 密钥是可选的（Google 的免费额度，受 Google 数据条款约束：见下面）。
 - **Encrypted.** The page is encrypted with [Staticrypt](https://github.com/robinmoisson/staticrypt) (AES-256) and
   decrypted in your browser. The URL is public, but the content is unreadable without the password. Before each
-  deploy, the workflow checks that the page decrypts back to exactly what was built.<br>
+  deploy, the workflow checks that the page decrypts back to exactly what was built. The encrypted file is public and can be guessed at offline, so the password is the whole defence: use a long one (16+ characters). The lock screen shows the display name you set: a nickname is enough.<br>
   **加密。** 页面用 [Staticrypt](https://github.com/robinmoisson/staticrypt)（AES-256）加密，在浏览器里解密。
-  网址是公开的，但没有口令什么也看不到。每次发布前，工作流都会验证页面能用口令解密回原样。
-- **No third party sees you open it.** The deployed page loads its styles, calendar and icons from its own site (see
-  [front-end files](#front-end)), so no CDN learns your address or when you look.<br>
-  **没有第三方知道你打开了页面。** 部署后的页面从自己的网站加载样式、日历和图标（见[前端文件](#front-end)），没有任何 CDN 知道你的地址和打开时间。
-- **Nothing personal in the repo.** Your token, password and config live in GitHub Secrets. Workflow logs contain
-  only counts, never titles or text. Snapshots live inside the encrypted page itself: no database, no commits.<br>
-  **仓库里没有任何个人信息。** token、口令、配置都存在 GitHub Secrets；运行日志只记数量，不记标题和内容。
+  网址是公开的，但没有口令什么也看不到。每次发布前，工作流都会验证页面能用口令解密回原样。加密文件本身是公开的，可以离线猜口令，所以口令就是全部防线：请用足够长的口令（16 位以上）。锁屏页会显示你设置的显示名称，用昵称就行。
+- **No CDN and no analytics.** The deployed page loads its styles, calendar and icons from its own site (see
+  [front-end files](#front-end)) and has no analytics, so no CDN learns your address or when you look. GitHub, which serves the page, still sees the requests.<br>
+  **没有 CDN，没有统计代码。** 部署后的页面从自己的网站加载样式、日历和图标（见[前端文件](#front-end)），也没有统计代码，所以没有任何 CDN 知道你的地址和打开时间。提供页面的 GitHub 仍然看得到请求。
+- **Your token, password and config are not in the repo.** They live in GitHub Secrets; your data is only in the encrypted page. The workflow logs of a public repository show counts and the school name, never titles or text. Snapshots live inside the encrypted page itself: no database, no commits.<br>
+  **token、口令和配置不在仓库里。** 它们存在 GitHub Secrets 里；你的数据只在加密页面里。公开仓库的运行日志会显示数量和学校名称，不记标题和内容。
   快照就存在加密页面本身里：没有数据库，也不产生提交。
   Pictures you write into the config as `data:` text travel only inside the encrypted page; a picture file in the repo is as public as the repo.<br>
   写进配置的 `data:` 图片只出现在加密后的页面里；放在仓库里的图片文件和仓库一样公开。
 
 > [!IMPORTANT]
-> With a Gemini key, assignment titles and announcement text are sent to Google's Gemini API, and the free tier's
-> data may be used by Google to improve its products. Leave the key out and everything else still works, with
-> rule-based deadline reading instead.<br>
-> 配置了 Gemini key 后，作业标题和公告内容会发送到 Google 的 Gemini API；免费版的数据可能被 Google 用来改进产品。
-> 不配置 key 时其他功能照常，截止日期改用规则识别。
+> With a Gemini key, your task titles, announcements, grades and schedule are sent to Google's Gemini API, together with your
+> display name and school, assignment descriptions and what changed since the last update. For unpaid services Google may use what you
+> send to improve its products and human reviewers may read it; Google asks you not to submit sensitive, confidential or personal
+> information to them, and users must be 18 or older. Leave the key out and everything else still works, with rule-based deadline reading instead.<br>
+> 配置了 Gemini key 后，你的作业标题、公告、成绩和课表会发送到 Google 的 Gemini API，同时发送的还有你的显示名称、学校名称、作业说明
+> 和“和上次比”的变化。对免费服务，Google 可能用你发送的内容改进产品，也可能有人工审核员阅读；Google 要求不要向免费服务提交敏感、保密或个人信息，
+> 用户必须年满 18 岁。不配置 key 时其他功能照常，截止日期改用规则识别。
 
 ---
 
@@ -408,7 +420,7 @@ flowchart LR
   canvas[("🎓 Canvas API")] --> build
   banner[("🗓️ Class schedule<br>选课系统 (Banner)")] --> build
   prev --> build["🛠️ purrfessor build"]
-  gemini[("✨ Gemini<br>free tier · 免费")] -.-> build
+  gemini[("✨ Gemini<br>optional · 可选")] -.-> build
   build <--> agent["🧠 AI agent · 智能体<br>read-only tools · 只读工具"]
   build --> enc["🔒 Staticrypt<br>AES-256"] --> check["✅ decrypt check<br>解密自检"] --> pages["🌐 GitHub Pages"]
 ```
@@ -503,10 +515,10 @@ request to a third party.<br>
 
 ## 🧠 The AI agent / AI 智能体
 
-Built with [PydanticAI](https://ai.pydantic.dev) on Gemini's free tier, following the usual practice for agents
+Built with [PydanticAI](https://ai.pydantic.dev) on Google's Gemini API (optional), following the usual practice for agents
 that act on your data.
 
-用 [PydanticAI](https://ai.pydantic.dev) 搭建，模型用 Gemini 免费版，遵循处理个人数据时的业界通行做法。
+用 [PydanticAI](https://ai.pydantic.dev) 搭建，模型用 Google 的 Gemini API（可选），遵循处理个人数据时的业界通行做法。
 
 - **Code computes the facts.** States, countdowns, overdue work and changes all come from code; the agent only
   ranks and explains.<br>
@@ -516,19 +528,17 @@ that act on your data.
   **只读工具。** 共 7 个工具：作业、课表、变化、作业详情、成绩、公告和执行反馈；没有任何能写入的工具。
 - **Typed, validated output.** An unknown task id triggers a retry; text lengths are capped.<br>
   **输出有类型、有校验。** 引用不存在的作业 id 会被要求重试；文字长度有上限。
-- **Hard limits.** At most 7 requests and 14 tool calls, falling back from `gemini-3.5-flash-lite` to
-  `gemini-3.6-flash` to `gemini-flash-latest`.<br>
-  **硬性上限。** 最多 7 次请求、14 次工具调用；模型按 `gemini-3.5-flash-lite` → `gemini-3.6-flash` →
-  `gemini-flash-latest` 依次回退。
+- **Hard limits.** At most 7 requests and 14 tool calls, with a second model to fall back on.<br>
+  **硬性上限。** 最多 7 次请求、14 次工具调用；主模型不可用时换另一个模型。
 - **Fail-safe.** If anything goes wrong, the brief is hidden and the rest of the page is unaffected.<br>
   **失败不影响页面。** 出任何问题都只是不显示简报，页面其他部分不受影响。
 - **Announcements are trusted.** They are official information from instructors and override Canvas when newer.<br>
   **公告是可信信息。** 公告是老师发布的正式信息，比 Canvas 更新时以公告为准。
-- **Self-improving.** On the next run, code checks each suggestion (*done*, *missed*, *not due yet*, *can't check*).
-  The agent reads that record and keeps at most 5 lessons about your habits; its memory travels in the encrypted
+- **Checks its own suggestions.** On the next run, code checks each suggestion (*done*, *missed*, *not due yet*, *can't check*).
+  The agent reads that record and keeps at most 5 one-line lessons; its memory travels in the encrypted
   snapshot.<br>
-  **自改进。** 下次运行时，代码逐条核对上次的建议（已交、错过、还没到期、看不到）。智能体读取这些结果，
-  维护最多 5 条关于你习惯的经验；它的记忆存在加密快照里，一代代传下去。
+  **核对自己的建议。** 下次运行时，代码逐条核对上次的建议（已交、错过、还没到期、看不到）。智能体读取这些结果，
+  最多保留 5 条一句话的经验；它的记忆存在加密快照里，一代代传下去。
 
 ---
 
@@ -561,7 +571,7 @@ mise run setup && mise run test      # or / 或者: pip install -e '.[test]' && 
 
 The tests use a fake Canvas, a fake Banner and a scripted model (`FunctionModel`). They step through time to cover
 the task state machine, page invariants, time-zone and DST edge cases, both languages, every agent guardrail, the
-self-improvement loop, the `init` wizard and a headless-Chrome smoke test. Dependabot proposes upgrades weekly, and
+follow-up check of its suggestions, the `init` wizard and a headless-Chrome smoke test. Dependabot proposes upgrades weekly, and
 tests run on every PR. The deploy gate runs `pytest -m "not network and not template"`: tests that need the real CDN (jsDelivr) are left out of it, because a
 hiccup there once cancelled four scheduled deploys; the Tests workflow runs them (all of them on a PR, and alone on a push to a deployed copy,
 where a failure is a red mark and not a lost deploy). Tests marked `template` check the cron lines and the comment above them, which a copy
@@ -569,7 +579,7 @@ changes for its time zone: only the template runs those. `python scripts/gen_ico
 needs.
 
 测试使用假 Canvas、假选课系统和脚本化的模型（`FunctionModel`），通过"时间快进"覆盖：作业状态机、页面不变量、
-时区和夏令时边界、中英两种语言、智能体的每一条护栏、自改进闭环、`init` 向导，以及无头 Chrome 冒烟测试。
+时区和夏令时边界、中英两种语言、智能体的每一条护栏、对建议的核对闭环、`init` 向导，以及无头 Chrome 冒烟测试。
 Dependabot 每周提出依赖升级，每个 PR 都会先跑测试。部署前的闸门运行 `pytest -m "not network and not template"`：需要真的 CDN（jsDelivr）的测试不在其中，
 因为 CDN 抖一下就取消过 4 次定时部署；这些测试由 Tests 工作流运行（PR 上跑全部，推送到已部署的仓库时单独跑，失败只是一个红叉，不会丢掉一次部署）。
 标了 `template` 的测试检查 cron 行和它们上面的注释，每个仓库都要按自己的时区改这两处：只有模板自己跑这些测试。
@@ -579,9 +589,9 @@ Dependabot 每周提出依赖升级，每个 PR 都会先跑测试。部署前�
 
 ## 🚧 Limits / 已知限制
 
-- Canvas tokens expire according to your school's policy. The page then says so: create a new token and run
+- Canvas says student tokens expire after 30 days, so expect to renew yours about monthly. The page then says so: create a new token and run
   `gh secret set CANVAS_TOKEN`.<br>
-  Canvas token 会按学校的规定过期。过期后页面会提示：生成新 token，然后运行 `gh secret set CANVAS_TOKEN`。
+  Canvas 规定学生 token 30 天后过期，大约每月要换一次。过期后页面会提示：生成新 token，然后运行 `gh secret set CANVAS_TOKEN`。
 - GitHub may delay scheduled runs at busy times (by 2 hours on the median here). The cron times are UTC and sit off the round minutes; for
   your time zone, see [when it runs](#how-it-works) and change `.github/workflows/deploy.yml`.<br>
   GitHub 在高峰时段可能推迟定时任务（这里中位数晚 2 小时）。cron 用的是 UTC 时间，而且避开了整点；别的时区请看上面的"什么时候运行"，并修改
@@ -611,15 +621,6 @@ Pictures you add yourself (a theme's logo, the picture card) are yours to licens
 Maintainer: [@ShepherdLoveYou](https://github.com/ShepherdLoveYou). Issues and pull requests are welcome.
 
 维护者：[@ShepherdLoveYou](https://github.com/ShepherdLoveYou)。欢迎提 issue 和 PR。
-
-## ⭐ Star history
-
-<a href="https://star-history.com/#ShepherdLoveYou/purrfessor&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=ShepherdLoveYou/purrfessor&type=Date&theme=dark">
-    <img src="https://api.star-history.com/svg?repos=ShepherdLoveYou/purrfessor&type=Date" width="600" alt="Star history">
-  </picture>
-</a>
 
 ---
 
