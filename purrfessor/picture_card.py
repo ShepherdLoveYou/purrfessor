@@ -69,7 +69,7 @@ CSS = """.pc{container-type:inline-size;width:100%;max-width:560px;margin-inline
 .pc-stack .pc-arrow-line{flex-direction:column;align-self:center;height:3rem}
 .pc-stack .pc-shaft{width:3px;height:auto;flex:1}
 .pc-stack .pc-head{transform:rotate(90deg);margin:-.5rem 0 0}
-@container (max-width:17rem){.pc-row{grid-template-columns:minmax(0,1fr);row-gap:.75rem;justify-items:center}
+@container (max-width:15rem){.pc-row{grid-template-columns:minmax(0,1fr);row-gap:.75rem;justify-items:center}
 .pc-arrow-line{flex-direction:column;align-self:center;height:3rem}
 .pc-shaft{width:3px;height:auto;flex:1}
 .pc-head{transform:rotate(90deg);margin:-.5rem 0 0}}

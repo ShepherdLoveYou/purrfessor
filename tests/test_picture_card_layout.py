@@ -137,14 +137,16 @@ def test_in_a_row_the_two_pictures_and_the_arrow_do_not_overlap_and_the_arrow_ha
 
 
 @needs_chrome
-def test_a_narrow_card_stacks_its_pictures_and_the_arrow_points_down(build, tmp_path):
-    """A 320 px phone has a card about 262 px wide inside: under 17rem, so the container query turns the row into a column."""
-    got = run_page(page_of(build, FULL, features="meme = false"), tmp_path, NOW, ROW, size=(320, 900), css=GRID + ".card-body{padding:28px}")
+def test_a_card_under_15rem_wide_stacks_its_pictures_and_the_arrow_points_down(build, tmp_path):
+    """The container query turns the row into a column when the card's content is under 15rem (240 px). The stand-in's card is the screen minus about
+    81 px, so a 300 px screen gives 219 px and a 340 px one gives 259 px and keeps the row."""
+    got = run_page(page_of(build, FULL, features="meme = false"), tmp_path, NOW, ROW, size=(300, 900), css=GRID)
     assert got["cols"] == 1 and got["dir"] == "column" and "matrix" in got["head"], got
     (a, b), arrow = got["figs"], got["arrow"]
     assert a[3] <= arrow[1] + .5 and arrow[3] <= b[1] + .5                                                  # top to bottom
-    wide = run_page(page_of(build, FULL, features="meme = false"), tmp_path / "w", NOW, ROW, size=(700, 900), css=GRID)
-    assert wide["cols"] == 3 and wide["dir"] == "row"
+    for width in (340, 700):
+        wide = run_page(page_of(build, FULL, features="meme = false"), tmp_path / f"w{width}", NOW, ROW, size=(width, 900), css=GRID)
+        assert wide["cols"] == 3 and wide["dir"] == "row", (width, wide)
 
 
 @needs_chrome
@@ -253,8 +255,8 @@ def test_a_larger_root_font_size_does_not_make_the_page_scroll_sideways(build, t
 
 
 @needs_chrome
-@pytest.mark.parametrize("width, down", [(320, True), (360, False), (768, False), (1280, False)])
-def test_the_arrow_turns_down_at_320_and_for_a_wide_picture_and_has_5rem_otherwise(build, tmp_path, width, down):
+@pytest.mark.parametrize("width, down", [(300, True), (340, False), (360, False), (768, False), (1280, False)])
+def test_the_arrow_turns_down_in_a_card_under_15rem_and_for_a_wide_picture_and_has_5rem_otherwise(build, tmp_path, width, down):
     got = run_page(page_of(build, VARIANTS["two tall"]), tmp_path, NOW, GEO, size=(width, 900), css=GRID + ".card-body{padding:20px}")
     assert (got["dir"] == "column") == down, got
     if not down:
@@ -361,6 +363,26 @@ def test_with_tablers_real_grid_the_card_is_a_full_row_where_the_cat_would_be_on
 def test_with_tablers_real_css_the_100_by_150_pictures_are_about_the_size_the_design_says(build, tmp_path, width, lo, hi):
     got = run_page(page_of(build, {"before": {"image": BEFORE}, "after": {"image": AFTER}, "arrow": {"title": "Practice", "note": "n"}}), tmp_path, NOW, IMGS, size=(width, 900), cdn=True)
     assert len(got) == 2 and all(lo <= i["w"] <= hi and i["w"] <= 2 * i["nw"] + .5 for i in got), got
+
+
+CLIFF = r"""(function () { var c = document.getElementById('pcard'), im = [].map.call(document.querySelectorAll('.pc-fig .pc-img'), function (i) { return i.getBoundingClientRect().width; });
+  return { h: c.getBoundingClientRect().height, imgs: im, dir: getComputedStyle(document.querySelector('.pc-arrow-line')).flexDirection,
+           sw: document.documentElement.scrollWidth, vw: document.documentElement.clientWidth }; })()"""
+
+
+@needs_chrome
+@needs_cdn
+def test_with_tablers_real_css_a_320_px_phone_keeps_the_row_so_there_is_no_cliff_between_320_and_360(build, tmp_path):
+    """Reproduced with the 17rem threshold: at 320 px the card's content is 247 px, so the card stacked (pictures 162 and 216 px, 863 px tall) and
+    at 360 px (287 px) it was a row (pictures 80 and 107 px, 344 px tall): the smaller phone got a card 2.5 times as tall. With 15rem (240 px) every
+    ordinary phone width is the row, the pictures only get bigger with the screen, and a card under 240 px (a folded phone) stacks."""
+    card = {"before": {"image": BEFORE}, "after": {"image": AFTER}, "arrow": {"title": "Practice", "note": "two hours a day"}}
+    seen = {w: run_page(page_of(build, card), tmp_path / str(w), NOW, CLIFF, size=(w, 900), cdn=True) for w in (300, 320, 340, 360, 390)}
+    for w in (320, 340, 360, 390):
+        assert seen[w]["dir"] == "row" and seen[w]["sw"] == seen[w]["vw"], (w, seen[w])
+    heights, firsts = [seen[w]["h"] for w in (320, 340, 360, 390)], [seen[w]["imgs"][0] for w in (320, 340, 360, 390)]
+    assert heights == sorted(heights) and firsts == sorted(firsts) and heights[0] < 400 and firsts[0] >= 50, (heights, firsts)
+    assert seen[300]["dir"] == "column" and seen[300]["h"] > 1.5 * heights[0] and seen[300]["sw"] == seen[300]["vw"], seen[300]       # narrower than 15rem of card: stacked
 
 
 @needs_chrome

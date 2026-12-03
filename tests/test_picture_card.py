@@ -247,7 +247,7 @@ def test_the_geometry_constants_and_rules_of_a_card_in_a_full_row():
     assert re.search(r"\.pc-arrow-title\{[^}]*font-size:\.875rem", css) and re.search(r"\.pc-arrow-note\{[^}]*font-size:\.75rem", css)
     assert ".pc-mini{flex:none;width:100%;max-width:calc(var(--cap) + 2px);margin-inline:0}" in css                             # not pushed apart by the frame's auto margins
     assert ".pc-mini-badge{min-width:1.125rem;height:1.125rem;padding:0 .2rem;font-size:.625rem}" in css
-    assert "!important" not in css and re.search(r"@container \(max-width:17rem\)", css)
+    assert "!important" not in css and re.search(r"@container \(max-width:15rem\)", css) and "17rem" not in css
 
 
 FORCED = "@media (forced-colors:active){.pc-shaft{forced-color-adjust:none;background:CanvasText}}"
