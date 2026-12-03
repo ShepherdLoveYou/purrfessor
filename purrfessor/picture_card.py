@@ -71,7 +71,8 @@ CSS = """.pc{container-type:inline-size;width:100%;max-width:560px;margin-inline
 @container (max-width:17rem){.pc-row{grid-template-columns:minmax(0,1fr);row-gap:.75rem;justify-items:center}
 .pc-arrow-line{flex-direction:column;align-self:center;height:3rem}
 .pc-shaft{width:3px;height:auto;flex:1}
-.pc-head{transform:rotate(90deg);margin:-.5rem 0 0}}"""
+.pc-head{transform:rotate(90deg);margin:-.5rem 0 0}}
+@media (forced-colors:active){.pc-shaft{forced-color-adjust:none;background:CanvasText}}"""
 
 CHEVRON = '<svg class="pc-head" viewBox="0 0 12 12" focusable="false"><path d="M3 1.5 8.5 6 3 10.5"/></svg>'
 

@@ -250,6 +250,21 @@ def test_the_geometry_constants_and_rules_of_a_card_in_a_full_row():
     assert "!important" not in css and re.search(r"@container \(max-width:17rem\)", css)
 
 
+FORCED = "@media (forced-colors:active){.pc-shaft{forced-color-adjust:none;background:CanvasText}}"
+
+
+def test_the_arrow_shaft_survives_forced_colours():
+    """Reproduced in the emulator (forcedColors: active, 1280 px): the shaft is a background, which forced colours turn into the canvas colour,
+    so it was white on a white card (128 x 3 px, invisible) and only the chevron was left. Now it is CanvasText. (Headless Chrome here has no
+    forced-colors switch, so this pins the CSS text; the page of an ordinary visitor is unchanged because the rule sits inside the media query.)"""
+    css = picture_card.CSS
+    assert css.endswith(FORCED) and css.count("forced-colors") == 1 and css.count("{") == css.count("}")
+    assert ".pc-shaft{flex:1;height:3px;border-radius:2px;background:currentColor}" in css            # what everybody else sees
+    card, _ = prep({"before": {"image": BEFORE}, "after": {"image": AFTER}})
+    assert FORCED in card.css(True) and FORCED in card.css(False)
+    assert "forced-colors" not in prep(None)[0].css(True)                                              # a page without a card carries nothing
+
+
 @pytest.mark.parametrize("width, shown", [(54, False), (55, False), (56, True), (57, True)])
 def test_a_round_label_is_drawn_only_on_a_picture_whose_frame_is_at_least_56_px(width, shown):
     """Reproduced: a 26 px label on a 24 px frame of a 16 px picture was clipped. The size words give caps of 1x / 1.5x / 2x the picture's width."""
