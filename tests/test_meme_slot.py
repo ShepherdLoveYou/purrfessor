@@ -429,7 +429,7 @@ def test_the_readme_says_the_card_takes_the_cats_place_and_never_both_and_uses_o
                  "one full row on every screen width", "never wider than the cat's picture", "no reload and no flash", "the cat is not on the page at all",
                  "leaves the card out, with an alert, and the cat stays", "`[features] meme = false` removes the cat", "`[features] picture_card = false` removes the card",
                  "(a frame under 56 px on either side, the footer's copy under 40 px: a flat strip is too short)", "Without JavaScript the built-in theme and its cat are shown", "has to be committed",
-                 "A theme with no colours at all is allowed", "`default_name` only renames the swatch of the built-in theme: it has nothing to do with which theme a new visitor sees",
+                 "A theme with no colours at all is allowed", "`default_name` only renames the swatch of the page's own look (the built-in theme, id `default`): it has nothing to do with which theme a new visitor sees",
                  "everyone then sees the theme named in `[theme] default`", "picture, caption and dimming", "with `meme = false` a limited card shows in its themes and nothing shows in the others",
                  "Keep theme names short", "a built-in theme that is not in `offer` adds nothing to the page"):
         assert must in readme, must

@@ -208,7 +208,7 @@ A broken theme setting never fails a build or a deploy: the page falls back to t
 ```toml
 [theme]
 default = "mine"                          # the theme a device shows until its owner picks one
-default_name = { zh = "喵教授", en = "Purrfessor" }   # what the swatch of the built-in theme is called (a plain string works too); NOT which theme a new visitor sees
+default_name = { zh = "喵教授", en = "Purrfessor" }   # what the swatch of the page's own look is called (a plain string works too); NOT which theme a new visitor sees
 picker = true                             # false: no swatches, everyone sees the theme named in `default`, stored choices are ignored
 offer = ["default", "mine"]               # optional: what the swatches list, in this order (default is always first). Only these cost anything in the page
 
@@ -224,12 +224,12 @@ card = "#fffbe8"
 text = "#33260a"
 ```
 
-`default_name` only renames the swatch of the built-in theme: it has nothing to do with which theme a new visitor sees (that is `default`). A mode you do not write keeps the page's own colours;
+`default_name` only renames the swatch of the page's own look (the built-in theme, id `default`): it has nothing to do with which theme a new visitor sees (that is the key `default` of `[theme]`). A mode you do not write keeps the page's own colours;
 a mode with some of the four gets the page's own for the rest. A theme with no colours at all is allowed: it looks like the built-in theme and is the plain way to switch only the picture card.
 Keep theme names short: they sit in one row on a phone. `[features] meme = false` still removes the wizard cat, and `[theme] picker = false` removes the swatches (everyone then sees the theme named in `[theme] default`).
 A page that offers fewer themes is lighter: a built-in theme that is not in `offer` adds nothing to the page.<br>
-**自己的主题** 写在 `purrfessor.toml`（`PURRFESSOR_CONFIG` secret）里，所以不用改包里的任何文件，更新也不会冲突，最多 8 个（写法见上）。`default_name` 只是给内置主题的色块换个名字，
-和新来的访客先看到哪个主题无关（那是 `default`）。没写的模式沿用页面自己的颜色；写了其中几个颜色的模式，缺的几个用页面自己的。一个完全没写颜色的主题也可以：
+**自己的主题** 写在 `purrfessor.toml`（`PURRFESSOR_CONFIG` secret）里，所以不用改包里的任何文件，更新也不会冲突，最多 8 个（写法见上）。`default_name` 只是给页面原本的外观（内置主题，id 是 `default`）的色块换个名字，
+和新来的访客先看到哪个主题无关（那由 `[theme]` 里的 `default` 决定）。没写的模式沿用页面自己的颜色；写了其中几个颜色的模式，缺的几个用页面自己的。一个完全没写颜色的主题也可以：
 它看起来和内置主题一样，是只切换对比图卡片的最简单办法。主题名字请写短一点：手机上它们排成一行。`[features] meme = false` 仍然可以去掉巫师猫，`[theme] picker = false` 去掉色块
 （这时所有人都看到 `[theme] default` 写的那个主题）。提供的主题少，页面就更轻：不在 `offer` 里的内置主题不会给页面增加任何内容。
 

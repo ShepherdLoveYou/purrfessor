@@ -213,7 +213,7 @@ def test_the_english_page_has_no_chinese_with_any_name_given_to_the_default_them
     assert not CJK.search(everything(page.html)), CJK.findall(everything(page.html))[:5]
     got = re.search(r'value="default"[^>]*>.*?class="look-name">([^<]*)</span>', page.html).group(1)
     assert got == ("Purrfessor" if "Purrfessor" in name else "Default")
-    assert (len([w for w in page.warnings if "default theme" in w]) == (0 if "Purrfessor" in name else 1)), page.warnings
+    assert (len([w for w in page.warnings if "own look" in w]) == (0 if "Purrfessor" in name else 1)), page.warnings
 
 
 def test_the_name_of_the_default_theme_is_in_the_picker_of_both_pages_and_the_radio_value_is_still_default(build, capsys):

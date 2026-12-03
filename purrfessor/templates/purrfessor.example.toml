@@ -98,7 +98,7 @@ whatsnew = true     # the release log under the header: version, date, history (
 # 主题。页面最下面有一排色块，点一下就换；选择只记在那台设备上。内置：default（页面原来的样子）、honey、mint、slate，浅色和深色各一套。
 # [theme]
 # default = "default"                    # the theme a device shows until its owner picks one / 还没选过的设备显示哪一个
-# default_name = { zh = "喵教授", en = "Purrfessor" }   # only the NAME of the built-in theme's swatch; not which theme a new visitor sees (that is `default`) / 只是内置主题色块的名字，和新访客先看到哪个主题无关（那是 default）
+# default_name = { zh = "喵教授", en = "Purrfessor" }   # only the NAME of the swatch of the page's own look (the built-in theme `default`); not which theme a new visitor sees (that is the key `default` above) / 只是页面原本外观（内置主题 default）的色块名字，和新访客先看到哪个主题无关（那是上面的 default）
 # picker = true                          # false: no swatches, everyone sees the theme named in `default` / false = 不显示色块，所有人都看到 default 写的那个主题
 # offer = ["default", "honey", "mine", "cream"]   # optional: what the swatches list, in this order; a theme that is not listed adds nothing to the page / 可选：色块里列哪些、按什么顺序；没列的主题不会给页面增加任何内容
 

@@ -512,10 +512,23 @@ def default_radio(look) -> tuple[str, str]:
 def test_the_built_in_theme_can_be_given_a_name_and_a_name_that_cannot_be_shown_is_the_stock_one_with_one_alert(value, lang, shown, alerts):
     look = prep({} if value is None else {"default_name": value}, lang)
     assert default_radio(look) == ("default", shown), look.picker_html
-    assert len(look.problems) == alerts and all("default theme" in p or "默认主题" in p for p in look.problems)
+    assert len(look.problems) == alerts and all("page's own look" in p or "页面原本的外观" in p for p in look.problems)
+    assert not any("default theme" in p or "默认主题" in p for p in look.problems)                   # that is the theme `default` names: a different thing (next test)
     assert not any("not used by the page" in p or "页面用不到" in p for p in look.problems)             # it is a setting of [theme]
     if alerts:
         assert themes.T(lang)("warn_theme_name", why=T(lang)("why_dname")) in look.problems
+
+
+@pytest.mark.parametrize("lang", ["en", "zh"])
+def test_the_alert_about_the_name_of_the_built_in_look_and_the_one_about_the_default_theme_use_different_words(lang):
+    """Reproduced: both said "the default theme", so a student with default = "mine" who mistyped default_name was told the name of the default theme
+    (read: of "mine") was not used. One is the theme `default` of [theme] (what a new visitor sees), the other the page's own look (the built-in theme)."""
+    named = prep({"default": "mine", "offer": ["default", "mine"], "custom": [MINE], "default_name": 5}, lang)
+    picked = prep({"default": "nope"}, lang)
+    own, which = (named.problems, picked.problems)
+    assert len(own) == 1 and len(which) == 1
+    for word in (("page's own look", "default theme") if lang == "en" else ("页面原本的外观", "默认主题")):
+        assert (word in own[0]) == (word in ("page's own look", "页面原本的外观")) and (word in which[0]) == (word in ("default theme", "默认主题")), (word, own, which)
 
 
 def test_the_name_of_the_built_in_theme_is_in_the_picker_and_nowhere_else_and_the_radio_keeps_its_value():
