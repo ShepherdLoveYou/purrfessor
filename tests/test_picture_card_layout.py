@@ -218,8 +218,10 @@ GEO = r"""(function () {
   var mini = document.querySelector('.pc-mini'), text = document.querySelector('.pc-foot-text'), foot = document.querySelector('.pc-foot');
   var word = note && note.textContent.trim() === 'Consolidation' ? (function () { var r = document.createRange(), n = note.firstChild;
     r.setStart(n, 0); r.setEnd(n, 13); return r.getClientRects().length; })() : null;
+  var nat = note && note.textContent.trim() === 'Consolidation' ? (function () { var s = document.createElement('span'); s.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+    s.textContent = 'Consolidation'; note.appendChild(s); var w = s.getBoundingClientRect().width; note.removeChild(s); return w; })() : null;      // its width on one line, in this font
   return { vw: document.documentElement.clientWidth, sw: document.documentElement.scrollWidth, rem: root, pc: rect(pc), card: rect(card), inner: inner, imgs: imgs, frames: frames,
-    arrow: arrow && rect(arrow), dir: line && getComputedStyle(line).flexDirection, noteLines: note ? Math.round(note.getBoundingClientRect().height / parseFloat(getComputedStyle(note).lineHeight)) : null, wordRects: word,
+    arrow: arrow && rect(arrow), dir: line && getComputedStyle(line).flexDirection, noteLines: note ? Math.round(note.getBoundingClientRect().height / parseFloat(getComputedStyle(note).lineHeight)) : null, wordRects: word, natural: nat,
     mini: mini && rect(mini), text: text && rect(text), foot: foot && rect(foot) };
 })()"""
 
@@ -266,11 +268,32 @@ def test_the_arrow_turns_down_in_a_card_under_15rem_and_for_a_wide_picture_and_h
     assert wide["dir"] == "column"                                                                                # a wide picture stacks the card at every width
 
 
+# The stand-in page sets no font, so the word below was measured in the runner's default one: with Verdana or Courier ("Consolidation" is 88 px or
+# 94 px at 12 px) it broke in two and the test failed, which would have stopped every scheduled deploy on a runner whose default is wide. Now the page
+# names an Arial-metric stack (the word is 73 px) and the test says what is true in any font: the column is 5rem, and a word that fits it is not broken.
+FONT = 'body{font-family:Arial,"Liberation Sans","Nimbus Sans","Helvetica Neue",Helvetica,sans-serif}'
+
+
+def one_line_or_too_wide(got):
+    assert got["dir"] == "row" and got["arrow"]["w"] >= 5 * got["rem"] - .5, got                                  # the layout promise, in any font
+    assert got["wordRects"] == 1 and got["noteLines"] == 1 or got["natural"] > got["arrow"]["w"] - .5, got        # a word that fits the column is not broken
+
+
 @needs_chrome
 def test_a_word_of_13_letters_in_the_note_stays_on_one_line_at_360(build, tmp_path):
     card = {**VARIANTS["two tall"], "arrow": {"title": "Practice", "note": "Consolidation"}}
-    got = run_page(page_of(build, card), tmp_path, NOW, GEO, size=(360, 900), css=GRID + ".card-body{padding:20px}")
-    assert got["dir"] == "row" and got["wordRects"] == 1 and got["noteLines"] == 1, got
+    got = run_page(page_of(build, card), tmp_path, NOW, GEO, size=(360, 900), css=GRID + FONT + ".card-body{padding:20px}")
+    one_line_or_too_wide(got)
+
+
+@needs_chrome
+@pytest.mark.parametrize("font", ["Verdana", "Courier New", "Georgia"])
+def test_the_word_test_does_not_depend_on_the_font_of_the_runner(build, tmp_path, font):
+    """Reproduced: forcing Verdana or Courier made the old line-count assertion fail (2 lines, 2 rects). In any font a word that fits the 5rem column stays
+    whole, and one that cannot fit (Verdana, Courier) is allowed to break."""
+    card = {**VARIANTS["two tall"], "arrow": {"title": "Practice", "note": "Consolidation"}}
+    got = run_page(page_of(build, card), tmp_path, NOW, GEO, size=(360, 900), css=GRID + f"body{{font-family:'{font}'}}" + ".card-body{padding:20px}")
+    one_line_or_too_wide(got)
 
 
 @needs_chrome
@@ -409,7 +432,7 @@ def test_with_tablers_real_css_the_two_tall_pictures_are_at_most_560_px_centred_
 def test_with_tablers_fonts_a_word_of_13_letters_in_the_note_stays_on_one_line_at_360(build, tmp_path):
     card = {**VARIANTS["two tall"], "arrow": {"title": "Practice", "note": "Consolidation"}}
     got = run_page(page_of(build, card), tmp_path, NOW, GEO, size=(360, 900), cdn=True)
-    assert got["dir"] == "row" and got["wordRects"] == 1 and got["arrow"]["w"] >= 5 * got["rem"] - .5, got
+    one_line_or_too_wide(got)
 
 
 @needs_chrome
