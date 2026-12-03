@@ -74,7 +74,7 @@ that uses Canvas**, and **UC Riverside** is the first built-in preset.
 | 🕒 **Data time · 数据时间** | Under the header: when Canvas was last read ("Data updated 11/27 15:11 PST · 3 hours ago"), amber after 8 hours. When Canvas or the class schedule cannot be read, the page keeps the last good schedule, term dates and to-dos, and says so at the top.<br>页头下面写数据是什么时候读的（"数据更新于 11/27 15:11 PST · 3 小时前"），超过 8 小时变琥珀色。Canvas 或选课系统读不到时，页面沿用上一次读到的课表、学期日期和待办，并在顶部说明。 |
 | 🆕 **What's new · 更新日志** | One quiet line under the header: the page's version and the full date of that version ("v0.5.0 · Dec 1, 2026"), and on a wide screen what it brought. When this device has not seen the newest version, a panel says what it added and "Got it" folds it away (remembered on this device). The history, version by version with its date, is one tap away. See [the release log](#whatsnew).<br>页头下面一行小字：页面的版本号和这一版的完整日期（"v0.5.0 · 2026年12月1日"），屏幕宽的时候还写这一版带来了什么。这台设备没看过最新版本时，会展开一个面板说这一版加了什么，点"知道了"就收起来（记在这台设备上）；按版本分组、写明日期的历史点一下就能展开。见[更新日志](#whatsnew)。 |
 | 📱 **Made for a phone · 为手机设计** | Phone first: a one-line title, nothing scrolls sideways, tick boxes with a 44 px tap area, dark mode that follows the system (also while the page is open), text contrast of at least 4.5:1, and names for screen readers.<br>手机优先：标题一行、不会左右滚动、打勾框的点击区域约 44 像素、深色模式跟随系统（页面开着时也会切换）、文字对比度不低于 4.5:1，读屏软件也有名字可读。 |
-| 🎨 **Themes · 主题** | A row of swatches at the bottom of the page switches the theme: the page's own look, Honey, Mint or Slate, each with a light and a dark version. The choice stays on this device. You can add themes of your own, name the original look, and let a before / after picture card take the wizard cat's place in the themes you choose. See [themes and the picture card](#themes).<br>页面最下面一排色块，点一下就换主题：页面原来的样子、蜂蜜黄、薄荷绿、石板灰，浅色和深色各一套；选择只记在这台设备上。还可以加自己的主题、给原来的外观起个名字，并且在你选定的主题里让前后对比图卡片取代巫师猫。见[主题和对比图卡片](#themes)。 |
+| 🎨 **Themes · 主题** | A switch at the top of the page (two themes) or a row of swatches above the footer (three or more) switches the theme: the page's own look, Honey, Mint or Slate, each with a light and a dark version. The choice stays on this device. You can add themes of your own, name the original look, and let a before / after picture card take the wizard cat's place in the themes you choose. See [themes and the picture card](#themes).<br>页面最上面的开关（两个主题）或页脚上面的一排色块（三个以上），点一下就换主题：页面原来的样子、蜂蜜黄、薄荷绿、石板灰，浅色和深色各一套；选择只记在这台设备上。还可以加自己的主题、给原来的外观起个名字，并且在你选定的主题里让前后对比图卡片取代巫师猫。见[主题和对比图卡片](#themes)。 |
 | 🧙 **The wizard cat · 巫师猫** | *"Tip: in 2026, you've wasted 38 weeks"*: whole weeks since January 1, live.<br>"小提示：你已经在 2026 浪费了 38 个星期了"——从 1 月 1 日算起的整周数，实时更新。 |
 
 ---
@@ -183,16 +183,24 @@ whatsnew = true     # the release log under the header (version, date, history) 
 ## 🎨 Themes and the picture card / 主题和对比图卡片
 
 **A theme** is an id, a name in both languages and, for the light and the dark mode, four colours: `page`, `card`, `text` and `accent`.
-Four themes come with the page: the look it always had (`default`), `honey` (warm yellow), `mint` and `slate`. A row of swatches above
-the footer switches them with one tap; the choice is kept **on this device only** (like a tick), and `[theme] default` says which one
+Four themes come with the page: the look it always had (`default`), `honey` (warm yellow), `mint` and `slate`. The picker (see below: a switch at the top
+of the page for two themes, a row of swatches above the footer for more) switches them with one tap; the choice is kept **on this device only** (like a tick), and `[theme] default` says which one
 a device shows until its owner picks. Everything else a theme needs (the grey of secondary text, borders, the accent as a fill and as
 text, the text on it, how much the small coloured labels are darkened) is worked out from those four. The status colours, the course colours, the
 urgency colours, the lock screen and the favicon are never themed (the course called "blue" stays blue in every theme), and neither are the wizard cat's
 picture, caption and dimming.<br>
 **主题** = 一个 id、中英文名字，以及浅色、深色模式各四种颜色：`page`（页面底色）、`card`（卡片）、`text`（文字）、`accent`（强调色）。页面自带四套：
-一直以来的样子（`default`）、`honey`（暖黄）、`mint`、`slate`。页脚上面一排色块，点一下就换；选择**只记在这台设备上**（和打勾一样），
+一直以来的样子（`default`）、`honey`（暖黄）、`mint`、`slate`。点一下选择器就换（见下面的“选择器”：两个主题时是页面最上方的开关，更多时是页脚上面的一排色块）；选择**只记在这台设备上**（和打勾一样），
 `[theme] default` 决定还没选过的设备显示哪一套。其余需要的颜色（次要文字的灰、边框、强调色的填充和文字、填充上的字、小标签要压暗多少）都由这四个颜色算出来。
 状态色、课程颜色、紧急程度的颜色、锁屏页和网站图标永远不换（叫"blue"的那门课在每个主题里都是蓝的），巫师猫的图片、文字和压暗也不换。
+
+**The picker.** `[theme] picker_style` says what it looks like. `"auto"` (the default) draws a **switch** in a slim bar at the very top of the page when exactly two themes
+are offered (the name of the first on its left, the name of the second on its right), and the **row of swatches** above the footer when three or more are offered. A tap on a name or on either half of the
+switch chooses that side, and the arrow keys work too. `"switch"` asks for the switch (with any number of themes but two the page keeps the swatches and shows an alert), `"swatches"` keeps the row even for
+two themes. The bar has its height from the first paint, so nothing moves when the switch appears, and without JavaScript it takes no room. `[theme] picker = false` still removes any picker.<br>
+**选择器。** `[theme] picker_style` 决定它的样子。`"auto"`（默认）：恰好提供两个主题时，页面最上方的一条窄栏里是一个**开关**（左边写第一个主题的名字，右边写第二个的），提供三个或更多时，是页脚上面的那一排**色块**。
+点名字，或者点开关的任意一半，就选中那一边；方向键也能用。`"switch"` 表示想要开关（主题不是两个时，页面仍显示色块，并写一条提示），`"swatches"` 表示两个主题时也保留那一排色块。
+这条窄栏从第一帧起就占着高度，所以开关出现时页面不会动；没有 JavaScript 时它不占任何地方。`[theme] picker = false` 仍然会去掉任何选择器。
 
 **The contrast promise.** The build checks every pair a theme decides: text 4.5:1, the pieces of the interface 3:1 (the check mark of a ticked box included), on the page and on the card, in both
 modes. It never changes your page, card or text colours. It silently darkens an accent (lightens it in the dark mode) until it works, and mixes the small
@@ -208,9 +216,10 @@ A broken theme setting never fails a build or a deploy: the page falls back to t
 ```toml
 [theme]
 default = "mine"                          # the theme a device shows until its owner picks one
-default_name = { zh = "喵教授", en = "Purrfessor" }   # what the swatch of the page's own look is called (a plain string works too); NOT which theme a new visitor sees
-picker = true                             # false: no swatches, everyone sees the theme named in `default`, stored choices are ignored
-offer = ["default", "mine"]               # optional: what the swatches list, in this order (default is always first). Only these cost anything in the page
+default_name = { zh = "喵教授", en = "Purrfessor" }   # what the page's own look is called in the picker (a plain string works too); NOT which theme a new visitor sees
+picker = true                             # false: no picker, everyone sees the theme named in `default`, stored choices are ignored
+picker_style = "auto"                     # optional: "auto" = a switch for exactly two themes, swatches for three or more; "switch" or "swatches" forces one
+offer = ["default", "mine"]               # optional: what the picker lists, in this order (default is always first). Only these cost anything in the page
 
 [[theme.custom]]
 id = "mine"                               # 1-24 lowercase letters, digits, dashes; not "default" or a built-in id
@@ -224,20 +233,21 @@ card = "#fffbe8"
 text = "#33260a"
 ```
 
-`default_name` only renames the swatch of the page's own look (the built-in theme, id `default`): it has nothing to do with which theme a new visitor sees (that is the key `default` of `[theme]`). A mode you do not write keeps the page's own colours;
+`default_name` only renames the page's own look in the picker (the built-in theme, id `default`): it has nothing to do with which theme a new visitor sees (that is the key `default` of `[theme]`). A mode you do not write keeps the page's own colours;
 a mode with some of the four gets the page's own for the rest. A theme with no colours at all is allowed: it looks like the built-in theme and is the plain way to switch only the picture card.
-Keep theme names short: they sit in one row on a phone. `[features] meme = false` still removes the wizard cat, and `[theme] picker = false` removes the swatches (everyone then sees the theme named in `[theme] default`).
+Keep theme names short: on a phone the two names of the switch, or the whole swatch row, have to fit in one line. `[features] meme = false` still removes the wizard cat, and `[theme] picker = false` removes the picker (everyone then sees the theme named in `[theme] default`).
 A page that offers fewer themes is lighter: a built-in theme that is not in `offer` adds nothing to the page.<br>
-**自己的主题** 写在 `purrfessor.toml`（`PURRFESSOR_CONFIG` secret）里，所以不用改包里的任何文件，更新也不会冲突，最多 8 个（写法见上）。`default_name` 只是给页面原本的外观（内置主题，id 是 `default`）的色块换个名字，
+**自己的主题** 写在 `purrfessor.toml`（`PURRFESSOR_CONFIG` secret）里，所以不用改包里的任何文件，更新也不会冲突，最多 8 个（写法见上）。`default_name` 只是给页面原本的外观（内置主题，id 是 `default`）在选择器里换个名字，
 和新来的访客先看到哪个主题无关（那由 `[theme]` 里的 `default` 决定）。没写的模式沿用页面自己的颜色；写了其中几个颜色的模式，缺的几个用页面自己的。一个完全没写颜色的主题也可以：
-它看起来和内置主题一样，是只切换对比图卡片的最简单办法。主题名字请写短一点：手机上它们排成一行。`[features] meme = false` 仍然可以去掉巫师猫，`[theme] picker = false` 去掉色块
+它看起来和内置主题一样，是只切换对比图卡片的最简单办法。主题名字请写短一点：手机上开关两边的两个名字，或者那一整排色块，要排得进一行。`[features] meme = false` 仍然可以去掉巫师猫，`[theme] picker = false` 去掉选择器
 （这时所有人都看到 `[theme] default` 写的那个主题）。提供的主题少，页面就更轻：不在 `offer` 里的内置主题不会给页面增加任何内容。
 
 **Updating a copy that is already deployed.** A copy whose config has no `[theme]` gets the swatches (all four themes, about 8.7 KB more per page) the moment it takes this version; its default look stays byte for byte as it was.
 To keep the page exactly as it was, add `picker = false` (or `offer = ["default"]`) to the config. To set up your own themes, **upload the new config first** (`purrfessor config-upload`; an older package ignores settings it does not know) and
-push the update after: a push starts the deploy, which builds with the secret that is there at that moment, so the other order shows the four built-in swatches until the next deploy.<br>
+push the update after: a push starts the deploy, which builds with the secret that is there at that moment, so the other order shows the four built-in swatches until the next deploy.
+A copy that already offers exactly two themes gets the switch at the top of the page instead of the swatch row when it takes this version; add `picker_style = "swatches"` to keep the row.<br>
 **更新已经部署的副本。** 配置里没有 `[theme]` 的副本，一拿到这个版本，页面上就会多出色块（四个主题，每页大约多 8.7 KB）；默认外观一个字节都没变。想让页面和以前完全一样，在配置里加 `picker = false`（或 `offer = ["default"]`）。
-想用自己的主题，请**先上传新配置**（`purrfessor config-upload`；旧版本的包会忽略它不认识的设置），再推送更新：推送会立刻触发部署，部署用的是那一刻的 secret，顺序反了，页面会先显示四个内置主题的色块，直到下一次部署。
+想用自己的主题，请**先上传新配置**（`purrfessor config-upload`；旧版本的包会忽略它不认识的设置），再推送更新：推送会立刻触发部署，部署用的是那一刻的 secret，顺序反了，页面会先显示四个内置主题的色块，直到下一次部署。已经只提供两个主题的副本，拿到这个版本后，页面上不再是那一排色块，而是最上方的开关；想保留色块，加一行 `picker_style = "swatches"`。
 
 **The picture card.** Put a before and an after picture, an arrow and a few lines in `[picture_card]` and the card appears **in the wizard cat's place**, below the two "next" cards and above the brief:
 one full row on every screen width, centred, never wider than the cat's picture. **The page shows one of the two, never both.** With `themes = ["mine"]` the card is shown in those themes

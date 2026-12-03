@@ -558,7 +558,7 @@ class Look:
     logos_html: str = ""
     problems: list = field(default_factory=list)
     log: str = ""
-    default_name: str = ""                                       # what the swatch of the built-in theme is called ("" = the stock name)
+    default_name: str = ""                                       # what the built-in theme is called in the picker ("" = the stock name)
     adjusted: int = 0
     mine: int = 0
     logo_chars: int = 0
@@ -625,7 +625,7 @@ def build(S, t: T) -> Look:
         notes.wrong_shape()
         cfg = {}
     notes.keys(cfg, {"default", "picker", "offer", "custom", "default_name", "picker_style"}, "[theme]")
-    named, dname = cfg.get("default_name"), ""                  # the name of the swatch of the built-in theme: NOT which theme a new visitor sees (that is `default`)
+    named, dname = cfg.get("default_name"), ""                  # the name of the built-in theme in the picker: NOT which theme a new visitor sees (that is `default`)
     if named is not None:
         dname = cut(pick(named, t.lang), NAME_MAX) if isinstance(named, (str, dict)) else ""
         if not dname:

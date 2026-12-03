@@ -457,7 +457,7 @@ def test_the_readme_says_the_card_takes_the_cats_place_and_never_both_and_uses_o
                  "one full row on every screen width", "never wider than the cat's picture", "no reload and no flash", "the cat is not on the page at all",
                  "leaves the card out, with an alert, and the cat stays", "One name written as text works", "a list must hold only text", "`[features] meme = false` removes the cat", "`[features] picture_card = false` removes the card",
                  "(a frame under 56 px on either side, the footer's copy under 40 px: a flat strip is too short)", "Without JavaScript the built-in theme and its cat are shown", "has to be committed",
-                 "A theme with no colours at all is allowed", "`default_name` only renames the swatch of the page's own look (the built-in theme, id `default`): it has nothing to do with which theme a new visitor sees",
+                 "A theme with no colours at all is allowed", "`default_name` only renames the page's own look in the picker (the built-in theme, id `default`): it has nothing to do with which theme a new visitor sees",
                  "everyone then sees the theme named in `[theme] default`", "picture, caption and dimming", "with `meme = false` a limited card shows in its themes and nothing shows in the others",
                  "Keep theme names short", "a built-in theme that is not in `offer` adds nothing to the page",
                  "**Updating a copy that is already deployed.**", "about 8.7 KB more per page", "add `picker = false` (or `offer = [\"default\"]`)", "**upload the new config first**"):
@@ -489,7 +489,7 @@ def test_the_example_config_says_the_same_in_its_comments():
 
 def test_the_release_log_of_0_6_0_names_no_built_in_theme_and_has_the_two_entries_of_this_release():
     import tomllib
-    release = tomllib.loads((ROOT / "purrfessor" / "changelog.toml").read_text(encoding="utf-8"))["release"][0]
+    release = next(r for r in tomllib.loads((ROOT / "purrfessor" / "changelog.toml").read_text(encoding="utf-8"))["release"] if r["version"] == "0.6.0")
     entries = release["entry"]
     assert release["version"] == "0.6.0" and [e.get("tag") for e in entries] == ["new", "new", "infra"]
     assert entries[0]["en"]["title"] == "Pick a theme for the page" and entries[0]["zh"]["title"] == "页面可以换主题"

@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import FakeCanvas, item, pt
 from test_english import CJK, everything
+from test_meme_slot import ROOT, flat, keeps_own_readme
 from test_theme_page import conf_tables, look_css, mine
 from test_themes import DARK, LIGHT, MINE, ODD, prep, random_palette
 from test_template import live_tags
@@ -423,3 +424,48 @@ def test_every_palette_that_is_kept_passes_the_switch_rows_in_a_random_sweep():
         kept += 1
         assert [r for r in themes.audit(mode, f) if r[0] in ROWS and r[1] < r[2]] == [], (mode, slots)
     assert kept >= 100
+
+
+# ---------------------------------------------------------------- what the README, the example config and the release log say
+
+def test_the_example_config_has_the_key_commented_out_in_both_languages_and_no_sentence_about_a_row_of_swatches_at_the_bottom():
+    text = flat((ROOT / "purrfessor" / "templates" / "purrfessor.example.toml").read_text(encoding="utf-8"))
+    for must in ('# picker_style = "auto"', "a switch for exactly two themes, swatches for three or more", '"switch" or "swatches" forces one', "恰好两个主题是开关，三个以上是色块",
+                 "A switch at the top of the page (exactly two themes) or a row of swatches above the footer (three or more) switches them", "恰好两个主题时，页面最上方是一个开关"):
+        assert must in text, must
+    for gone in ("A row of swatches at the bottom of the page", "页面最下面有一排色块", "only the NAME of the swatch", "no swatches"):
+        assert gone not in text, gone
+
+
+@pytest.mark.template      # README.md is the one root file a copy keeps as its own (merge=ours): a rule about it belongs to the template
+def test_the_readme_says_what_the_picker_is_in_both_languages_and_no_sentence_calls_it_a_row_of_swatches_at_the_bottom():
+    if keeps_own_readme(ROOT):
+        pytest.skip("this repo keeps a README of its own (merge=ours): the rules about the template's README are the template's")
+    readme = flat((ROOT / "README.md").read_text(encoding="utf-8"))
+    for must in ("**The picker.** `[theme] picker_style` says what it looks like", "**选择器。** `[theme] picker_style` 决定它的样子", '`"auto"` (the default) draws a **switch**',
+                 "when exactly two themes are offered", "the **row of swatches** above the footer when three or more are offered", "A tap on a name or on either half of the switch chooses that side",
+                 "the arrow keys work too", '`"switch"` asks for the switch', '`"swatches"` keeps the row even for two themes', "so nothing moves when the switch appears",
+                 "without JavaScript it takes no room", "`[theme] picker = false` still removes any picker", 'picker_style = "auto"',
+                 "A switch at the top of the page (two themes) or a row of swatches above the footer (three or more) switches the theme", "页面最上面的开关（两个主题）",
+                 'add `picker_style = "swatches"` to keep the row', '想保留色块，加一行 `picker_style = "swatches"`', "`default_name` only renames the page's own look in the picker"):
+        assert must in readme, must
+    for gone in ("A row of swatches at the bottom of the page", "A row of swatches above the footer switches", "页面最下面一排色块", "页脚上面一排色块，点一下就换", "removes the swatches",
+                 "去掉色块", "no swatches, everyone", "the swatch of the page's own look", "they sit in one row on a phone"):
+        assert gone not in readme, gone
+
+
+def test_release_0_6_1_is_the_version_of_the_page_and_has_one_new_entry_about_the_switch_and_the_entries_of_0_6_0_are_as_they_were():
+    import tomllib
+    log = tomllib.loads((ROOT / "purrfessor" / "changelog.toml").read_text(encoding="utf-8"))["release"]
+    assert [r["version"] for r in log][:3] == ["0.6.1", "0.6.0", "0.5.0"]
+    newest = log[0]
+    assert newest["date"] == "2026-12-02" and len(newest["entry"]) == 1 and newest["entry"][0].get("tag") == "new"
+    entry = newest["entry"][0]
+    assert "switch" in entry["en"]["title"] and "开关" in entry["zh"]["title"] and "two themes" in entry["en"]["title"]
+    said = " ".join(entry["en"].values())
+    assert not CJK.search(said) and "swatch row" in said and "on this device" in entry["en"]["body"] and "这台设备上" in entry["zh"]["body"]
+    assert not re.search(r"picker_style|\[theme\]|changelog|release log|更新日志|Honey|Mint|Slate|蜂蜜|薄荷|石板", said + " ".join(entry["zh"].values()))       # plain words, no key, no log talk, no built-in name
+    from purrfessor import __version__
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    assert __version__ == pyproject == newest["version"] == "0.6.1"
+    assert [len(log[1]["entry"][i][lang][part]) for i in (0, 1) for lang in ("zh", "en") for part in ("title", "body")] == [7, 82, 25, 257, 13, 74, 43, 252]       # 0.6.0 was not touched

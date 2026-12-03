@@ -93,14 +93,15 @@ whatsnew = true     # the release log under the header: version, date, history (
 # picture_card = true   # the before / after card that takes the wizard cat's place, once [picture_card] below is filled in / 取代巫师猫的前后对比卡片（填了下面的 [picture_card] 才会出现）
 
 # ---------------------------------------------------------------------------------------------------------------
-# Themes. A row of swatches at the bottom of the page switches them; the choice stays on that device only.
+# Themes. A switch at the top of the page (exactly two themes) or a row of swatches above the footer (three or more) switches them; the choice stays on that device only.
 # Built in: "default" (the look of the page), "honey" 蜂蜜黄, "mint" 薄荷绿, "slate" 石板灰, each with a light and a dark version.
-# 主题。页面最下面有一排色块，点一下就换；选择只记在那台设备上。内置：default（页面原来的样子）、honey、mint、slate，浅色和深色各一套。
+# 主题。恰好两个主题时，页面最上方是一个开关，三个或更多时，页脚上面是一排色块，点一下就换；选择只记在那台设备上。内置：default（页面原来的样子）、honey、mint、slate，浅色和深色各一套。
 # [theme]
 # default = "default"                    # the theme a device shows until its owner picks one / 还没选过的设备显示哪一个
-# default_name = { zh = "喵教授", en = "Purrfessor" }   # only the NAME of the swatch of the page's own look (the built-in theme `default`); not which theme a new visitor sees (that is the key `default` above) / 只是页面原本外观（内置主题 default）的色块名字，和新访客先看到哪个主题无关（那是上面的 default）
-# picker = true                          # false: no swatches, everyone sees the theme named in `default` / false = 不显示色块，所有人都看到 default 写的那个主题
-# offer = ["default", "honey", "mine", "cream"]   # optional: what the swatches list, in this order; a theme that is not listed adds nothing to the page / 可选：色块里列哪些、按什么顺序；没列的主题不会给页面增加任何内容
+# default_name = { zh = "喵教授", en = "Purrfessor" }   # only the NAME of the page's own look (the built-in theme `default`) in the picker; not which theme a new visitor sees (that is the key `default` above) / 只是页面原本外观（内置主题 default）在选择器里的名字，和新访客先看到哪个主题无关（那是上面的 default）
+# picker = true                          # false: no picker, everyone sees the theme named in `default` / false = 不显示选择器，所有人都看到 default 写的那个主题
+# picker_style = "auto"                  # "auto": a switch for exactly two themes, swatches for three or more; "switch" or "swatches" forces one (a switch needs exactly two) / "auto"：恰好两个主题是开关，三个以上是色块；写 "switch" 或 "swatches" 可以指定一种（开关只能用于两个主题）
+# offer = ["default", "honey", "mine", "cream"]   # optional: what the picker lists, in this order; a theme that is not listed adds nothing to the page / 可选：选择器里列哪些、按什么顺序；没列的主题不会给页面增加任何内容
 
 # A theme of your own: one block each, at most 8. A theme with no colours at all is allowed (it looks like the built-in one: the plain way to switch only the picture card). The page's colours are four per mode (page, card, text, accent); the grey of
 # secondary text, the borders, the text on the accent and the rest are worked out from them, so contrast can not go wrong. A theme
