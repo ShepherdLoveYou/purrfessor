@@ -197,7 +197,14 @@ def audit(mode: str, f: Fit) -> list[tuple[str, float, float]]:
             ("text on fill", contrast(f.fg, f.fill), TEXT), ("text on hover fill", contrast(f.fg, hov), TEXT),
             # the check mark of a ticked box is drawn in the text colour of the fill (ROUTING below): the pair is a piece of the interface (3:1);
             # weaker than "text on fill" on purpose, named so that a change of the routing has a row to fail on
-            ("check mark on fill", contrast(f.fg, f.fill), UI)]
+            ("check mark on fill", contrast(f.fg, f.fill), UI),
+            # the switch of two themes sits on the page, and a card could hold it as well: its track is edged in the grey of the tick box (3:1 on both)
+            # and filled with the card colour, its knob is the focus ring's colour (3:1 on that fill, in both positions: the knob is one colour), the
+            # chosen name is the text colour and the other one the grey (4.5:1 on the page), and its focus ring is drawn on the page
+            ("switch track on page", contrast(f.muted, f.page), UI), ("switch track on card", contrast(f.muted, f.card), UI),
+            ("switch knob on track", contrast(ring(mode, f.fill), f.card), UI),
+            ("switch chosen name on page", contrast(f.text, f.page), TEXT), ("switch other name on page", contrast(f.muted, f.page), TEXT),
+            ("switch focus ring on page", contrast(ring(mode, f.fill), f.page), UI)]
     rows += [(name, contrast(a, b), TEXT) for name, a, b in tone_pairs(mode, f.page, f.card, f.muted, f.k, f.hot)]
     return rows
 
