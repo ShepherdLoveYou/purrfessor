@@ -544,18 +544,21 @@ __FADE__    document.addEventListener("change", function (e) { var el = e.target
 
 # How a change made on the page eases in (only with a picker; a page that cannot be changed carries none of it). The browser's own View Transitions API
 # cross-fades the old page into the new one (nothing to download, nothing to name); a browser without it, or one whose call throws, gets a class on <html>
-# for 400 ms that eases the colours instead; reduced motion gets neither (the matchMedia is asked at the moment of the change). A page that says its height depends
-# on the theme (the custom property --look-moves, which the picture card's stylesheet sets: the card takes the cat's place in some themes and is not as tall) gets the
-# class too, never the cross-fade: the cross-fade blends two pictures of a page whose layout has already moved, so everything below that place is drawn twice,
-# offset, for a fifth of a second. The cross-fade also keeps taps away from the page while it plays (about 0.35 s: a second tap in that time is lost, the state
-# stays consistent); the class does not. `want` is the choice a transition is about to apply: however the browser gets there, and however fast the person taps,
-# the page ends in the LAST choice and apply runs for it once. If a change from another tab has been applied in between (`cur` is no longer `want`), that one
-# stands, as the stored value says (`cur` is always a theme id, so `cur === want` is also false when there is nothing to do). At load and for a change that comes from another tab nothing eases. 在页面上换主题时的过渡：只有带选择器的页面才有。用浏览器自带的
-# View Transitions 让旧页面淡出、新页面淡入（不用下载任何东西）；没有它、或调用出错，就给 <html> 加 400 毫秒的类，让颜色缓动；开了"减少动效"就两样都不用
-# （每次换的那一刻才去问）。声明"页面高度随主题变"的页面（自定义属性 --look-moves，由对比图卡片的样式设置：卡片在有的主题里取代猫猫，高度和猫猫不同）也只用这个类、
-# 不用淡入淡出：淡入淡出会把"版面已经挪动"的两张图叠在一起，那个位置下面的所有内容会错开重叠约五分之一秒。淡入淡出播放时（约 0.35 秒）浏览器还不把点击交给页面，
-# 这时的第二次点击会丢，状态仍然一致；用类就没有这个问题。want 是等着过渡去应用的那次选择：浏览器怎么走到那一步、手点得多快，页面最后都停在最后一次选择上，
-# apply 只跑一次；这期间如果别的标签页的变化已经应用（cur 不再等于 want），就以那个为准，和存着的值一致（cur 一定是主题 id，所以没有事可做时 cur === want 也不成立）。加载时和别的标签页引起的变化不做过渡。
+# for 400 ms that eases the colours instead; reduced motion gets neither (the matchMedia is asked at the moment of the change).
+# A page that says its height depends on the theme (the custom property --look-moves, which the picture card's stylesheet sets: the card takes the cat's place
+# in some themes and is not as tall) gets the class too, never the cross-fade: the cross-fade blends two pictures of a page whose layout has already moved, so
+# everything below that place is drawn twice, offset, for a fifth of a second. The cross-fade also keeps taps away from the page while it plays (about 0.35 s: a
+# second tap in that time is lost, the state stays consistent); the class does not.
+# `want` is the choice a transition is about to apply: however the browser gets there, and however fast the person taps, the page ends in the LAST choice and
+# apply runs for it once. If a change from another tab has been applied in between (`cur` is no longer `want`), that one stands, as the stored value says
+# (`cur` is always a theme id, so `cur === want` is also false when there is nothing to do). At load and for a change that comes from another tab nothing eases.
+# 在页面上换主题时的过渡：只有带选择器的页面才有。用浏览器自带的 View Transitions 让旧页面淡出、新页面淡入（不用下载任何东西）；没有它、或调用出错，就给 <html>
+# 加 400 毫秒的类，让颜色缓动；开了"减少动效"就两样都不用（每次换的那一刻才去问）。
+# 声明"页面高度随主题变"的页面（自定义属性 --look-moves，由对比图卡片的样式设置：卡片在有的主题里取代猫猫，高度和猫猫不同）也只用这个类、不用淡入淡出：淡入淡出会把
+# "版面已经挪动"的两张图叠在一起，那个位置下面的所有内容会错开重叠约五分之一秒。淡入淡出播放时（约 0.35 秒）浏览器还不把点击交给页面，这时的第二次点击会丢，
+# 状态仍然一致；用类就没有这个问题。
+# want 是等着过渡去应用的那次选择：浏览器怎么走到那一步、手点得多快，页面最后都停在最后一次选择上，apply 只跑一次；这期间如果别的标签页的变化已经应用
+# （cur 不再等于 want），就以那个为准，和存着的值一致（cur 一定是主题 id，所以没有事可做时 cur === want 也不成立）。加载时和别的标签页引起的变化不做过渡。
 FADE_JS = """    var want = null, timer = 0;
     function go(id) {
       var run = function () { var w = want; want = null; if (cur === w) apply(w); };
