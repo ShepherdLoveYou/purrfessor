@@ -12,10 +12,12 @@ from purrfessor.render import TEMPLATE
 CSS = TEMPLATE.read_text(encoding="utf-8")
 NOW = pt("2026-10-09 12:00")
 
-# a matchMedia whose answer the test can flip: the page's own (prefers-color-scheme) query listens to it
+# a matchMedia whose answer the test can flip: the page's own (prefers-color-scheme) query listens to it. It never says "no preference" about motion
+# (that would make a change of theme a view transition, which runs in the browser's own time: the tests that read the page in the turn of the change
+# would see the old theme), so a change is at once, as it is for a person who asked for reduced motion
 FAKE_SCHEME = """
 var __dark = false, __listeners = [];
-window.matchMedia = function (q) { return { media: q, get matches() { return __dark; },
+window.matchMedia = function (q) { return { media: q, get matches() { return /prefers-reduced-motion/.test(q) ? false : __dark; },
   addEventListener: function (t, f) { __listeners.push(f); } }; };
 window.flip = function (dark) { __dark = dark; __listeners.forEach(function (f) { f({ matches: dark }); }); };
 """

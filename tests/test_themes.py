@@ -622,7 +622,7 @@ def test_every_rule_names_the_palette_and_excludes_the_other_mode():
 
 def test_the_css_never_touches_what_must_stay_the_same_in_every_theme():
     css = prep({"custom": [MINE]}).css
-    assert "data-theme" not in css and not re.search(r"\.theme-", css) and "transition" not in css
+    assert "data-theme" not in css and not re.search(r"\.theme-", css) and "transition" not in css.replace(themes.FADE_CSS, "")      # the one easing is the page-wide one of FADE_CSS
     for name in list(themes.TONES) + ["success", "warning", "danger", "info", "tone-ink"]:
         assert not re.search(rf"--tblr-{name}\s*:", css) and f"--tone-ink:" not in css, name
     assert not re.search(r"--fc-forma-event", css)
@@ -712,18 +712,18 @@ def test_a_chosen_swatch_survives_forced_colours_and_only_a_page_with_a_picker_c
     assert FORCED in themes.PICKER_CSS and prep({}).css.count(FORCED) == 1 and "Highlight" in prep({}).css
     assert prep({"picker": False}).css == "" and prep({"picker": False, "default": "honey"}).css.count("forced-colors") == 0
     css = prep({}).css
-    assert css.count("{") == css.count("}") and css.endswith(FORCED)                       # the last rule of the picker, balanced
+    assert css.count("{") == css.count("}") and css.endswith(FORCED + "\n" + themes.FADE_CSS)      # the last rule of the picker, balanced, and then the easing of a change
 
 
 def test_the_boot_script_is_one_plain_script_with_only_ids_and_colours_in_it():
     look = prep({"custom": [{**MINE, "id": "constructor"}], "default": "constructor"})
     s = look.script
     assert s.startswith("<script>") and s.endswith("</script>") and s.count("<script") == 1 and s.count("</script>") == 1
-    assert "matchMedia" not in s and "aria-live" not in s and "{{" not in s
+    assert "prefers-color-scheme" not in s and s.count("matchMedia(") == 1 and "aria-live" not in s and "{{" not in s      # the one question it asks the browser: reduced motion
     assert '"purrfessor-theme"' in s and "hasOwnProperty" in s and "has.call(T, id)" in s and "data-palette" in s
     assert '"default":["",""]' in s and '"constructor":["#fff3c6","#1b1606"]' in s and 'DEF = "constructor"' in s
     assert not re.search(r"\bin T\b", s)                                     # an own-property test, not `in` (which finds __proto__ and constructor)
-    assert s.count("localStorage") == 2 and s.count("try {") == 2            # every storage access in its own try
+    assert s.count("localStorage") == 2 and s.count("try {") == 3            # every storage access in its own try (and the third is the view transition's call)
     assert "<" not in s[8:-9]
 
 

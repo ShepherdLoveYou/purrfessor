@@ -529,14 +529,40 @@ BOOT = """<script>
     var r = box.querySelector('input[value="' + cur + '"]'); if (r) r.checked = true; box.hidden = false; }
   apply(LOCK ? DEF : (stored() || DEF));
   if (!LOCK) {
-    document.addEventListener("change", function (e) { var el = e.target;
+__FADE__    document.addEventListener("change", function (e) { var el = e.target;
       if (!el || el.name !== "theme" || !known(el.value)) return;
-      apply(el.value); try { window.localStorage.setItem(KEY, cur); } catch (x) {} });
+      __GO__(el.value); try { window.localStorage.setItem(KEY, cur); } catch (x) {} });
     window.addEventListener("storage", function (e) { if (e.key === KEY || e.key === null) { apply(stored() || DEF); sync(); } });
   }
   document.addEventListener("DOMContentLoaded", sync);
 })();
 </script>"""
+
+
+# How a change made on the page eases in (only with a picker; a page that cannot be changed carries none of it). The browser's own View Transitions API
+# cross-fades the old page into the new one (nothing to download, nothing to name); a browser without it, or one whose call throws, gets a class on <html>
+# for 400 ms that eases the colours instead; reduced motion gets neither (the matchMedia is asked at the moment of the change). `want` is the choice a
+# transition is about to apply: however the browser gets there, and however fast the person taps, the page ends in the LAST choice and apply runs
+# for it once. At load and for a change that comes from another tab nothing eases. 在页面上换主题时的过渡：只有带选择器的页面才有。用浏览器自带的
+# View Transitions 让旧页面淡出、新页面淡入（不用下载任何东西）；没有它、或调用出错，就给 <html> 加 400 毫秒的类，让颜色缓动；开了"减少动效"就两样都不用
+# （每次换的那一刻才去问）。want 是等着过渡去应用的那次选择：浏览器怎么走到那一步、手点得多快，页面最后都停在最后一次选择上。加载时和别的标签页引起的变化不做过渡。
+FADE_JS = """    var want = null, timer = 0;
+    function go(id) {
+      var run = function () { if (want !== null) { var w = want; want = null; apply(w); } };
+      cur = want = id;
+      if (!window.matchMedia || !matchMedia("(prefers-reduced-motion: no-preference)").matches) return run();
+      if (document.startViewTransition) try {
+        var vt = document.startViewTransition(run);
+        [vt.ready, vt.finished, vt.updateCallbackDone].forEach(function (p) { if (p && p.catch) p.catch(function () {}); });
+        setTimeout(run, 1000); return;
+      } catch (x) {}
+      root.classList.add("look-fade"); run();
+      clearTimeout(timer); timer = setTimeout(function () { root.classList.remove("look-fade"); }, 400);
+    }
+"""
+FADE_CSS = """@media (prefers-reduced-motion:no-preference){
+::view-transition-old(root),::view-transition-new(root){animation-duration:.35s;animation-timing-function:ease}
+html.look-fade,html.look-fade *,html.look-fade *::before,html.look-fade *::after{transition:background-color .3s ease,color .3s ease,border-color .3s ease,fill .3s ease,stroke .3s ease,box-shadow .3s ease,outline-color .3s ease,transform .2s ease !important}}"""
 
 
 def logo_size(pic: pictures.Picture) -> tuple[int, int]:
@@ -698,6 +724,7 @@ def build(S, t: T) -> Look:
     if look.picker:
         offered = [None if i == "default" else known[i] for i in ids]
         css.append(SWITCH_CSS if look.switch else PICKER_CSS)
+        css.append(FADE_CSS)
         look.picker_html = (switch_markup if look.switch else picker_markup)(offered, default, t, dname)
     logos = [th for th in emitted if th.logo]
     if logos:
@@ -716,7 +743,8 @@ def build(S, t: T) -> Look:
             colours[th.id] = [th.fits[m].page if m in th.fits else "" for m in MODES]
         look.script = (BOOT.replace("__MAP__", json.dumps(colours, separators=(",", ":")).replace("<", "\\u003c"))
                        .replace("__DEF__", json.dumps(default)).replace("__LOCK__", "false" if look.picker else "true")
-                       .replace("__KEY__", json.dumps(KEY)))
+                       .replace("__KEY__", json.dumps(KEY)).replace("__FADE__", FADE_JS if look.picker else "")
+                       .replace("__GO__", "go" if look.picker else "apply"))
     look.log = (f"{len(ids)} theme{'s' if len(ids) != 1 else ''} offered ({len(mine)} yours), picker {'on' if look.picker else 'off'}"
                 + (" (switch)" if look.switch else "")
                 + (f", {look.adjusted} adjusted" if look.adjusted else ""))

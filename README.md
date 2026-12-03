@@ -242,11 +242,11 @@ A page that offers fewer themes is lighter: a built-in theme that is not in `off
 它看起来和内置主题一样，是只切换对比图卡片的最简单办法。主题名字请写短一点：手机上开关两边的两个名字，或者那一整排色块，要排得进一行。`[features] meme = false` 仍然可以去掉巫师猫，`[theme] picker = false` 去掉选择器
 （这时所有人都看到 `[theme] default` 写的那个主题）。提供的主题少，页面就更轻：不在 `offer` 里的内置主题不会给页面增加任何内容。
 
-**Updating a copy that is already deployed.** A copy whose config has no `[theme]` gets the swatches (all four themes, about 8.7 KB more per page) the moment it takes this version; its default look stays byte for byte as it was.
+**Updating a copy that is already deployed.** A copy whose config has no `[theme]` gets the swatches (all four themes, about 9.8 KB more per page) the moment it takes this version; its default look stays byte for byte as it was.
 To keep the page exactly as it was, add `picker = false` (or `offer = ["default"]`) to the config. To set up your own themes, **upload the new config first** (`purrfessor config-upload`; an older package ignores settings it does not know) and
 push the update after: a push starts the deploy, which builds with the secret that is there at that moment, so the other order shows the four built-in swatches until the next deploy.
 A copy that already offers exactly two themes gets the switch at the top of the page instead of the swatch row when it takes this version; add `picker_style = "swatches"` to keep the row.<br>
-**更新已经部署的副本。** 配置里没有 `[theme]` 的副本，一拿到这个版本，页面上就会多出色块（四个主题，每页大约多 8.7 KB）；默认外观一个字节都没变。想让页面和以前完全一样，在配置里加 `picker = false`（或 `offer = ["default"]`）。
+**更新已经部署的副本。** 配置里没有 `[theme]` 的副本，一拿到这个版本，页面上就会多出色块（四个主题，每页大约多 9.8 KB）；默认外观一个字节都没变。想让页面和以前完全一样，在配置里加 `picker = false`（或 `offer = ["default"]`）。
 想用自己的主题，请**先上传新配置**（`purrfessor config-upload`；旧版本的包会忽略它不认识的设置），再推送更新：推送会立刻触发部署，部署用的是那一刻的 secret，顺序反了，页面会先显示四个内置主题的色块，直到下一次部署。已经只提供两个主题的副本，拿到这个版本后，页面上不再是那一排色块，而是最上方的开关；想保留色块，加一行 `picker_style = "swatches"`。
 
 **The picture card.** Put a before and an after picture, an arrow and a few lines in `[picture_card]` and the card appears **in the wizard cat's place**, below the two "next" cards and above the brief:

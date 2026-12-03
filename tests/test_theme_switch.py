@@ -122,22 +122,42 @@ def test_the_alerts_are_in_both_languages_and_the_english_ones_have_no_chinese()
 # ---------------------------------------------------------------- three or more themes: the page it was
 
 # the hash of what 0.6.0 (d3be243) wrote for the swatch row, measured there: the stylesheet, the script and, for the template's own four themes and
-# for three themes with a name of the built-in one, the CSS, the markup, the script and the head, in both languages
+# for three themes with a name of the built-in one, the markup, the CSS, the script and the head, in both languages. 0.6.1 adds the transition (the
+# first test below says which bytes) and nothing else: every pin here is of the page with that code taken out, and of the pages that have no picker
 HEAD_SWATCHES = {"PICKER_CSS": "e16a3f9f83ec802d", "BOOT": "29d56b48f8858573",
                  ("en", "four"): ("73379de68dad5d53", "d3f63fde3046fb72", "502ed080f7cc0750", "13c4344e387f6d56"),
                  ("zh", "four"): ("a16bab434ad750b8", "d3f63fde3046fb72", "502ed080f7cc0750", "13c4344e387f6d56"),
                  ("en", "three"): ("dc386c6c23654e9c", "39072d87fcd9c8b9", "bec1a443fc0d2e90", "104623c66b977f5f"),
                  ("zh", "three"): ("998cd00e2e08f2b4", "39072d87fcd9c8b9", "bec1a443fc0d2e90", "104623c66b977f5f")}
+# a page with no picker (the default look is fixed): what 0.6.0 wrote: (CSS, script, head); it carries nothing of the transition
+HEAD_LOCKED = {"mine": ("f0a7db182fff65de", "540f760fbc04f54b", "290b63181df203ac"), "honey": ("7ccdcf3d2d42e7cc", "fd2bce4193c7c895", "47c0681d645111c5")}
 FOUR, THREE = {}, {"offer": ["default", "honey", "mint"], "default_name": "Mine"}
 
 
-def test_the_swatch_row_and_the_script_are_the_ones_of_0_6_0_to_the_byte():
-    assert (sha(themes.PICKER_CSS), sha(themes.BOOT)) == (HEAD_SWATCHES["PICKER_CSS"], HEAD_SWATCHES["BOOT"])
+def without_fade(text: str) -> str:
+    """A part of the page of 0.6.1 as 0.6.0 wrote it: the transition's stylesheet, its function and the call of it taken out (the change handler said `apply`)."""
+    return text.replace("\n" + themes.FADE_CSS, "", 1).replace(themes.FADE_JS, "", 1).replace("go(el.value)", "apply(el.value)")
+
+
+def test_the_swatch_row_and_the_script_are_the_ones_of_0_6_0_to_the_byte_but_for_the_transition():
+    assert sha(themes.PICKER_CSS) == HEAD_SWATCHES["PICKER_CSS"]
+    assert sha(themes.BOOT.replace("__FADE__", "").replace("__GO__", "apply")) == HEAD_SWATCHES["BOOT"]          # the template of the script, with the transition left out
     for lang in ("en", "zh"):
         for name, cfg in (("four", FOUR), ("three", THREE)):
             look = prep(cfg, lang)
-            assert (sha(look.picker_html), sha(look.css), sha(look.script), sha(themes.head(look))) == HEAD_SWATCHES[(lang, name)], (lang, name)
             assert look.picker and not look.switch and look.problems == []
+            assert (sha(look.picker_html), sha(without_fade(look.css)), sha(without_fade(look.script)), sha(without_fade(themes.head(look)))) == HEAD_SWATCHES[(lang, name)], (lang, name)
+            # and the bytes that are new are exactly these three: the stylesheet block, the function, and `go` where the handler said `apply`
+            assert look.css.count(themes.FADE_CSS) == 1 and look.script.count(themes.FADE_JS) == 1 and look.script.count("go(el.value)") == 1 and "apply(el.value)" not in look.script
+
+
+@pytest.mark.parametrize("lang", ["en", "zh"])
+def test_a_page_with_no_picker_is_the_page_of_0_6_0_to_the_byte(lang):
+    for name, cfg in (("mine", {"default": "mine", "picker": False, "custom": [MINE]}), ("honey", {"default": "honey", "picker": False})):
+        look = prep(cfg, lang)
+        assert not look.picker and look.picker_html == ""
+        assert (sha(look.css), sha(look.script), sha(themes.head(look))) == HEAD_LOCKED[name], name
+        assert "go(" not in look.script and "startViewTransition" not in look.script and "look-fade" not in themes.head(look) and "view-transition" not in look.css
 
 
 @pytest.mark.parametrize("lang", ["en", "zh"])

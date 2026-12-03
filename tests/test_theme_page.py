@@ -116,7 +116,7 @@ def test_with_nothing_configured_the_page_is_the_page_it_was_plus_two_fragments_
     assert 'id="look"' in default.html and 'id="look-css"' in default.html
     assert 'id="look"' not in off.html and 'id="look-css"' not in off.html and "data-palette" not in off.html
     assert fragments(default.html) == off.html
-    assert len(default.html) - len(off.html) < 9000                                  # about 7 KB of style and script, 1.3 KB of picker
+    assert len(default.html) - len(off.html) < 11000                                 # about 8 KB of style and script (1.1 KB of it the easing of a change), 1.3 KB of picker
 
 
 def test_the_two_additions_are_where_they_are_said_to_be(build):
