@@ -1,8 +1,8 @@
-# The colour themes that come with the page, in the order the picker lists them (after "default", which is the look of the page
+# The themes that come with the page, in the order the picker lists them (after "default", which is the look of the page
 # as it was and is not in this file). The same shape as a theme of your own in purrfessor.toml ([[theme.custom]]); the names are in
 # i18n.py (theme_<id>). Four colours per mode, nothing else: the grey of secondary text, the borders, the accent as a fill and as
 # text, and how much the labels are darkened are worked out from them (themes.py), and tests/test_themes.py checks every pair.
-# 页面自带的配色，顺序就是选择器里的顺序（"default" 是页面原来的样子，不在这个文件里）。和 purrfessor.toml 里自己写的 [[theme.custom]] 同一种写法；
+# 页面自带的主题，顺序就是选择器里的顺序（"default" 是页面原来的样子，不在这个文件里）。和 purrfessor.toml 里自己写的 [[theme.custom]] 同一种写法；
 # 名字在 i18n.py（theme_<id>）。每种模式只有四个颜色，其余的由 themes.py 算出来，tests/test_themes.py 检查每一对。
 
 [[theme]]

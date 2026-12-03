@@ -411,3 +411,52 @@ def test_a_theme_that_extends_a_built_in_theme_carries_its_colours_without_the_b
         assert honey.fits[mode].fill in look.css and honey.fits[mode].page in look.css                              # honey's colours, written once, under "mine"
     assert look.css.count(honey.fits["light"].fill) >= 2 and look.mine == 1 and look.ids == ["default", "mine"]
     assert [i for i in re.findall(r'value="([a-z-]+)"', look.picker_html)] == ["default", "mine"]
+
+
+# ---------------------------------------------------------------- what the README, the example config and the release log say
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+@pytest.mark.template      # README.md is the one root file a copy keeps as its own (merge=ours): a rule about it belongs to the template, not to a deploy gate
+def test_the_readme_says_the_card_takes_the_cats_place_and_never_both_and_uses_one_word_for_a_theme():
+    readme = flat((ROOT / "README.md").read_text(encoding="utf-8"))
+    for must in ("Themes · 主题", "## 🎨 Themes and the picture card / 主题和对比图卡片", "in the wizard cat's place", "The page shows one of the two, never both",
+                 "one full row on every screen width", "never wider than the cat's picture", "no reload and no flash", "the cat is not on the page at all",
+                 "leaves the card out, with an alert, and the cat stays", "`[features] meme = false` removes the cat", "`[features] picture_card = false` removes the card",
+                 "(a frame under 56 px, the footer's copy under 40 px)", "Without JavaScript the built-in theme and its cat are shown", "has to be committed",
+                 "A theme with no colours at all is allowed", "`default_name` only renames the swatch of the built-in theme: it has nothing to do with which theme a new visitor sees",
+                 "everyone then sees the theme named in `[theme] default`", "picture, caption and dimming", "with `meme = false` a limited card shows in its themes and nothing shows in the others",
+                 "Keep theme names short", "a built-in theme that is not in `offer` adds nothing to the page"):
+        assert must in readme, must
+    for gone in ("next to the wizard cat", "half of a row", "directly below the cat", "Tabler's own", "colour theme", "Colour theme", "配色", "colour scheme", "everyone sees `default`"):
+        assert gone not in readme, gone
+
+
+def test_the_example_config_says_the_same_in_its_comments():
+    text = flat((ROOT / "purrfessor" / "templates" / "purrfessor.example.toml").read_text(encoding="utf-8"))
+    for must in ("the before / after card that takes the wizard cat's place", '# default_name = { zh = "喵教授", en = "Purrfessor" }', "not which theme a new visitor sees",
+                 "WITHOUT themes the card replaces the cat in every theme and the cat is left out of the page", "the cat shows in every other theme",
+                 "the themes in which it takes the cat's place", "suits a picture about 100 px wide", "must be committed like any file", "取代巫师猫的前后对比图卡片"):
+        assert must in text, must
+    for gone in ("next to the wizard cat", "猫猫旁边", "配色", "Colour themes"):
+        assert gone not in text, gone
+
+
+def test_the_release_log_of_0_6_0_names_no_built_in_theme_and_has_the_two_entries_of_this_release():
+    import tomllib
+    release = tomllib.loads((ROOT / "purrfessor" / "changelog.toml").read_text(encoding="utf-8"))["release"][0]
+    entries = release["entry"]
+    assert release["version"] == "0.6.0" and [e.get("tag") for e in entries] == ["new", "new", "infra"]
+    assert entries[0]["en"]["title"] == "Pick a theme for the page" and entries[0]["zh"]["title"] == "页面可以换主题"
+    assert entries[1]["en"]["title"] == "A theme can swap the cat for a picture card" and entries[1]["zh"]["title"] == "某个主题里，猫猫换成对比图"
+    for e in entries[:2]:
+        for lang in ("zh", "en"):
+            said = e[lang]["title"] + " " + e[lang]["body"]
+            assert not re.search(r"Honey|Mint|Slate|蜂蜜|薄荷|石板|colour scheme|配色", said), said
+    assert "The page never shows both" in entries[1]["en"]["body"] and "页面上永远只有一个表情包" in entries[1]["zh"]["body"]
+    assert [len(entries[i][lang][part]) for i in (0, 1) for lang in ("zh", "en") for part in ("title", "body")] == [7, 82, 25, 257, 13, 74, 43, 252]

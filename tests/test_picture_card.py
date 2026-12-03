@@ -520,8 +520,8 @@ def uncommented_example() -> str:
     """The example config with the theme and picture-card blocks switched on: a comment that looks like `key = value` or `[table]` is TOML again."""
     from purrfessor import cli
     text = cli.EXAMPLE.read_text(encoding="utf-8")
-    head, tail = text.split("# Colour themes.", 1)
-    tail = "# Colour themes." + tail
+    head, tail = text.split("# Themes. A row", 1)
+    tail = "# Themes. A row" + tail
     live = [re.sub(r"^# ", "", line) if re.match(r"# (\[|[a-z_]+ = )", line) else line for line in tail.splitlines()]
     return re.sub(r"^# (picture_card = true)", r"\1", head, flags=re.M) + "\n".join(live) + "\n"
 

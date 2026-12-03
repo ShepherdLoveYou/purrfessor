@@ -1,7 +1,7 @@
-"""Colour themes (purrfessor/themes.py): the colour model and its audit, the fitter that makes an accent readable, the built-in themes, how a
+"""Themes (purrfessor/themes.py): the colour model and its audit, the fitter that makes an accent readable, the built-in themes, how a
 person's own themes are read (inheritance, offer, default, names, logos), the CSS written for them, and that no setting, however wrong, can
 fail a build. Pure functions and `prepare()`; the page and the browser are in test_theme_page.py.
-配色（themes.py）：颜色模型和检查、把强调色调到看得清的算法、内置主题、自己写的主题怎么读、生成的 CSS、以及无论配置多离谱都不会让生成失败。"""
+主题（themes.py）：颜色模型和检查、把强调色调到看得清的算法、内置主题、自己写的主题怎么读、生成的 CSS、以及无论配置多离谱都不会让生成失败。"""
 from __future__ import annotations
 
 import datetime

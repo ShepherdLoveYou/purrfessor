@@ -1,5 +1,5 @@
-"""Colour themes: the page can wear another set of colours, chosen on the page and remembered on the device.
-页面可以换一套配色：在页面上选，选择记在这台设备上。
+"""Themes: the page can wear another set of colours, chosen on the page and remembered on the device.
+页面可以换一套主题：在页面上选，选择记在这台设备上。
 
 A theme is an id, a name in Chinese and English, and for the light and the dark mode four colours: `page`, `card`, `text`, `accent`.
 The built-in ones are in themes.toml (same shape as a theme in the personal config); your own go in the config's `[theme]` table

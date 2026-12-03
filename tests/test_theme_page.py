@@ -1,7 +1,7 @@
-"""Colour themes on the built page: the picker, the head script and its CSS, the header logo, what the English page may say, what a page looks
+"""Themes on the built page: the picker, the head script and its CSS, the header logo, what the English page may say, what a page looks
 like when nothing is configured (the page it was, to the byte, with the two additions that are cut out below), and that no setting can stop a
 build. The first half needs no browser; the second runs the page in headless Chrome (FakeScheme for the OS's dark mode).
-页面上的配色：选择器、头部脚本和它的 CSS、页头的标志、英文页面能写什么、什么都不配置时页面还是原来的样子（只多两处，下面会把它们切掉比较），
+页面上的主题：选择器、头部脚本和它的 CSS、页头的标志、英文页面能写什么、什么都不配置时页面还是原来的样子（只多两处，下面会把它们切掉比较），
 以及任何设置都不能让生成失败。前半不需要浏览器，后半在无头 Chrome 里运行。"""
 from __future__ import annotations
 

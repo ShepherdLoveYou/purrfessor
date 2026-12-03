@@ -74,7 +74,7 @@ that uses Canvas**, and **UC Riverside** is the first built-in preset.
 | 🕒 **Data time · 数据时间** | Under the header: when Canvas was last read ("Data updated 11/27 15:11 PST · 3 hours ago"), amber after 8 hours. When Canvas or the class schedule cannot be read, the page keeps the last good schedule, term dates and to-dos, and says so at the top.<br>页头下面写数据是什么时候读的（"数据更新于 11/27 15:11 PST · 3 小时前"），超过 8 小时变琥珀色。Canvas 或选课系统读不到时，页面沿用上一次读到的课表、学期日期和待办，并在顶部说明。 |
 | 🆕 **What's new · 更新日志** | One quiet line under the header: the page's version and the full date of that version ("v0.5.0 · Dec 1, 2026"), and on a wide screen what it brought. When this device has not seen the newest version, a panel says what it added and "Got it" folds it away (remembered on this device). The history, version by version with its date, is one tap away. See [the release log](#whatsnew).<br>页头下面一行小字：页面的版本号和这一版的完整日期（"v0.5.0 · 2026年12月1日"），屏幕宽的时候还写这一版带来了什么。这台设备没看过最新版本时，会展开一个面板说这一版加了什么，点"知道了"就收起来（记在这台设备上）；按版本分组、写明日期的历史点一下就能展开。见[更新日志](#whatsnew)。 |
 | 📱 **Made for a phone · 为手机设计** | Phone first: a one-line title, nothing scrolls sideways, tick boxes with a 44 px tap area, dark mode that follows the system (also while the page is open), text contrast of at least 4.5:1, and names for screen readers.<br>手机优先：标题一行、不会左右滚动、打勾框的点击区域约 44 像素、深色模式跟随系统（页面开着时也会切换）、文字对比度不低于 4.5:1，读屏软件也有名字可读。 |
-| 🎨 **Themes · 配色** | A row of swatches at the bottom of the page switches the colours: the page's own look, Honey, Mint or Slate, each with a light and a dark version. The choice stays on this device. You can add schemes of your own, and a before / after picture card next to the cat. See [colour themes and the picture card](#themes).<br>页面最下面一排色块，点一下就换配色：页面原来的样子、蜂蜜黄、薄荷绿、石板灰，浅色和深色各一套；选择只记在这台设备上。还可以加自己的配色，以及猫猫旁边的前后对比图卡片。见[配色和对比图卡片](#themes)。 |
+| 🎨 **Themes · 主题** | A row of swatches at the bottom of the page switches the theme: the page's own look, Honey, Mint or Slate, each with a light and a dark version. The choice stays on this device. You can add themes of your own, name the original look, and let a before / after picture card take the wizard cat's place in the themes you choose. See [themes and the picture card](#themes).<br>页面最下面一排色块，点一下就换主题：页面原来的样子、蜂蜜黄、薄荷绿、石板灰，浅色和深色各一套；选择只记在这台设备上。还可以加自己的主题、给原来的外观起个名字，并且在你选定的主题里让前后对比图卡片取代巫师猫。见[主题和对比图卡片](#themes)。 |
 | 🧙 **The wizard cat · 巫师猫** | *"Tip: in 2026, you've wasted 38 weeks"*: whole weeks since January 1, live.<br>"小提示：你已经在 2026 浪费了 38 个星期了"——从 1 月 1 日算起的整周数，实时更新。 |
 
 ---
@@ -173,46 +173,48 @@ undated = true      # the folded list of big work with no due date / 折叠的"�
 # undated_min_points = 25   # only work worth at least this many points is listed / 至少多少分才列出
 translate = true    # Chinese UI only: translate assignment titles / 仅中文界面：翻译作业标题
 whatsnew = true     # the release log under the header (version, date, history) / 页面顶部的"更新日志"（版本号、日期、历史）
-# picture_card = true   # the before / after card next to the cat (shown once [picture_card] is filled in) / 猫猫旁边的前后对比卡片（填了 [picture_card] 才显示）
+# picture_card = true   # the before / after card that takes the wizard cat's place (shown once [picture_card] is filled in) / 取代巫师猫的前后对比卡片（填了 [picture_card] 才显示）
 ```
 
 ---
 
 <a id="themes"></a>
 
-## 🎨 Colour themes and the picture card / 配色和对比图卡片
+## 🎨 Themes and the picture card / 主题和对比图卡片
 
 **A theme** is an id, a name in both languages and, for the light and the dark mode, four colours: `page`, `card`, `text` and `accent`.
 Four themes come with the page: the look it always had (`default`), `honey` (warm yellow), `mint` and `slate`. A row of swatches above
 the footer switches them with one tap; the choice is kept **on this device only** (like a tick), and `[theme] default` says which one
 a device shows until its owner picks. Everything else a theme needs (the grey of secondary text, borders, the accent as a fill and as
 text, the text on it, how much the small coloured labels are darkened) is worked out from those four. The status colours, the course colours, the
-urgency colours, the lock screen, the favicon and the wizard cat are never themed (the course called "blue" stays blue in every theme).<br>
+urgency colours, the lock screen and the favicon are never themed (the course called "blue" stays blue in every theme), and neither are the wizard cat's
+picture, caption and dimming.<br>
 **主题** = 一个 id、中英文名字，以及浅色、深色模式各四种颜色：`page`（页面底色）、`card`（卡片）、`text`（文字）、`accent`（强调色）。页面自带四套：
 一直以来的样子（`default`）、`honey`（暖黄）、`mint`、`slate`。页脚上面一排色块，点一下就换；选择**只记在这台设备上**（和打勾一样），
 `[theme] default` 决定还没选过的设备显示哪一套。其余需要的颜色（次要文字的灰、边框、强调色的填充和文字、填充上的字、小标签要压暗多少）都由这四个颜色算出来。
-状态色、课程颜色、紧急程度的颜色、锁屏页、网站图标和巫师猫永远不换（叫"blue"的那门课在每个主题里都是蓝的）。
+状态色、课程颜色、紧急程度的颜色、锁屏页和网站图标永远不换（叫"blue"的那门课在每个主题里都是蓝的），巫师猫的图片、文字和压暗也不换。
 
-**The contrast promise.** The build checks every pair a theme decides: text 4.5:1, the pieces of the interface 3:1, on the page and on the card, in both
+**The contrast promise.** The build checks every pair a theme decides: text 4.5:1, the pieces of the interface 3:1 (the check mark of a ticked box included), on the page and on the card, in both
 modes. It never changes your page, card or text colours. It silently darkens an accent (lightens it in the dark mode) until it works, and mixes the small
 labels a little darker when a tinted card needs it. A theme whose text is hard to read on its card, whose light mode is dark (or the reverse), or whose card
-leaves no room for readable labels (a mid-grey) is **left out**, and the page shows an alert that says why and what to change, never a value you wrote.
+leaves no room for readable labels (a mid-grey) is **left out**, and the page shows an alert that says which block of the config it is, why and what to change, never a value you wrote.
 A broken theme setting never fails a build or a deploy: the page falls back to the default look.<br>
-**对比度的承诺。** 生成页面时会检查主题决定的每一对颜色：文字 4.5:1，界面元素 3:1，在页面底色和卡片上、浅色和深色两种模式下都查。它不会改你写的页面色、卡片色和文字色；
+**对比度的承诺。** 生成页面时会检查主题决定的每一对颜色：文字 4.5:1，界面元素 3:1（打勾框里的对勾也算），在页面底色和卡片上、浅色和深色两种模式下都查。它不会改你写的页面色、卡片色和文字色；
 强调色不够用时会悄悄调深（深色模式调浅），带色调的卡片需要时会把小标签压得更暗一点。文字在卡片上看不清、浅色模式其实是深色（或反过来）、或者卡片颜色让小标签没法看清
-（中灰色）的主题**不会启用**，页面上会写一条提示，说明原因和该改什么，但不会写出你填的任何内容。主题设置写错了也不会让生成或部署失败：页面退回默认外观。
+（中灰色）的主题**不会启用**，页面上会写一条提示，说明是配置里的哪一块、原因和该改什么，但不会写出你填的任何内容。主题设置写错了也不会让生成或部署失败：页面退回默认外观。
 
 **Your own theme** goes in `purrfessor.toml` (the `PURRFESSOR_CONFIG` secret), so nothing inside the package is edited and updates never conflict. At most 8:
 
 ```toml
 [theme]
-default = "default"                       # the theme a device shows until its owner picks one
-picker = true                             # false: no swatches, everyone sees `default`, stored choices are ignored
-offer = ["default", "honey", "mine"]      # optional: what the swatches list, in this order (default is always first)
+default = "mine"                          # the theme a device shows until its owner picks one
+default_name = { zh = "喵教授", en = "Purrfessor" }   # what the swatch of the built-in theme is called (a plain string works too); NOT which theme a new visitor sees
+picker = true                             # false: no swatches, everyone sees the theme named in `default`, stored choices are ignored
+offer = ["default", "mine"]               # optional: what the swatches list, in this order (default is always first). Only these cost anything in the page
 
 [[theme.custom]]
 id = "mine"                               # 1-24 lowercase letters, digits, dashes; not "default" or a built-in id
-name = { zh = "我的配色", en = "Mine" }      # or one plain string; the English page never shows Chinese: it shows the id
+name = { zh = "暖黄", en = "Warm" }          # or one plain string; the English page never shows Chinese: it shows the id
 extends = "honey"                         # optional: a built-in theme or a block above; set only what differs
 accent = "#17703f"                        # shorthand for light and dark accent
 logo = "logo.png"                         # optional: a file next to the config, or a data: text; shown instead of the cat's logo
@@ -222,33 +224,43 @@ card = "#fffbe8"
 text = "#33260a"
 ```
 
-A mode you do not write keeps Tabler's own colours; a mode with some of the four gets Tabler's for the rest.
-`[features] meme = false` still removes the wizard cat, and `[theme] picker = false` removes the swatches (everyone then sees `default`).<br>
-**自己的主题** 写在 `purrfessor.toml`（`PURRFESSOR_CONFIG` secret）里，所以不用改包里的任何文件，更新也不会冲突，最多 8 个（写法见上）。没写的模式沿用 Tabler 自己的颜色；
-写了其中几个颜色的模式，缺的几个用 Tabler 的。`[features] meme = false` 仍然可以去掉巫师猫，`[theme] picker = false` 去掉色块（这时所有人都看到 `default`）。
+`default_name` only renames the swatch of the built-in theme: it has nothing to do with which theme a new visitor sees (that is `default`). A mode you do not write keeps the page's own colours;
+a mode with some of the four gets the page's own for the rest. A theme with no colours at all is allowed: it looks like the built-in theme and is the plain way to switch only the picture card.
+Keep theme names short: they sit in one row on a phone. `[features] meme = false` still removes the wizard cat, and `[theme] picker = false` removes the swatches (everyone then sees the theme named in `[theme] default`).
+A page that offers fewer themes is lighter: a built-in theme that is not in `offer` adds nothing to the page.<br>
+**自己的主题** 写在 `purrfessor.toml`（`PURRFESSOR_CONFIG` secret）里，所以不用改包里的任何文件，更新也不会冲突，最多 8 个（写法见上）。`default_name` 只是给内置主题的色块换个名字，
+和新来的访客先看到哪个主题无关（那是 `default`）。没写的模式沿用页面自己的颜色；写了其中几个颜色的模式，缺的几个用页面自己的。一个完全没写颜色的主题也可以：
+它看起来和内置主题一样，是只切换对比图卡片的最简单办法。主题名字请写短一点：手机上它们排成一行。`[features] meme = false` 仍然可以去掉巫师猫，`[theme] picker = false` 去掉色块
+（这时所有人都看到 `[theme] default` 写的那个主题）。提供的主题少，页面就更轻：不在 `offer` 里的内置主题不会给页面增加任何内容。
 
-**The picture card.** Put a before and an after picture, an arrow and a few lines in `[picture_card]` and a card appears **next to the wizard cat**: two equal
-halves of a row on a wide screen, directly below the cat on a phone (the to-do list and everything else keep their order). Everything is optional (one picture
-works; no usable picture means no card, with a page alert), every text is a string or `{ zh = "…", en = "…" }`, and the card can be limited to some themes. It has its own
-switch, `[features] picture_card = false`, and does not depend on `meme`. The keys are in the example config (`purrfessor/templates/purrfessor.example.toml`):
+**The picture card.** Put a before and an after picture, an arrow and a few lines in `[picture_card]` and the card appears **in the wizard cat's place**, below the two "next" cards and above the brief:
+one full row on every screen width, centred, never wider than the cat's picture. **The page shows one of the two, never both.** With `themes = ["mine"]` the card is shown in those themes
+and the cat in every other theme, the built-in one included; the swap happens on the page, with no reload and no flash, because the theme is set before the page is first painted. **Without `themes`** (or
+naming every theme the page offers) the card takes the cat's place in every theme and the cat is not on the page at all. A `themes` that names nothing this page offers (or is not a list) leaves the card out, with
+an alert, and the cat stays. Everything else is optional (one picture works; no usable picture means no card, with a page alert), every text is a string or `{ zh = "…", en = "…" }`. `[features] meme = false`
+removes the cat and `[features] picture_card = false` removes the card, each on its own (so with `meme = false` a limited card shows in its themes and nothing shows in the others). Without JavaScript the built-in
+theme and its cat are shown. The keys are in the example config (`purrfessor/templates/purrfessor.example.toml`):
 `title`, `themes`, `[before]` and `[after]` (`image`, `caption`, `badge` = a small round label drawn in a corner, `corner`, `size` = at most 1x, 1.5x or 2x the picture's own
 pixels), `[arrow]` (`title`, `note`) and `[footer]` (`image` = a path, a data: text, or `"before"` / `"after"` for a small copy at no cost in the secret, and `text`).
-Pictures sit in rounded frames and are never drawn above twice their own pixels or 360 px tall, so a small picture stays small instead of blurring; a wide picture
-stacks the card, and so does a very narrow screen (the arrow then points down).<br>
-**图片卡片。** 在 `[picture_card]` 里写上前后两张图、一支箭头和几行字，**猫猫旁边**就会出现一张卡片：宽屏上和猫猫各占一行的一半，手机上在猫猫正下面
-（待办列表和其他内容的顺序不变）。每一项都可以不写（只有一张图也行；没有能用的图就不显示卡片，并在页面上给一条提示），每段文字可以是字符串或 `{ zh = "…", en = "…" }`，
-卡片还可以只在某些主题下显示。它有自己的开关 `[features] picture_card = false`，不依赖 `meme`。所有设置写在示例配置里（`purrfessor/templates/purrfessor.example.toml`）：
+Pictures sit in rounded frames and are never drawn above twice their own pixels or 360 px tall, so a small picture stays small instead of blurring (`size = "large"` suits a picture about 100 px wide); a picture too small for its
+round label (a frame under 56 px, the footer's copy under 40 px) is shown without it; a wide picture stacks the card, and so does a very narrow screen (the arrow then points down).<br>
+**图片卡片。** 在 `[picture_card]` 里写上前后两张图、一支箭头和几行字，卡片就出现在**巫师猫的位置上**，在两张“下一个”卡片下面、简报上面：
+任何屏幕宽度下都是整整一行，居中，不会比猫猫的图更宽。**页面一次只显示一个，绝不同时显示两个。** 写 `themes = ["mine"]`，卡片只在这些主题里显示，其他主题（包括内置主题）里显示猫猫；
+切换就在页面上完成，不用刷新、不闪，因为主题在页面第一次绘制之前就设好了。**不写 `themes`**（或者写满页面提供的所有主题），卡片在每个主题里都取代猫猫，页面里就没有猫猫了。
+`themes` 里一个页面提供的主题都没有（或者写的不是列表），卡片不显示并给一条提示，猫猫照旧。其余每一项都可以不写（只有一张图也行；没有能用的图就不显示卡片，并在页面上给一条提示），
+每段文字可以是字符串或 `{ zh = "…", en = "…" }`。`[features] meme = false` 去掉猫猫，`[features] picture_card = false` 去掉卡片，互不依赖（所以 `meme = false` 时，限定了主题的卡片只在它的主题里显示，其他主题里什么都没有）。
+没有 JavaScript 时显示内置主题和它的猫猫。所有设置写在示例配置里（`purrfessor/templates/purrfessor.example.toml`）：
 `title`、`themes`、`[before]` 和 `[after]`（`image`、`caption`、`badge` = 画在图片角上的小圆标签、`corner`、`size` = 最多按原图像素的 1、1.5 或 2 倍显示）、`[arrow]`（`title`、`note`）、
 `[footer]`（`image` = 路径、data: 文字，或写 `"before"` / `"after"` 用一张小的复制，不占 secret 的空间；`text`）。图片放在圆角框里，最多按原图像素的两倍、不高于 360 像素显示，
-小图保持小而不是糊掉；横图会让卡片改成竖排，屏幕很窄时也一样（箭头朝下）。
+小图保持小而不是糊掉（宽约 100 像素的图适合 `size = "large"`）；图太小放不下圆标签时（框不到 56 像素，底部小图不到 40 像素）就不画标签；横图会让卡片改成竖排，屏幕很窄时也一样（箭头朝下）。
 
 **Two ways to give a picture** (never a web address: nothing is fetched). A **file** next to your config (`image = "pictures/before.png"`; it must stay inside that folder) is
-read when the page is built, and it is in the repo: **public if the repo is public**. A **`data:` text** inside the config goes with the `PURRFESSOR_CONFIG` secret, so the picture appears
+read when the page is built, so it has to be committed and pushed like any file (the build runs from a checkout of the repo), and it is in the repo: **public if the repo is public**. A **`data:` text** inside the config goes with the `PURRFESSOR_CONFIG` secret, so the picture appears
 only in the encrypted page and not in the repo. The page itself never resizes a picture (it has no image library): use small pictures. A GitHub secret holds **48 KB in all** (GitHub does not say
 whether that is 1,000 or 1,024 bytes a KB: plan with 48,000). Base64 makes bytes a third longer, so a 9 KB picture is about 12,300 characters; a normal config is 3 to 6 KB and the texts of a theme and
 a card another 2 KB, which leaves **roughly 30,000 bytes of pictures in all: three of about 9 to 10 KB**. A 100 x 150 JPEG is typically 5 to 9 KB. Every one of the 31 published pages (the page and its 30
 snapshots) carries the pictures, and Staticrypt makes a page about 2.1 times bigger, so each 100 KB of picture text costs about 6.5 MB per deploy: the build warns above 120,000 characters.<br>
-**给图片的两种方式**（不能写网址，不会下载任何东西）。**文件**：放在配置旁边（`image = "pictures/before.png"`，必须在那个文件夹里面），生成页面时读取；它在仓库里，**仓库公开它就公开**。
+**给图片的两种方式**（不能写网址，不会下载任何东西）。**文件**：放在配置旁边（`image = "pictures/before.png"`，必须在那个文件夹里面），生成页面时读取，所以要像别的文件一样提交并推送（生成页面是从仓库的检出里读的）；它在仓库里，**仓库公开它就公开**。
 **`data:` 文字**：写在配置里，随 `PURRFESSOR_CONFIG` secret 走，图片只出现在加密后的页面里，仓库里看不到。页面本身不会缩放图片（没有图像库），所以请用小图。GitHub secret 一共只有 **48 KB**
 （GitHub 没说一 KB 是 1,000 还是 1,024 字节，按 48,000 算）。base64 会让体积大三分之一，9 KB 的图约 12,300 个字符；一份普通配置 3 到 6 KB，主题和卡片的文字再占约 2 KB，
 所以**图片一共大约 30,000 字节：三张 9 到 10 KB 的**。一张 100 x 150 的 JPEG 通常 5 到 9 KB。发布的 31 个页面（首页加 30 份快照）每一个都带着图片，Staticrypt 又会让页面大约变成 2.1 倍，
