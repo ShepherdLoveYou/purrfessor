@@ -14,14 +14,11 @@ import time
 import pytest
 from browser import needs_cdn
 from cdp import Chrome, steady
-from conftest import FakeCanvas, item, pt
-from test_one_meme import CARD, page_for
-from test_theme_switch_browser import KEY, SIDES, expect, load, needs_drive, prod_page, state, tap, until, url_of
-
-NOW = pt("2026-10-09 12:00")
+from test_one_meme import page_for
+from test_theme_switch_browser import KEY, expect, load, needs_drive, prod_page, state, tap, until, url_of
 
 # A watcher that runs before the page's own scripts: it counts the calls of startViewTransition (and what the palette was right after each update callback), records every
-# change of the class of <html> and every unhandled rejection. `api` = False removes the API before the page looks for it, "throws" makes it throw.
+# change of the class of <html> and every unhandled rejection. WITH_API leaves the API there and counts its calls, NO_API removes it before the page looks for it, THROWS makes it throw.
 WATCH = r"""
 (function () {
   window.__vt = { calls: 0, palettes: [] }; window.__cls = []; window.__rej = [];
