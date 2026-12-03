@@ -233,6 +233,12 @@ A page that offers fewer themes is lighter: a built-in theme that is not in `off
 它看起来和内置主题一样，是只切换对比图卡片的最简单办法。主题名字请写短一点：手机上它们排成一行。`[features] meme = false` 仍然可以去掉巫师猫，`[theme] picker = false` 去掉色块
 （这时所有人都看到 `[theme] default` 写的那个主题）。提供的主题少，页面就更轻：不在 `offer` 里的内置主题不会给页面增加任何内容。
 
+**Updating a copy that is already deployed.** A copy whose config has no `[theme]` gets the swatches (all four themes, about 8.7 KB more per page) the moment it takes this version; its default look stays byte for byte as it was.
+To keep the page exactly as it was, add `picker = false` (or `offer = ["default"]`) to the config. To set up your own themes, **upload the new config first** (`purrfessor config-upload`; an older package ignores settings it does not know) and
+push the update after: a push starts the deploy, which builds with the secret that is there at that moment, so the other order shows the four built-in swatches until the next deploy.<br>
+**更新已经部署的副本。** 配置里没有 `[theme]` 的副本，一拿到这个版本，页面上就会多出色块（四个主题，每页大约多 8.7 KB）；默认外观一个字节都没变。想让页面和以前完全一样，在配置里加 `picker = false`（或 `offer = ["default"]`）。
+想用自己的主题，请**先上传新配置**（`purrfessor config-upload`；旧版本的包会忽略它不认识的设置），再推送更新：推送会立刻触发部署，部署用的是那一刻的 secret，顺序反了，页面会先显示四个内置主题的色块，直到下一次部署。
+
 **The picture card.** Put a before and an after picture, an arrow and a few lines in `[picture_card]` and the card appears **in the wizard cat's place**, below the two "next" cards and above the brief:
 one full row on every screen width, centred, never wider than the cat's picture. **The page shows one of the two, never both.** With `themes = ["mine"]` the card is shown in those themes
 and the cat in every other theme, the built-in one included; the swap happens on the page, with no reload and no flash, because the theme is set before the page is first painted. **Without `themes`** (or

@@ -430,8 +430,28 @@ def flat(text: str) -> str:
     return " ".join(text.split())
 
 
+def keeps_own_readme(root: Path) -> bool:
+    """A copy that follows the update recipe has `README.md merge=ours` in its .gitattributes: its README is its own, and no rule about the
+    template's README applies to it. The template has no such line. 按更新步骤维护的副本在 .gitattributes 里有 `README.md merge=ours`：README 是它自己的。"""
+    attrs = root / ".gitattributes"
+    return attrs.is_file() and re.search(r"^README\.md\s+merge=ours\s*$", attrs.read_text(encoding="utf-8"), re.M) is not None
+
+
+@pytest.mark.parametrize("text, own", [(None, False), ("README.md merge=ours\n", True), ("# Keep it\nREADME.md   merge=ours", True),
+                                       ("# README.md merge=ours\n", False), ("README.md merge=union\n", False), ("docs/README.md merge=ours\n", False), ("", False)])
+def test_a_repo_that_keeps_its_own_readme_is_told_by_its_gitattributes(tmp_path, text, own):
+    if text is not None:
+        (tmp_path / ".gitattributes").write_text(text, encoding="utf-8")
+    assert keeps_own_readme(tmp_path) is own
+
+
 @pytest.mark.template      # README.md is the one root file a copy keeps as its own (merge=ours): a rule about it belongs to the template, not to a deploy gate
 def test_the_readme_says_the_card_takes_the_cats_place_and_never_both_and_uses_one_word_for_a_theme():
+    """Reproduced in a clone of the production copy after the merge: this reads README.md, which the copy keeps, so `pytest` with no marker filter
+    (`mise run test`) had one failure there. Marked `template` the deploy gate and the Tests workflow of a copy leave it out; now it also skips itself
+    in a repo whose README is its own."""
+    if keeps_own_readme(ROOT):
+        pytest.skip("this repo keeps a README of its own (merge=ours): the rules about the template's README are the template's")
     readme = flat((ROOT / "README.md").read_text(encoding="utf-8"))
     for must in ("Themes · 主题", "## 🎨 Themes and the picture card / 主题和对比图卡片", "in the wizard cat's place", "The page shows one of the two, never both",
                  "one full row on every screen width", "never wider than the cat's picture", "no reload and no flash", "the cat is not on the page at all",
@@ -439,10 +459,22 @@ def test_the_readme_says_the_card_takes_the_cats_place_and_never_both_and_uses_o
                  "(a frame under 56 px on either side, the footer's copy under 40 px: a flat strip is too short)", "Without JavaScript the built-in theme and its cat are shown", "has to be committed",
                  "A theme with no colours at all is allowed", "`default_name` only renames the swatch of the page's own look (the built-in theme, id `default`): it has nothing to do with which theme a new visitor sees",
                  "everyone then sees the theme named in `[theme] default`", "picture, caption and dimming", "with `meme = false` a limited card shows in its themes and nothing shows in the others",
-                 "Keep theme names short", "a built-in theme that is not in `offer` adds nothing to the page"):
+                 "Keep theme names short", "a built-in theme that is not in `offer` adds nothing to the page",
+                 "**Updating a copy that is already deployed.**", "about 8.7 KB more per page", "add `picker = false` (or `offer = [\"default\"]`)", "**upload the new config first**"):
         assert must in readme, must
     for gone in ("next to the wizard cat", "half of a row", "directly below the cat", "Tabler's own", "colour theme", "Colour theme", "配色", "colour scheme", "everyone sees `default`"):
         assert gone not in readme, gone
+
+
+@pytest.mark.parametrize("lang", ["zh", "en"])
+def test_a_copy_that_never_mentions_themes_gains_the_picker_and_picker_false_or_one_offered_theme_keeps_the_old_page(build, lang):
+    """What the README says about updating a copy (about 8.7 KB more per page; `picker = false` or `offer = ["default"]` keeps it exactly as it was):
+    measured on the real page, with the release log off so that its new entry is not counted."""
+    page = lambda theme: build(NOW, config=conf(None, features="whatsnew = false", extra=theme), lang=lang).html   # noqa: E731
+    plain, off, one = page(""), page("\n[theme]\npicker = false\n"), page('\n[theme]\noffer = ["default"]\n')
+    extra = len(plain.encode()) - len(off.encode())
+    assert 8_000 <= extra <= 9_500, extra                                    # the README says about 8.7 KB: change the README when this moves
+    assert one == off and 'id="look"' not in off and 'id="look"' in plain    # one offered theme is no picker: the same bytes as picker = false
 
 
 def test_the_example_config_says_the_same_in_its_comments():
