@@ -14,13 +14,24 @@ FILES = {"png": (png(100, 150), "PNG", (100, 150)), "jpeg": (jpeg(300, 200), "JP
          "webp": (webp("VP8X", 120, 90), "WEBP", (120, 90)), "svg": (svg(64, 48), "SVG", (64, 48))}
 
 
+NO_CONFIG = "no-such-folder/purrfessor.toml"
+
+
 def run(args, capsys, code=0):
+    """`purrfessor image` reads ./purrfessor.toml to say how much of the secret is left, so without --config the result would depend on the
+    config of whoever runs the tests: a big real config (a copy with pictures in it) made a 12 KB picture "too many" and the exit code 1.
+    A config that is not there is skipped by the command, so every call that names none gets this one.
+    不带 --config 时命令会读运行目录里的 purrfessor.toml 来算"还剩多少"，结果就取决于运行测试的人的配置：真配置很大时（已经放了图片的副本），
+    12 KB 的图片会"超出"、退出码变成 1。指向一个不存在的配置，命令会跳过这一部分，所以没写 --config 的调用都用它。"""
+    args = [str(a) for a in args]
+    if "--config" not in args:
+        args += ["--config", NO_CONFIG]
     if code:
         with pytest.raises(SystemExit) as e:
-            cli.main(["image", *map(str, args)])
+            cli.main(["image", *args])
         assert e.value.code == code
     else:
-        cli.main(["image", *map(str, args)])
+        cli.main(["image", *args])
     return capsys.readouterr().out
 
 
