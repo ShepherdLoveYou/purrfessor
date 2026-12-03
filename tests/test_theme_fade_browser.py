@@ -17,7 +17,7 @@ import pytest
 from browser import needs_cdn
 from cdp import Chrome, steady
 from test_one_meme import page_for
-from test_theme_switch_browser import KEY, SIDES, expect, load, needs_drive, prod_page, state, tap, until, url_of
+from test_theme_switch_browser import KEY, SIDES, expect, load, needs_drive, prod_page, reload_page, state, tap, until, url_of
 
 # A watcher that runs before the page's own scripts: it counts the calls of startViewTransition (and what the palette was right after each update callback), records every
 # change of the class of <html> and every unhandled rejection. WITH_API leaves the API there and counts its calls, NO_API removes it before the page looks for it, THROWS makes it throw.
@@ -220,7 +220,7 @@ def test_the_first_choice_of_a_visit_with_nothing_stored_eases_and_is_stored(bui
         assert seen(tab) is not None
         until_plain(tab, "left", "the name of the built-in theme")
         assert watched(tab)["calls"] == 1 and state(tab)["stored"] == "default"
-        load(tab, url)                                                                            # and the next load shows it at once (the choice is stored)
+        reload_page(tab, url, "default")                                                          # and the next load shows it at once (the choice is stored)
         plain(state(tab), "left", "reload")
         assert watched(tab)["cls"] == [] and watched(tab)["calls"] == 0
 

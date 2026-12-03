@@ -74,6 +74,27 @@ def load(tab, url: str, real: bool = False) -> None:
         pytest.skip("a CDN file did not load in Chrome")
 
 
+def reload_page(tab, url: str | None, stored: str) -> None:
+    """Load the page again right after a choice was made (a reload, or `url` again) and have it read the choice that is stored.
+    Chrome passes a write of localStorage on to its storage service a moment after setItem has returned, and a load that starts in those milliseconds can, rarely and only on a
+    loaded machine (seen once in about 150 runs, with full Chrome and 64 busy loops), read the older value: that is the browser's persistence, not the page's. The page's own
+    write is asserted before this call (the test reads the stored value in the page), so the test waits a moment for the write to arrive and, when the value did not
+    survive anyway, puts it back and loads once more: a page that does not honour a stored choice at load fails here all the same.
+    刚做完一次选择就重新加载页面，让它读存着的选择。Chrome 在 setItem 返回之后才把写入交给存储服务，几毫秒内开始的加载极少数时候（负载很高、完整版 Chrome 下约 150 次一次）会读到旧值：
+    这是浏览器的持久化，不是页面的问题。页面自己的写入在调用前已经断言过（测试在页面里读了存着的值），所以这里先等一下，仍然没留住就放回去再加载一次：不认存着的选择的页面照样会在这里失败。"""
+    def again() -> None:
+        if url is None:
+            tab.reload()
+            tab.eval(HELPERS)
+        else:
+            load(tab, url)
+    tab.sleep(.25)
+    again()
+    if tab.eval(f"(function () {{ try {{ return localStorage.getItem('{KEY}'); }} catch (e) {{ return 'blocked'; }} }})()") != stored:
+        tab.eval(f"localStorage.setItem('{KEY}', {json.dumps(stored)})")
+        again()
+
+
 def state(tab) -> dict:
     return tab.eval("sw()")
 
@@ -167,14 +188,13 @@ def test_the_switch_is_used_by_taps_keys_and_reload_and_one_meme_shows_at_every_
         s = state(tab)
         assert s["stored"] == "default"                                         # leave "default" stored for the reload
         # a reload keeps the choice (and a stored "default" beats the config default "mine")
-        tab.reload()
-        tab.eval(HELPERS)
+        reload_page(tab, None, "default")
         s = state(tab)
         expect(s, "left", "reload")
         assert s["stored"] == "default"
         tap(tab, ".look-track", .75)
-        tab.reload()
-        tab.eval(HELPERS)
+        assert state(tab)["stored"] == "mine"
+        reload_page(tab, None, "mine")
         expect(state(tab), "right", "reload after a choice of yours")
 
 
