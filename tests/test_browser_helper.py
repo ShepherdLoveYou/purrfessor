@@ -3,10 +3,11 @@ one stall of Chrome on a loaded machine must cost a retry, not the deploy. 页�
 Chrome 在负载高的机器上卡一次，只该多试一次，不该让部署丢掉。"""
 from __future__ import annotations
 
+import shutil
 from datetime import datetime, timezone
 
 import pytest
-from browser import hermetic, render_dom
+from browser import hermetic, needs_chrome, render_dom, run_page
 
 import browser
 
@@ -105,3 +106,23 @@ def test_run_page_runs_a_page_again_when_its_probe_did_not_run(tmp_path, monkeyp
     """run_page asks for its probe's element, so the retry is not a thing each test has to know about."""
     log = fake_chrome(tmp_path, monkeypatch, f"echo '{NO_PROBE}'", f"echo '{WITH_PROBE}'")
     assert browser.run_page(PAGE, tmp_path / "w", datetime(2026, 12, 1, 12, tzinfo=timezone.utc)) == "ok" and len(log()) == 2
+
+
+@needs_chrome
+def test_what_a_visit_stored_is_there_for_the_next_one_even_if_chrome_never_wrote_it_to_disk(tmp_path):
+    """Chrome writes localStorage to its profile a moment after the page stored it; a Chrome that is stopped at once may not have. The helper keeps what each visit left
+    and puts it back at the start of the next visit on the same tmp_path, so a test that opens the page twice does not depend on that moment.
+    Chrome 在页面存下之后过一会儿才把 localStorage 写进用户目录；马上被停掉的 Chrome 可能还没写。辅助函数记下每次访问留下的内容，同一个 tmp_path 的下一次访问开头先写回去，
+    所以把页面打开两次的测试不依赖那一刻。"""
+    now = datetime(2026, 12, 2, 10, 5, tzinfo=timezone.utc)
+    page = "<!doctype html><html><head></head><body><p>hi</p></body></html>"      # the helper puts its probe into <head> and before </body>
+    run_page(page, tmp_path, now, "1", init="localStorage.setItem('k', 'v'); localStorage.setItem('gone', 'x');")
+    shutil.rmtree(tmp_path / "ud")                                                           # Chrome's own copy: never written
+    assert run_page(page, tmp_path, now, "localStorage.getItem('k')") == "v"
+    run_page(page, tmp_path, now, "1", init="localStorage.removeItem('gone');")
+    shutil.rmtree(tmp_path / "ud")
+    assert run_page(page, tmp_path, now, "[localStorage.getItem('k'), localStorage.getItem('gone')]") == ["v", None]    # what a visit removed stays removed
+    run_page(page, tmp_path, now, "1", init="localStorage.clear();")
+    shutil.rmtree(tmp_path / "ud")
+    assert run_page(page, tmp_path, now, "localStorage.getItem('k')") is None                # a visit that cleared everything leaves nothing
+    assert run_page(page, tmp_path / "other", now, "localStorage.getItem('k')") is None      # another directory is another profile

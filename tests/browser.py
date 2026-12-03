@@ -127,17 +127,36 @@ def run_page(page, tmp_path, now, probe="null", steps=(), blocked_storage=False,
     makes it a snapshot page); `size` = (width, height) of the viewport, from 320 up (see framed)."""
     run = "".join(f'setTimeout(function () {{ {js} }}, {ms});' for ms, js in steps)
     loaded = f'out.setAttribute("data-cdn", {CDN_LOADED} ? "ok" : "missing");' if cdn else ""
+    # The page's localStorage at the end of the run is read back too (storage-result): see KEPT below.
     out = (f'setTimeout(function () {{ var r; try {{ r = JSON.stringify({probe}); }} catch (e) {{ r = JSON.stringify("ERR " + e); }}'
            f'var out = document.createElement("pre"); out.id = "probe-result"; out.textContent = r; {loaded}'
-           f'(window.parent !== window ? window.parent.document : document).body.appendChild(out); }}, 3500);')   # a framed page reports to its frame
+           f'var ls = ""; try {{ ls = JSON.stringify(Object.assign({{}}, window.localStorage)); }} catch (e) {{}}'
+           f'var kept = document.createElement("pre"); kept.id = "storage-result"; kept.textContent = ls;'
+           f'var host = (window.parent !== window ? window.parent.document : document).body;'      # a framed page reports to its frame
+           f'host.appendChild(out); host.appendChild(kept); }}, 3500);')
+    # What a visit left in localStorage is kept here and put back at the start of the next visit with the same tmp_path (the profile a test comes back to).
+    # Chrome's own copy is written to disk a moment after the page stored it, and a Chrome that is stopped at once, or killed, may not have written it yet:
+    # on a loaded runner the second visit then found an empty store (two tests failed once each on GitHub, on different days, for that reason alone).
+    # 一次访问留在 localStorage 里的内容记在这里，同一个 tmp_path 的下一次访问开头先写回去（测试要"回来"的就是这个用户目录）。Chrome 自己的那份是页面存下之后
+    # 过一会儿才写盘的，马上被停掉或被杀掉的 Chrome 可能还没写：负载高的运行机器上，第二次访问就读到空的存储（GitHub 上有两个测试因此各失败过一次）。
+    KEPT = tmp_path / "localstorage.json"
+    restore = ""
+    if not blocked_storage and KEPT.exists():
+        restore = "try { var kept = %s; for (var k in kept) localStorage.setItem(k, kept[k]); } catch (e) {} " % KEPT.read_text(encoding="utf-8")
     doc = page.html if hasattr(page, "html") else page
     doc = doc if cdn else hermetic(doc)
-    doc = doc.replace("<head>", f"<head><style>{css}</style>" + CLOCK % (now.isoformat(), (BLOCK_STORAGE if blocked_storage else "") + init), 1)
+    doc = doc.replace("<head>", f"<head><style>{css}</style>" + CLOCK % (now.isoformat(), (BLOCK_STORAGE if blocked_storage else restore) + init), 1)
     doc = doc.replace("</body>", f"<script>{run}{out}</script></body>")
     assert not (size and name != "p.html"), "a sized page runs in an iframe: it has no file name of its own"
     dom = render_dom(framed(doc, *size) if size else doc, tmp_path, name=name, needs='id="probe-result"')    # a DOM without the probe is run again
     found = re.search(r'<pre id="probe-result"[^>]*>(.*?)</pre>', dom, re.S)
     assert found, "the probe never ran: " + dom[-600:]
+    left = re.search(r'<pre id="storage-result"[^>]*>(.*?)</pre>', dom, re.S)
+    text = htmllib.unescape(left.group(1)).strip() if left and not blocked_storage else ""
+    if text == "{}":
+        KEPT.unlink(missing_ok=True)                 # the visit cleared it: nothing is left for the next
+    elif text:
+        KEPT.write_text(text, encoding="utf-8")
     if cdn and 'data-cdn="missing"' in dom:      # the ping from Python passed, but Chrome did not get every file: a flaky CDN is not a bug
         pytest.skip("a CDN file did not load in Chrome")
     return json.loads(htmllib.unescape(found.group(1)))
