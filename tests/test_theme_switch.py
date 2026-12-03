@@ -283,6 +283,7 @@ def test_the_css_has_what_a_switch_needs_and_nothing_an_older_iphone_lacks():
         assert need in css, need
     assert re.search(r"\.look-track\{[^}]*border:2px solid var\(--tick-line\)[^}]*background:var\(--tblr-bg-surface\)", css)        # the tick box's grey, the card's colour
     assert re.search(r"\.look-knob\{[^}]*background:var\(--ring\)", css)                                                              # the ring's colour: 3:1 on the card
+    assert re.search(r"\.look-knob\{[^}]*pointer-events:none", css)                                    # a tap on the knob goes to the half of the track under it (found by a real tap)
     forced = css.split("@media (forced-colors:active)")[1]
     assert "CanvasText" in forced and "Highlight" in forced and "forced-color-adjust:none" in forced and "text-decoration:underline" in forced
 
