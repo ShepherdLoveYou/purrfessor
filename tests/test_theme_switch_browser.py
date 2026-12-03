@@ -292,7 +292,7 @@ window.__rec = function (label) {
   var h = document.querySelector('.page-header'), l = document.getElementById('look'), bar = document.querySelector('.look-bar'), b = bar && bar.getBoundingClientRect(), r = l && l.getBoundingClientRect();
   var k = document.querySelector('.look-knob'), c = k && k.getBoundingClientRect();
   if (h) __m[label] = { head: h.getBoundingClientRect().top, bar: b && [b.top, b.height], look: r && [r.left, r.top, r.width, r.height], hidden: l && l.hidden,
-                        visibility: l && getComputedStyle(l).visibility, knob: c && c.left };
+                        visibility: l && getComputedStyle(l).visibility, knob: c && c.left, cw: document.documentElement.clientWidth };
 };
 document.addEventListener('DOMContentLoaded', function () { __rec('before'); setTimeout(function () { __rec('after'); requestAnimationFrame(function () { __rec('frame'); }); }, 0); }, true);
 new MutationObserver(function () { if (!window.__m.first) __rec('first'); }).observe(document, { childList: true, subtree: true });
@@ -300,17 +300,37 @@ new MutationObserver(function () { if (!window.__m.first) __rec('first'); }).obs
 LONG = {"zh": "长" * 30, "en": "W" * 30}
 
 
-def shift_page(build, lang, long=False):
+def shift_page(build, lang, long=False, paused=False):
+    """`paused`: a script right after the opening of the header. Chrome hands what it has parsed so far to the observer (MEASURE's "first" look) when a script has run,
+    so the first look comes while the page is still short: no scrollbar yet, as on a runner that parses the page in pieces (a developer's laptop often does not).
+    `paused`：标题刚开始处放一个脚本。脚本运行后 Chrome 会把已解析的部分交给观察者（MEASURE 的"first"），所以第一次测量落在页面还很短、没有滚动条的时候，
+    和分块解析的运行机器一样（开发者的笔记本上往往不是这样）。"""
     cfg = ('\n[theme]\ndefault = "mine"\noffer = ["default", "mine"]\ndefault_name = %s\n[[theme.custom]]\nid = "mine"\nextends = "honey"\nname = %s\n'
            % ((json.dumps(LONG[lang]), json.dumps(LONG[lang] + "!")) if long else ('{ zh = "Purrfessor", en = "Purrfessor" }', '{ zh = "暖黄", en = "Warm" }')))
-    return page_for(build, lang, card=CARD, theme_toml=cfg).html
+    html = page_for(build, lang, card=CARD, theme_toml=cfg).html
+    if paused:
+        assert '<div class="page-header">' in html
+        html = html.replace('<div class="page-header">', '<div class="page-header"><script>0</script>', 1)
+    return html
 
 
 def never_moves(m: dict) -> None:
     got = {k: m[k] for k in ("first", "before", "after", "frame")}
     assert all(got.values()), got
-    for key in ("head", "bar", "look"):                                              # the header, the bar and the box of the control: the same at every moment
+    for key in ("head", "bar"):                                                      # the header and the bar: the same at every moment
         assert len({json.dumps(v[key]) for v in got.values()}) == 1, (key, got)
+    # The control's box. Its place and height are the same at every moment. Its WIDTH is the page's own width when the names fill the bar, and the page is
+    # narrower by a scrollbar once it has grown taller than the window: Chrome on Linux and Windows draws one 15 px wide (macOS floats it over the page), and on a
+    # runner that parses the page in pieces the first look can come while the page is still short. So the width may differ at most as much as the page's width
+    # does; from DOMContentLoaded on the page is complete, and the box must be exactly the same before the script shows the control and after.
+    # 控件的盒子：位置和高度每个时刻都一样。名字撑满顶栏时，宽度就是页面的宽度；页面一旦比窗口高就多出滚动条，页面就窄一个滚动条的宽度（Linux 和 Windows 上的
+    # Chrome 画 15 px 宽的，macOS 浮在页面上）；页面分块解析的机器上，第一次测量可能落在页面还很短的时候。所以宽度最多差页面宽度的差；
+    # DOMContentLoaded 之后页面已完整，脚本显示控件前后盒子必须完全一样。
+    for a in got.values():
+        for b in got.values():
+            assert a["look"][:2] == b["look"][:2] and a["look"][3] == b["look"][3], ("look: place or height moved", got)
+            assert abs(a["look"][2] - b["look"][2]) <= abs(a["cw"] - b["cw"]), ("look: width moved by more than the page's own width", got)
+    assert got["before"]["look"] == got["after"]["look"] == got["frame"]["look"], ("look: the box moved when the control was shown", got)
     assert got["before"]["hidden"] is True and got["before"]["visibility"] == "hidden"       # it really was hidden before the script ran ...
     assert got["after"]["hidden"] is False and got["after"]["visibility"] == "visible"       # ... and shown after it
 
@@ -331,6 +351,25 @@ def test_the_header_does_not_move_from_the_first_paint_to_the_moment_the_script_
         tab.before_load((f"try {{ localStorage.setItem('{KEY}', {json.dumps(stored)}); }} catch (e) {{}}" if stored is not None else "") + MEASURE)
         load(tab, url)
         never_moves(tab.eval("window.__m"))
+
+
+@needs_drive
+@pytest.mark.parametrize("stored", [None, "default", "junk"])
+@steady
+def test_the_control_keeps_its_place_when_the_first_look_comes_while_the_page_is_still_short(build, tmp_path, stored):
+    """The case that cost the first run on GitHub's runner two tests: names that fill the bar at 320 px, a first look taken before the page is taller than the window, and
+    then a scrollbar of 15 px that narrows the page and with it the control. The header and the bar do not move and the control stays where it is and as high as it was.
+    It is only as wide as the page lets it be (the same on every machine now: the script that pauses the parser sees to that).
+    在 GitHub 运行机器上让两个测试失败的情形：名字撑满顶栏的 320 px，第一次测量在页面还没比窗口高的时候，之后出现 15 px 的滚动条，页面和控件都窄了。
+    标题和顶栏不动，控件的位置和高度不变，宽度只是页面让它有多宽（现在每台机器上都一样：暂停解析的脚本保证了这一点）。"""
+    url = url_of(shift_page(build, "en", long=True, paused=True), tmp_path)
+    with Chrome(tmp_path) as chrome:
+        tab = chrome.tab(320, 900)
+        tab.before_load((f"try {{ localStorage.setItem('{KEY}', {json.dumps(stored)}); }} catch (e) {{}}" if stored is not None else "") + MEASURE)
+        load(tab, url)
+        m = tab.eval("window.__m")
+        never_moves(m)
+        assert m["first"]["cw"] >= m["after"]["cw"]                       # the page can only have got narrower (a scrollbar), never wider
 
 
 @needs_drive
