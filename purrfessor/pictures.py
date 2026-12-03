@@ -173,14 +173,16 @@ def _webp_size(data: bytes) -> tuple[int, int] | None:
 
 def _length(value: str | None) -> float | None:
     """'120' · '120px' · '120.5' → a number of pixels; anything else (em, %, mm, a missing value) → None."""
-    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*(?:px)?\s*", value or "")
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)(?:\s*px)?\s*", value or "")      # one \s* in a row: two next to each other split a long run of spaces N ways
     return float(m.group(1)) if m else None
 
 
 def _svg_size(data: bytes) -> tuple[int, int]:
     text = svg_text(data) or ""
     tag = re.search(r"<svg\b[^>]*>", text, re.I | re.S)
-    attrs = dict(re.findall(r'([\w:-]+)\s*=\s*["\']([^"\']*)["\']', tag.group(0))) if tag else {}
+    # (?<![\w:-]): a name starts where its run of letters starts. Without it every letter of a long run is tried as a start and the scan
+    # is quadratic: a 29 KB tag that is one long word took 5 seconds to read.
+    attrs = dict(re.findall(r'(?<![\w:-])([\w:-]+)\s*=\s*["\']([^"\']*)["\']', tag.group(0))) if tag else {}
     w, h = _length(attrs.get("width")), _length(attrs.get("height"))
     if w and h:
         return max(round(w), 1), max(round(h), 1)

@@ -7,6 +7,7 @@ import base64
 import os
 import re
 import socket
+import time
 
 import pytest
 from pics import gif, jpeg, png, png_header, svg, uri, webp
@@ -97,6 +98,28 @@ def test_an_svg_whose_size_is_infinity_is_a_picture_error_and_not_a_crash(data, 
         check(data)
     assert e.value.code == "broken"
     assert code(uri(data, "image/svg+xml"), tmp_path) == "broken"
+
+
+# a root tag as long as the SVG cap allows (30,000 bytes), written so that a regex which tries every letter of a run as a start is quadratic
+SLOW_TAGS = {"one long word": b'<svg ' + b"x" * 29000 + b">", "an unclosed value": b'<svg a="' + b"x" * 29000 + b">",
+             "a long name, then many spaces": b"<svg " + b"a" * 7000 + b"=" + b" " * 20000 + b">",
+             "a width of spaces": b'<svg width="1' + b" " * 29000 + b'x" height="1">'}
+
+
+@pytest.mark.parametrize("name", list(SLOW_TAGS))
+def test_a_long_run_of_letters_or_spaces_in_the_root_tag_is_read_in_linear_time(name):
+    """Quadratic before (29,000 bytes took about 5 seconds, and a config may hold eight logos): now a few milliseconds. The limit is
+    a second, a fifth of the old time, so a loaded machine does not make it fail."""
+    t = time.perf_counter()
+    assert check(SLOW_TAGS[name], 30_000).kind == "svg"
+    assert time.perf_counter() - t < 1.0
+
+
+def test_the_attribute_scan_still_reads_the_same_names():
+    """The scan now starts a name only where a run of name characters starts: the sizes and the viewBox are read as before."""
+    assert dimensions("svg", b'<svg xmlns:x="u" data-width="5" width="20"height = "30">') == (20, 30)
+    assert dimensions("svg", b"<svg awidth='9' height='8' viewBox='0 0 64 48'>") == (64, 48)
+    assert dimensions("svg", b'<svg width="1 px" height="2 ">') == (1, 2)
 
 
 def test_a_picture_whose_size_cannot_be_read_is_refused(tmp_path):
