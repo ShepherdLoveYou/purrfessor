@@ -236,8 +236,8 @@ A page that offers fewer themes is lighter: a built-in theme that is not in `off
 **The picture card.** Put a before and an after picture, an arrow and a few lines in `[picture_card]` and the card appears **in the wizard cat's place**, below the two "next" cards and above the brief:
 one full row on every screen width, centred, never wider than the cat's picture. **The page shows one of the two, never both.** With `themes = ["mine"]` the card is shown in those themes
 and the cat in every other theme, the built-in one included; the swap happens on the page, with no reload and no flash, because the theme is set before the page is first painted. **Without `themes`** (or
-naming every theme the page offers) the card takes the cat's place in every theme and the cat is not on the page at all. A `themes` that names nothing this page offers (or is not a list) leaves the card out, with
-an alert, and the cat stays. Everything else is optional (one picture works; no usable picture means no card, with a page alert), every text is a string or `{ zh = "…", en = "…" }`. `[features] meme = false`
+naming every theme the page offers) the card takes the cat's place in every theme and the cat is not on the page at all. A `themes` that names nothing this page offers leaves the card out, with
+an alert, and the cat stays. One name written as text works (`themes = "mine"`); a list must hold only text (`["mine", 5]` leaves the whole card out, with the same alert). Everything else is optional (one picture works; no usable picture means no card, with a page alert), every text is a string or `{ zh = "…", en = "…" }`. `[features] meme = false`
 removes the cat and `[features] picture_card = false` removes the card, each on its own (so with `meme = false` a limited card shows in its themes and nothing shows in the others). Without JavaScript the built-in
 theme and its cat are shown. The keys are in the example config (`purrfessor/templates/purrfessor.example.toml`):
 `title`, `themes`, `[before]` and `[after]` (`image`, `caption`, `badge` = a small round label drawn in a corner, `corner`, `size` = at most 1x, 1.5x or 2x the picture's own
@@ -247,7 +247,7 @@ round label (a frame under 56 px on either side, the footer's copy under 40 px: 
 **图片卡片。** 在 `[picture_card]` 里写上前后两张图、一支箭头和几行字，卡片就出现在**巫师猫的位置上**，在两张“下一个”卡片下面、简报上面：
 任何屏幕宽度下都是整整一行，居中，不会比猫猫的图更宽。**页面一次只显示一个，绝不同时显示两个。** 写 `themes = ["mine"]`，卡片只在这些主题里显示，其他主题（包括内置主题）里显示猫猫；
 切换就在页面上完成，不用刷新、不闪，因为主题在页面第一次绘制之前就设好了。**不写 `themes`**（或者写满页面提供的所有主题），卡片在每个主题里都取代猫猫，页面里就没有猫猫了。
-`themes` 里一个页面提供的主题都没有（或者写的不是列表），卡片不显示并给一条提示，猫猫照旧。其余每一项都可以不写（只有一张图也行；没有能用的图就不显示卡片，并在页面上给一条提示），
+`themes` 里一个页面提供的主题都没有，卡片不显示并给一条提示，猫猫照旧。只写一个名字（`themes = "mine"`）也行；列表里只能放文字，`["mine", 5]` 这样混进别的东西，整张卡片都不显示，同样给一条提示。其余每一项都可以不写（只有一张图也行；没有能用的图就不显示卡片，并在页面上给一条提示），
 每段文字可以是字符串或 `{ zh = "…", en = "…" }`。`[features] meme = false` 去掉猫猫，`[features] picture_card = false` 去掉卡片，互不依赖（所以 `meme = false` 时，限定了主题的卡片只在它的主题里显示，其他主题里什么都没有）。
 没有 JavaScript 时显示内置主题和它的猫猫。所有设置写在示例配置里（`purrfessor/templates/purrfessor.example.toml`）：
 `title`、`themes`、`[before]` 和 `[after]`（`image`、`caption`、`badge` = 画在图片角上的小圆标签、`corner`、`size` = 最多按原图像素的 1、1.5 或 2 倍显示）、`[arrow]`（`title`、`note`）、

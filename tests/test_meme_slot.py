@@ -156,6 +156,14 @@ def test_a_page_whose_theme_settings_broke_leaves_the_limited_card_out_with_both
     assert card.ok and card.allowed is None and card.log == "shown in every theme"
 
 
+@pytest.mark.parametrize("lang, word", [("en", "written as text"), ("zh", "都用文字写")])
+def test_the_alert_for_a_list_with_something_that_is_not_text_says_what_a_list_may_hold(lang, word):
+    """Reproduced: ["mine", 5] left the whole card out with "themes is not a list of themes this page offers", which is false for the valid "mine"."""
+    card = prep({"before": {"image": BEFORE}, "themes": ["mine", 5]}, lang, theme=E2E)[0]
+    assert not card.ok and len(card.problems) == 1 and word in card.problems[0]
+    assert "is not a list" not in card.problems[0]
+
+
 def test_the_picture_check_comes_before_the_themes_check_and_a_card_without_a_picture_has_no_theme_alert():
     card, _ = prep({"before": {"image": "missing.png"}, "themes": ["nope"]}, theme=E2E)
     assert not card.ok and any("no usable picture" in p for p in card.problems) and not any(p.startswith(T("en")("warn_card_themes")[:20]) and "themes" in p for p in card.problems)
@@ -427,7 +435,7 @@ def test_the_readme_says_the_card_takes_the_cats_place_and_never_both_and_uses_o
     readme = flat((ROOT / "README.md").read_text(encoding="utf-8"))
     for must in ("Themes · 主题", "## 🎨 Themes and the picture card / 主题和对比图卡片", "in the wizard cat's place", "The page shows one of the two, never both",
                  "one full row on every screen width", "never wider than the cat's picture", "no reload and no flash", "the cat is not on the page at all",
-                 "leaves the card out, with an alert, and the cat stays", "`[features] meme = false` removes the cat", "`[features] picture_card = false` removes the card",
+                 "leaves the card out, with an alert, and the cat stays", "One name written as text works", "a list must hold only text", "`[features] meme = false` removes the cat", "`[features] picture_card = false` removes the card",
                  "(a frame under 56 px on either side, the footer's copy under 40 px: a flat strip is too short)", "Without JavaScript the built-in theme and its cat are shown", "has to be committed",
                  "A theme with no colours at all is allowed", "`default_name` only renames the swatch of the page's own look (the built-in theme, id `default`): it has nothing to do with which theme a new visitor sees",
                  "everyone then sees the theme named in `[theme] default`", "picture, caption and dimming", "with `meme = false` a limited card shows in its themes and nothing shows in the others",
@@ -441,7 +449,7 @@ def test_the_example_config_says_the_same_in_its_comments():
     text = flat((ROOT / "purrfessor" / "templates" / "purrfessor.example.toml").read_text(encoding="utf-8"))
     for must in ("the before / after card that takes the wizard cat's place", '# default_name = { zh = "喵教授", en = "Purrfessor" }', "not which theme a new visitor sees",
                  "WITHOUT themes the card replaces the cat in every theme and the cat is left out of the page", "the cat shows in every other theme",
-                 "the themes in which it takes the cat's place", "suits a picture about 100 px wide", "must be committed like any file", "取代巫师猫的前后对比图卡片"):
+                 "the themes in which it takes the cat's place", "one name or a list of names, all written as text", "suits a picture about 100 px wide", "must be committed like any file", "取代巫师猫的前后对比图卡片"):
         assert must in text, must
     for gone in ("next to the wizard cat", "猫猫旁边", "配色", "Colour themes"):
         assert gone not in text, gone

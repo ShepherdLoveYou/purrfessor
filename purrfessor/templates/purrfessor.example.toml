@@ -143,7 +143,7 @@ whatsnew = true     # the release log under the header: version, date, history (
 # 只使用你有权使用的图片：仓库和页面都可能是公开的。
 # [picture_card]
 # title = { zh = "学习计划", en = "Study plan" }
-# themes = ["mine"]                      # optional: the themes in which it takes the cat's place (the cat shows in the others); leave it out for every theme / 可选：在哪些主题里取代猫猫（其他主题里显示猫猫）；不写就是每个主题
+# themes = ["mine"]                      # optional: the themes in which it takes the cat's place (the cat shows in the others); one name or a list of names, all written as text; leave it out for every theme / 可选：在哪些主题里取代猫猫（其他主题里显示猫猫）；写一个名字或一串名字，都用文字写；不写就是每个主题
 
 # [picture_card.before]
 # image = "pictures/before.png"
