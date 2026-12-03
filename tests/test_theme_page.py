@@ -470,6 +470,20 @@ def test_the_os_dark_mode_flipping_switches_between_the_two_palettes_and_the_cho
         ("light", "honey", "#fffbe8", "#fff3c6"), ("dark", "honey", "#262011", "#1b1606"), ("light", "honey", "#fffbe8", "#fff3c6")]
 
 
+VARS = ("(function () { var cs = getComputedStyle(document.documentElement), out = {}; ['--tblr-bg-surface-secondary', '--tblr-link-hover-color', '--tblr-border-color-translucent',"
+        " '--tblr-border-color', '--tblr-link-color', '--tblr-secondary-color', '--tblr-primary-fg'].forEach(function (n) { out[n] = cs.getPropertyValue(n).trim(); }); return out; })()")
+
+
+@needs_chrome
+@pytest.mark.parametrize("scheme, tertiary, hover, translucent", [("light", "#f7f2df", "#8f5400", "#e2ddc9"), ("dark", "#2e2819", "#f2bd4a", "#433d2c")])
+def test_the_derived_variables_of_a_theme_are_what_chrome_computes_on_the_page(build, tmp_path, scheme, tertiary, hover, translucent):
+    """Three one-line mutations survived the first tests, even the ones that measure contrast in Tabler's CSS: the tertiary wash, the hover colour of a
+    link and the translucent border could be changed or dropped and every colour measure still passed. Their values are read back and pinned."""
+    got = run_page(build(NOW), tmp_path, NOW, VARS, init=dark(scheme == "dark") + STORE % '"honey"')
+    assert got["--tblr-bg-surface-secondary"] == tertiary and got["--tblr-link-hover-color"] == hover and got["--tblr-border-color-translucent"] == translucent
+    assert got["--tblr-border-color"] == translucent and got["--tblr-link-color"] == hover and got["--tblr-secondary-color"] and got["--tblr-primary-fg"]
+
+
 @needs_chrome
 def test_a_dark_rule_does_not_inherit_what_only_the_light_rule_sets(build, tmp_path):
     """A cream card needs a lower tone mix in the light mode only: the dark mode keeps the page's own."""

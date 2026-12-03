@@ -183,6 +183,16 @@ def test_an_svg_is_loaded_but_one_with_a_script_is_not(tmp_path):
 
 # ---------------------------------------------------------------- paths
 
+def test_an_absolute_path_is_outside_even_when_the_file_is_inside_the_config_folder(tmp_path):
+    """Reproduced by mutation: making the leading-slash check legal still passed, because the later is_relative_to test answers "outside" for a path
+    elsewhere; for a file that IS inside the folder only the early check says no."""
+    (tmp_path / "pics").mkdir()
+    (tmp_path / "pics" / "a.png").write_bytes(png(10, 10))
+    assert load("pics/a.png", tmp_path).kind == "png"
+    for ref in (str(tmp_path / "pics" / "a.png"), "/" + str(tmp_path / "pics" / "a.png").lstrip("/"), "~/" + "pics/a.png"):
+        assert code(ref, tmp_path) == "outside", ref
+
+
 def test_a_relative_path_is_read_from_the_folder_of_the_config(tmp_path, monkeypatch):
     conf = tmp_path / "conf"
     (conf / "pics").mkdir(parents=True)

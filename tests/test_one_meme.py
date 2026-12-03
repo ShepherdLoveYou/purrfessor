@@ -406,3 +406,35 @@ def test_the_generated_rules_are_in_the_page_the_browser_loads(build, tmp_path):
              " inline: document.getElementById('pcard-col').getAttribute('style') }; })()") % (json.dumps(SHOW_MINE), json.dumps(HIDE_MINE))
     assert run_page(page_for(build), tmp_path, NOW, probe, init=init_js(), css=GRID, size=(390, 900)) == {"show": True, "hide": True, "inline": "display:none"}
     assert picture_card.sel("mine") in SHOW_MINE
+
+
+@needs_chrome
+def test_a_theme_with_no_colours_switches_the_memes_like_any_other(build, tmp_path):
+    from test_meme_slot import PLAIN_TOML
+    page = page_for(build, theme_toml=PLAIN_TOML, card={**CARD, "themes": ["plain"]})
+    steps = [(900, LOG % "'first'"), (1100, PICK % "default" + LOG % "'cat'"), (1300, PICK % "plain" + LOG % "'card'")]
+    first, cat, card = run_page(page, tmp_path, NOW, "LOG", steps, init=init_js(), css=GRID, size=(390, 900))
+    one_meme(first, True), one_meme(cat, False), one_meme(card, True)
+    assert first["palette"] == "plain" and cat["palette"] is None and card["palette"] == "plain"
+    same_page(first, cat)
+
+
+@needs_chrome
+@needs_cdn
+@pytest.mark.parametrize("lang", ["zh", "en"])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_every_text_of_the_rich_page_with_the_card_shown_reaches_4_5_in_the_real_page(build, tmp_path, scheme, lang):
+    """The contrast sweep of test_theme_page.py over the whole rich page while the card theme is active: its title, captions, arrow texts, footer
+    text and round label count too (a ticked task and the data-is-old line included)."""
+    from test_contrast import TICK_TWO
+    from test_theme_page import PROBE, SCAN, dark_init, rich_page
+    probe = PROBE.replace(json.dumps(SCAN), json.dumps(SCAN + ", #pcard"))
+    assert "#pcard" in probe
+    page = rich_page(build, lang, PLAIN + toml_of(CARD, "picture_card") + E2E_TOML)
+    got = run_page(page, tmp_path, NOW, probe, steps=[(1200, TICK_TWO + " jump(10 * 3600 * 1000);")], size=(390, 900), cdn=True, init=dark_init("mine", scheme))
+    assert got["palette"] == "mine" and got["scheme"] == scheme and len(got["texts"]) > 150
+    low = [t for t in got["texts"] if t["ratio"] < 4.5]
+    assert not low, low
+    assert got["ui"]["tick"] >= 3 and got["ui"]["checkedFill"] >= 3 and got["ui"]["mark"] >= 3
+    words = [t["text"] for t in got["texts"]]
+    assert any(w in words for w in ("Compare", "对比")) and any(w in words for w in ("Before", "之前"))      # the card's own texts were in the sweep

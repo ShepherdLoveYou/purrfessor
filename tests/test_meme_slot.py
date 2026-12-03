@@ -460,3 +460,24 @@ def test_the_release_log_of_0_6_0_names_no_built_in_theme_and_has_the_two_entrie
             assert not re.search(r"Honey|Mint|Slate|蜂蜜|薄荷|石板|colour scheme|配色", said), said
     assert "The page never shows both" in entries[1]["en"]["body"] and "页面上永远只有一个表情包" in entries[1]["zh"]["body"]
     assert [len(entries[i][lang][part]) for i in (0, 1) for lang in ("zh", "en") for part in ("title", "body")] == [7, 82, 25, 257, 13, 74, 43, 252]
+
+
+# ---------------------------------------------------------------- a theme with no colours (finding 17: legal, offered, and the plain way to switch only the card)
+
+PLAIN_TOML = '\n[theme]\ndefault = "plain"\noffer = ["default", "plain"]\n[[theme.custom]]\nid = "plain"\n'
+
+
+@pytest.mark.parametrize("lang", ["zh", "en"])
+def test_a_theme_with_no_colours_is_accepted_without_an_alert_offered_and_a_card_limited_to_it_works(build, lang):
+    look = themes.prepare(type("S", (), {"theme": {"default": "plain", "offer": ["default", "plain"], "custom": [{"id": "plain"}]}, "base": Path.cwd()})(), T(lang))
+    assert look.problems == [] and look.ids == ["default", "plain"] and look.reachable == ["default", "plain"]
+    assert 'data-palette="plain"' not in look.css                                                  # it changes no colour: nothing is written for it
+    page = build(NOW, config=conf({**FULL, "themes": ["plain"]}, extra=PLAIN_TOML), lang=lang)
+    assert page.warnings == [] and 'value="plain"' in page.html and 'value="default"' in page.html
+    assert facts(page) == dict(cat='<div class="col-12" id="meme-col">', card=' id="pcard-col" style="display:none"',
+                               rules=[SHOW_PLAIN, HIDE_PLAIN], pc_css=True, meme=True, alerts=0)
+    assert 'value="plain" checked' in page.html                                                    # the config default: a first visit shows the card
+
+
+SHOW_PLAIN = ':root[data-palette="plain"] #pcard-col{display:block!important}'
+HIDE_PLAIN = ':root[data-palette="plain"] #meme-col{display:none}'

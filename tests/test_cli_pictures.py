@@ -51,6 +51,20 @@ def test_the_paste_block_reads_back_as_exactly_the_data_uri_with_short_lines(tmp
     assert tomllib.loads(block_of(run([tmp_path / "p.png"], capsys)))["image"] == uri(data)
 
 
+@pytest.mark.parametrize("wrap", [8, 40, 76, 120])
+def test_every_line_of_the_block_has_exactly_the_wrap_width_and_a_backslash_and_the_last_has_the_closing_quotes(tmp_path, capsys, wrap):
+    """The line width was only bounded by wrap + 4: a line of 77 passed for --wrap 76."""
+    data = png(100, 150)
+    (tmp_path / "p.png").write_bytes(data)
+    lines = block_of(run([tmp_path / "p.png", "--wrap", wrap], capsys)).splitlines()
+    assert lines[0] == 'image = """\\'
+    body, last = lines[1:-1], lines[-1]
+    assert body and all(len(x) == wrap + 1 and x.endswith("\\") for x in body), sorted({len(x) for x in body})
+    assert 3 < len(last) <= wrap + 3 and last.endswith('"""')
+    assert tomllib.loads("\n".join(lines))["image"] == uri(data)
+    assert len(cli.paste_block(uri(data), 76).splitlines()[1]) == 77 and cli.paste_block("x" * 76, 76).splitlines()[1] == "x" * 76 + '"""'
+
+
 def test_a_block_of_a_big_picture_has_no_line_longer_than_80_characters(tmp_path, capsys):
     data = png(150, 200)
     (tmp_path / "p.png").write_bytes(data)

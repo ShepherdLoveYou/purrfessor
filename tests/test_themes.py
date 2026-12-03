@@ -195,6 +195,54 @@ def test_the_text_on_the_fill_is_the_better_of_two_and_works_on_the_hover_fill_t
     assert themes.hover("#ffffff") == "#d9d9d9"
 
 
+# One-line mutations that survived the first round of tests, pinned: the ladders of the fitter and the washes behind the derived greys.
+
+def test_the_derived_colours_of_the_light_and_dark_palettes_are_pinned_to_the_hex():
+    """TERTIARY_WASH .04 -> .08 changed --tblr-bg-surface-secondary and the "grey on tertiary" row and no test noticed."""
+    light, dark = fit("light", LIGHT), fit("dark", DARK)
+    assert (light.tertiary, light.border, light.muted, light.link, light.fill, light.fg) == ("#f7f2df", "#e2ddc9", "#70664d", "#8f5400", "#8f5400", "#fafafa")
+    assert (dark.tertiary, dark.border, dark.muted, dark.link, dark.fill, dark.fg) == ("#2e2819", "#433d2c", "#a59c87", "#f2bd4a", "#f2bd4a", "#111111")
+    assert (themes.WASH, themes.ALERT_WASH, themes.ACCENT_WASH, themes.TERTIARY_WASH) == (.10, .08, .12, .04)
+    rule = themes.palette_rules(themes.builtin_themes(themes.Notes(T("en")))["honey"]).split("\n")[0]
+    assert "--tblr-bg-surface-secondary:#f7f2df" in rule and "--tblr-link-hover-color:#8f5400" in rule and "--tblr-border-color-translucent:#e2ddc9" in rule
+
+
+def test_an_accent_that_needs_more_than_half_ink_is_fitted_and_not_dropped():
+    """The fill ladder runs to 100: a pale yellow on white needs 55 % ink (a ladder cut at 50 % drops the theme)."""
+    f = fit("light", {"page": "#ffffff", "card": "#ffffff", "text": "#000000", "accent": "#ffeb3b"})
+    assert f.fill == themes.mix("#000000", "#ffeb3b", .55) == "#736a1b" and f.adjusted
+    assert themes.contrast(f.fill, "#ffffff") >= 3 and themes.failures("light", f) == []
+
+
+def test_the_grey_is_the_lightest_share_of_the_text_that_still_reads_even_when_that_is_under_80_percent():
+    """Black on white: a 60 % grey (#666666, 5.7:1) is enough; a search that starts at 80 % would give #333333."""
+    f = fit("light", {"page": "#ffffff", "card": "#ffffff", "text": "#000000", "accent": "#066fd1"})
+    assert f.muted == "#666666"
+    d = fit("dark", {"page": "#000000", "card": "#000000", "text": "#ffffff", "accent": "#5ccf94"})
+    assert d.muted == "#999999"
+
+
+def test_the_hot_colours_are_never_mixed_with_less_ink_than_the_labels_and_the_ladders_say_so(monkeypatch):
+    """A countdown colour is never darker than a label's: pairs with hot < k are skipped. With the real ladders no palette needs them (so this pins the
+    rule with ladders of its own): a dark card that fails at hot 75 but passes at 40, with k fixed at 60, is a theme that cannot be made readable."""
+    slots = {"page": "#2a2a2a", "card": "#2a2a2a", "text": "#ffffff", "accent": "#5ccf94"}
+    assert fit("dark", slots).hot >= 60
+    monkeypatch.setattr(themes, "TONE_LADDER", (60,))
+    monkeypatch.setattr(themes, "HOT_LADDER", (75, 40))
+    with pytest.raises(Drop) as e:
+        fit("dark", slots)
+    assert e.value.code == "labels"
+    rng = random.Random(11)
+    monkeypatch.undo()
+    for i in range(300):
+        mode = ("light", "dark")[i % 2]
+        try:
+            f = fit(mode, random_palette(rng, mode))
+        except Drop:
+            continue
+        assert f.hot >= f.k and f.hot <= themes.DEFAULT_HOT and f.k in themes.TONE_LADDER
+
+
 def random_palette(rng, mode):
     base = "#%06x" % rng.randrange(1 << 24)
     lo, hi = ("#ffffff", "#000000") if mode == "light" else ("#000000", "#ffffff")
