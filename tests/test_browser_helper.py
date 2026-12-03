@@ -38,6 +38,23 @@ def test_a_chrome_that_quit_without_a_page_is_started_again_on_a_new_profile(tmp
     assert profile(first).endswith("/ud") and profile(second) != profile(first)          # the killed one may still hold its lock
 
 
+STORES = 'd=$(echo "$@" | tr " " "\\n" | sed -n "s/^--user-data-dir=//p"); mkdir -p "$d"; echo %s > "$d/stored"'
+
+
+def test_what_the_page_stored_on_the_retry_is_found_where_a_test_looks_for_the_first_profile(tmp_path, monkeypatch):
+    """Many tests open the page twice and read what the first visit stored (localStorage, kept in the profile 'ud'). When the first Chrome of a run stalled and the
+    retry gave the page, that retry's profile takes the place of 'ud': the second visit finds the choice, not an empty profile (and the page with its default look).
+    很多测试把页面打开两次，第二次读第一次存下的选择（localStorage，在用户目录 ud 里）。一次运行的第一个 Chrome 卡住、重试给出了页面时，重试的用户目录顶替 ud：
+    第二次访问找到的是那次的选择，不是空目录（页面也就是默认外观）。"""
+    fake_chrome(tmp_path, monkeypatch, STORES % "lost" + "; exit 0", STORES % "kept" + f"; echo '{DOM}'")
+    work = tmp_path / "w"
+    assert render_dom(hermetic(PAGE), work).strip() == DOM
+    assert (work / "ud" / "stored").read_text().strip() == "kept" and not (work / "ud-retry1").exists()
+    (tmp_path / "again").mkdir()
+    fake_chrome(tmp_path / "again", monkeypatch, f"echo '{DOM}'")                          # a run that gave the page at once leaves 'ud' as it is
+    assert render_dom(hermetic(PAGE), work).strip() == DOM and (work / "ud" / "stored").read_text().strip() == "kept"
+
+
 def test_a_chrome_that_stalls_is_killed_at_the_limit_and_started_again(tmp_path, monkeypatch):
     log = fake_chrome(tmp_path, monkeypatch, "exec sleep 30", f"echo '{DOM}'")
     assert render_dom(hermetic(PAGE), tmp_path / "w", timeout=1).strip() == DOM and len(log()) == 2

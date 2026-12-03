@@ -41,7 +41,9 @@ def render_dom(html: str, tmp_path, name: str = "p.html", timeout: int = 40, tri
     or quit at once) is started once more, on a profile of its own (the killed one may still hold its lock): a stall costs a retry, not a
     test, and these tests are the deploy's gate. So is a DOM without `needs` (text a complete run has, like the probe's element): on a
     loaded machine Chrome can dump the page before the probe's timer has run. Still nothing: the error says what Chrome printed.
-    Chrome 在负载高的机器上偶尔卡住：没有输出，或者输出里没有 needs（探针还没跑）：就换一个新的用户目录再试一次；还是没有，就写进失败信息。"""
+    A test that opens the page again (the choice it stored, kept in localStorage) finds the retry's profile where the first one was: the retry that worked takes its place.
+    Chrome 在负载高的机器上偶尔卡住：没有输出，或者输出里没有 needs（探针还没跑）：就换一个新的用户目录再试一次；还是没有，就写进失败信息。
+    之后再打开这个页面的测试（读它存在 localStorage 里的选择）会在原来的位置找到重试的用户目录：成功的那一次顶替第一次的目录。"""
     f = tmp_path / name
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(html, encoding="utf-8")
@@ -56,6 +58,9 @@ def render_dom(html: str, tmp_path, name: str = "p.html", timeout: int = 40, tri
         except subprocess.TimeoutExpired as e:   # a per-second timer can keep Chrome alive after it dumped the DOM
             dom, err = _text(e.output), _text(e.stderr)
         if dom.strip() and needs in dom:
+            if attempt and (tmp_path / profile).is_dir():       # the retry's profile now is the one a test comes back to: what the page stored (its localStorage) must not be lost with the first
+                shutil.rmtree(tmp_path / "ud", ignore_errors=True)
+                shutil.move(str(tmp_path / profile), str(tmp_path / "ud"))
             return dom
     said = (dom if dom.strip() else err).strip()[-600:] or "(nothing)"
     what = f"no page with {needs!r}" if needs and dom.strip() else "no page"
