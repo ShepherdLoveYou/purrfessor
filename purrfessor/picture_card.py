@@ -45,7 +45,11 @@ BADGE_MIN_MINI = 40                                      # ... and on the footer
 STACKED = 240                                            # a picture with a row to itself is drawn at least this wide (about 247 px of card on a 320 px phone): how tall a wide one is there
 LABELS = {"before": "where_before", "after": "where_after", "footer": "where_footer"}
 
-CSS = """.pc{container-type:inline-size;width:100%;max-width:560px;margin-inline:auto}
+# The first rule is a flag for the head script (themes.FADE_JS): the page with this card is not as tall in the themes that show the card as in the others, so a change of
+# theme eases with a class and not with the browser's cross-fade, which would draw everything below the card twice. 第一条规则是给头部脚本的标记：有这张卡片的页面，
+# 在显示卡片的主题里和在别的主题里高度不同，所以换主题时用类让颜色渐变，不用浏览器的整页淡入淡出（那会把卡片下面的所有内容画两遍）。
+CSS = """:root{--look-moves:1}
+.pc{container-type:inline-size;width:100%;max-width:560px;margin-inline:auto}
 .pc-title{text-align:center;font-weight:600;line-height:1.35;margin-bottom:.75rem;overflow-wrap:anywhere;text-wrap:balance}
 .pc-row{display:grid;grid-template-columns:var(--cols);column-gap:.5rem;align-items:center}
 .pc-solo .pc-row{grid-template-columns:minmax(0,1fr);justify-items:center}

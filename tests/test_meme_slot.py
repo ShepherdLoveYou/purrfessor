@@ -460,7 +460,7 @@ def test_the_readme_says_the_card_takes_the_cats_place_and_never_both_and_uses_o
                  "A theme with no colours at all is allowed", "`default_name` only renames the page's own look in the picker (the built-in theme, id `default`): it has nothing to do with which theme a new visitor sees",
                  "everyone then sees the theme named in `[theme] default`", "picture, caption and dimming", "with `meme = false` a limited card shows in its themes and nothing shows in the others",
                  "Keep theme names short", "a built-in theme that is not in `offer` adds nothing to the page",
-                 "**Updating a copy that is already deployed.**", "about 9.8 KB more per page", "add `picker = false` (or `offer = [\"default\"]`)", "**upload the new config first**"):
+                 "**Updating a copy that is already deployed.**", "about 9.9 KB more per page", "add `picker = false` (or `offer = [\"default\"]`)", "**upload the new config first**"):
         assert must in readme, must
     for gone in ("next to the wizard cat", "half of a row", "directly below the cat", "Tabler's own", "colour theme", "Colour theme", "配色", "colour scheme", "everyone sees `default`"):
         assert gone not in readme, gone
@@ -468,12 +468,12 @@ def test_the_readme_says_the_card_takes_the_cats_place_and_never_both_and_uses_o
 
 @pytest.mark.parametrize("lang", ["zh", "en"])
 def test_a_copy_that_never_mentions_themes_gains_the_picker_and_picker_false_or_one_offered_theme_keeps_the_old_page(build, lang):
-    """What the README says about updating a copy (about 9.8 KB more per page; `picker = false` or `offer = ["default"]` keeps it exactly as it was):
+    """What the README says about updating a copy (about 9.9 KB more per page; `picker = false` or `offer = ["default"]` keeps it exactly as it was):
     measured on the real page, with the release log off so that its new entry is not counted."""
     page = lambda theme: build(NOW, config=conf(None, features="whatsnew = false", extra=theme), lang=lang).html   # noqa: E731
     plain, off, one = page(""), page("\n[theme]\npicker = false\n"), page('\n[theme]\noffer = ["default"]\n')
     extra = len(plain.encode()) - len(off.encode())
-    assert 9_000 <= extra <= 10_500, extra                                   # the README says about 9.8 KB: change the README when this moves
+    assert 9_000 <= extra <= 10_500, extra                                   # the README says about 9.9 KB: change the README when this moves
     assert one == off and 'id="look"' not in off and 'id="look"' in plain    # one offered theme is no picker: the same bytes as picker = false
 
 

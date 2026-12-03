@@ -30,8 +30,8 @@ en = { title = "A switch at the top for two themes", body = "With two themes off
 
 [[release.entry]]
 tag = "tweak"
-zh = { title = "换主题时会慢慢过渡", body = "换主题时，页面会从一个主题慢慢变成另一个，不再一下子跳过去；如果设备设置了减少动态效果，仍然立刻切换。" }
-en = { title = "Changing theme now eases between looks", body = "When you change the theme, the page now fades from one look to the other instead of jumping. If your phone or computer is set to reduce motion, it still changes at once." }
+zh = { title = "换主题时会慢慢过渡", body = "换主题时，页面的颜色会从一个主题慢慢渐变到另一个，不再一下子跳过去；如果设备设置了减少动态效果，仍然立刻切换。" }
+en = { title = "Changing theme now eases between looks", body = "When you change the theme, the page's colours now fade from one look to the other instead of jumping. If your phone or computer is set to reduce motion, it still changes at once." }
 
 [[release]]
 version = "0.6.0"

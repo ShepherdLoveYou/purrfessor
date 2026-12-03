@@ -78,12 +78,13 @@ def state(tab) -> dict:
     return tab.eval("sw()")
 
 
-def expect(s: dict, side: str, why: str = "") -> None:
-    """The switch is on `side` in every way it can show: the radio, the knob, the bold name, the theme of the page, the one meme that is on it, no sideways scroll."""
+def expect(s: dict, side: str, why: str = "", memes: list | None = None) -> None:
+    """The switch is on `side` in every way it can show: the radio, the knob, the bold name, the theme of the page, the one meme that is on it, no sideways scroll.
+    `memes` is what is on the page then when it is not the production shape (a page with no picture card shows the cat on both sides)."""
     value = SIDES[side]
     assert s["radio"] == value and s["knob"] == side and s["bold"] == [side == "left", side == "right"], (why, s)
     assert s["palette"] == (None if value == "default" else "mine") and s["shown"] and not s["hidden"] and s["count"] == 2, (why, s)
-    assert s["memes"] == (["pcard"] if side == "right" else ["meme"]), (why, s)                  # one meme: the card in the card theme, the cat in the other
+    assert s["memes"] == (memes if memes is not None else ["pcard"] if side == "right" else ["meme"]), (why, s)       # one meme: the card in the card theme, the cat in the other
     assert s["sw"] <= s["cw"], ("sideways scroll", why, s["sw"], s["cw"])
 
 

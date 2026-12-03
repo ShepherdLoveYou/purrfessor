@@ -16,7 +16,7 @@ from conftest import FakeCanvas, item, pt
 from test_theme_page import conf_tables
 from test_themes import MINE, prep
 
-from purrfessor import themes
+from purrfessor import picture_card, themes
 
 NOW = pt("2026-10-09 12:00")
 NODE = shutil.which("node")
@@ -115,6 +115,15 @@ def test_the_script_asks_for_reduced_motion_at_the_moment_of_the_change_and_chan
     assert handler.index("go(el.value)") < handler.index("setItem(KEY, cur)")                  # the choice is stored in the turn of the change, not when the transition ends
 
 
+def test_the_cross_fade_is_left_out_on_a_page_that_says_its_height_moves_with_the_theme_and_the_class_is_what_is_left():
+    go = themes.FADE_JS
+    assert go.count('getPropertyValue("--look-moves")') == 1 and "pcard" not in go and "meme" not in go          # the script knows no meme: the card's stylesheet says it (picture_card.CSS)
+    line = next(l for l in go.split("\n") if "startViewTransition &&" in l)
+    assert line.strip() == 'if (document.startViewTransition && !getComputedStyle(root).getPropertyValue("--look-moves")) try {'
+    assert go.index("--look-moves") < go.index("startViewTransition(run)") < go.index("classList.add")        # a page that says so goes past the try, to the class
+    assert picture_card.CSS.startswith(":root{--look-moves:1}\n") and picture_card.CSS.count("--look-moves") == 1
+
+
 def test_the_script_handles_every_promise_of_the_transition_and_removes_its_class_on_a_timer():
     go = themes.FADE_JS
     for promise in ("vt.ready", "vt.finished", "vt.updateCallbackDone"):
@@ -149,7 +158,9 @@ function world(o) {
     classList: { add(c) { classes.add(c); w.adds++; }, remove(c) { classes.delete(c); w.removes++; } },
   };
   const metas = [{ media: "(prefers-color-scheme: light)", content: "#aaaaaa" }, { media: "(prefers-color-scheme: dark)", content: "#bbbbbb" }];
-  const doc = { documentElement: root, querySelectorAll() { return metas; }, getElementById() { return null; }, addEventListener(t, f) { H.doc[t] = f; } };
+  const doc = { documentElement: root, querySelectorAll() { return metas; }, addEventListener(t, f) { H.doc[t] = f; }, getElementById() { return null; } };
+  // the stylesheet of the picture card sets --look-moves on <html> (picture_card.CSS): the page says its height depends on the theme
+  const getComputedStyle = function () { return { getPropertyValue(n) { return n === "--look-moves" && o.card ? "1" : ""; } }; };
   const mode = o.vt || "async";
   if (mode !== "absent") doc.startViewTransition = function (cb) {
     w.vt++;
@@ -167,7 +178,7 @@ function world(o) {
   };
   if (o.matchMedia !== false) win.matchMedia = function (q) { return { media: q, matches: /no-preference/.test(q) ? calm.on : false }; };
   const sandbox = {
-    window: win, document: doc,
+    window: win, document: doc, getComputedStyle: getComputedStyle,
     setTimeout(fn, ms) { const id = ++seq; timers.push({ id: id, at: now + (ms || 0), fn: fn }); return id; },
     clearTimeout(id) { const i = timers.findIndex(function (t) { return t.id === id; }); if (i >= 0) timers.splice(i, 1); },
   };
@@ -263,6 +274,28 @@ const S = {
     a.advance(399); const at699 = a.cls();
     a.advance(2); const at701 = a.cls();
     return { atLoad: atLoad, at0: at0, at300: at300, at699: at699, at701: at701, adds: a.w.adds, removes: a.w.removes, left: a.left(), vt: a.w.vt, sets: a.w.sets };
+  },
+  card(id) {
+    const a = world({ card: true }).boot();
+    a.change(id);
+    const at0 = { palette: a.palette(), cls: a.cls(), applies: a.w.applies, vt: a.w.vt, waiting: a.waiting() };
+    a.advance(300);
+    a.change("default");
+    const at300 = { palette: a.palette(), cls: a.cls(), applies: a.w.applies, vt: a.w.vt };
+    a.advance(399); const at699 = a.cls();
+    a.advance(2); const at701 = a.cls();
+    return { at0: at0, at300: at300, at699: at699, at701: at701, adds: a.w.adds, removes: a.w.removes, left: a.left(), vt: a.w.vt, sets: a.w.sets };
+  },
+  cardReduced() {
+    const a = world({ card: true, calm: false }).boot();
+    a.change("mine"); a.change("default");
+    a.advance(5000);
+    return { palette: a.palette(), applies: a.w.applies, vt: a.w.vt, adds: a.w.adds, left: a.left() };
+  },
+  cardLoad() {
+    const a = world({ card: true, stored: "mine" }).boot();
+    a.advance(5000);
+    return { palette: a.palette(), loaded: a.w.loaded, vt: a.w.vt, adds: a.w.adds, sets: a.w.sets, left: a.left() };
   },
   reduced() {
     const a = world({ calm: false }).boot();
@@ -405,6 +438,25 @@ def test_without_the_api_a_change_adds_the_class_for_400_ms_from_the_last_change
     assert got["at300"] == {"palette": None, "cls": ["look-fade"], "applies": 2}                                       # a second change: the class stays and its 400 ms start again
     assert got["at699"] == ["look-fade"] and got["at701"] == []                                                         # 300 + 400
     assert got["adds"] == 2 and got["removes"] == 1 and got["left"] == 0 and got["vt"] == 0 and got["sets"] == ["mine", "default"]
+
+
+@needs_node
+@pytest.mark.parametrize("name", list(WITH_PICKER))
+def test_a_page_with_a_picture_card_never_asks_the_browser_for_a_view_transition_and_eases_the_colours_with_the_class(node, name):
+    """The cat and the card differ in height: the cross-fade would draw everything below them twice, so the page has the class and no transition, with the API there."""
+    pick = CHOICE[name]
+    got = node("card", WITH_PICKER[name], pick)
+    assert got["at0"] == {"palette": pick, "cls": ["look-fade"], "applies": 1, "vt": 0, "waiting": 0}                 # applied in the same turn as the class, nothing waits for the browser
+    assert got["at300"] == {"palette": None, "cls": ["look-fade"], "applies": 2, "vt": 0}                                # a second change: the class stays, its 400 ms start again
+    assert got["at699"] == ["look-fade"] and got["at701"] == []
+    assert got["adds"] == 2 and got["removes"] == 1 and got["left"] == 0 and got["vt"] == 0 and got["sets"] == [pick, "default"]
+
+
+@needs_node
+def test_a_page_with_a_picture_card_still_changes_at_once_with_reduced_motion_and_at_load(node):
+    assert node("cardReduced") == {"palette": None, "applies": 2, "vt": 0, "adds": 0, "left": 0}
+    got = node("cardLoad")
+    assert got == {"palette": "mine", "loaded": 1, "vt": 0, "adds": 0, "sets": [], "left": 0}                           # at load: no class, no timer
 
 
 @needs_node

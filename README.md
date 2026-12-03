@@ -197,10 +197,10 @@ picture, caption and dimming.<br>
 **The picker.** `[theme] picker_style` says what it looks like. `"auto"` (the default) draws a **switch** in a slim bar at the very top of the page when exactly two themes
 are offered (the name of the first on its left, the name of the second on its right), and the **row of swatches** above the footer when three or more are offered. A tap on a name or on either half of the
 switch chooses that side, and the arrow keys work too. `"switch"` asks for the switch (with any number of themes but two the page keeps the swatches and shows an alert), `"swatches"` keeps the row even for
-two themes. The bar has its height from the first paint, so nothing moves when the switch appears, and without JavaScript it takes no room. Changing the theme eases from one look to the other: the whole page fades over about a third of a second (at once when the device asks for reduced motion). `[theme] picker = false` still removes any picker.<br>
+two themes. The bar has its height from the first paint, so nothing moves when the switch appears, and without JavaScript it takes no room. Changing the theme eases from one look to the other: the colours fade over about a third of a second (at once when the device asks for reduced motion). Where the browser supports it the whole page cross-fades, except on a page with a picture card (its height differs from the cat's): there only the colours ease and the meme changes at once. `[theme] picker = false` still removes any picker.<br>
 **选择器。** `[theme] picker_style` 决定它的样子。`"auto"`（默认）：恰好提供两个主题时，页面最上方的一条窄栏里是一个**开关**（左边写第一个主题的名字，右边写第二个的），提供三个或更多时，是页脚上面的那一排**色块**。
 点名字，或者点开关的任意一半，就选中那一边；方向键也能用。`"switch"` 表示想要开关（主题不是两个时，页面仍显示色块，并写一条提示），`"swatches"` 表示两个主题时也保留那一排色块。
-这条窄栏从第一帧起就占着高度，所以开关出现时页面不会动；没有 JavaScript 时它不占任何地方。换主题时页面会从一个主题慢慢过渡到另一个：整页用大约三分之一秒淡入淡出（设备开了“减少动态效果”时则立刻切换）。`[theme] picker = false` 仍然会去掉任何选择器。
+这条窄栏从第一帧起就占着高度，所以开关出现时页面不会动；没有 JavaScript 时它不占任何地方。换主题时页面会从一个主题慢慢过渡到另一个：颜色用大约三分之一秒渐变（设备开了“减少动态效果”时则立刻切换）。浏览器支持时整页淡入淡出；有对比图卡片的页面（卡片和猫猫的高度不同）只渐变颜色，表情包立刻替换。`[theme] picker = false` 仍然会去掉任何选择器。
 
 **The contrast promise.** The build checks every pair a theme decides: text 4.5:1, the pieces of the interface 3:1 (the check mark of a ticked box included), on the page and on the card, in both
 modes. It never changes your page, card or text colours. It silently darkens an accent (lightens it in the dark mode) until it works, and mixes the small
@@ -242,11 +242,11 @@ A page that offers fewer themes is lighter: a built-in theme that is not in `off
 它看起来和内置主题一样，是只切换对比图卡片的最简单办法。主题名字请写短一点：手机上开关两边的两个名字，或者那一整排色块，要排得进一行。`[features] meme = false` 仍然可以去掉巫师猫，`[theme] picker = false` 去掉选择器
 （这时所有人都看到 `[theme] default` 写的那个主题）。提供的主题少，页面就更轻：不在 `offer` 里的内置主题不会给页面增加任何内容。
 
-**Updating a copy that is already deployed.** A copy whose config has no `[theme]` gets the swatches (all four themes, about 9.8 KB more per page) the moment it takes this version; its default look stays byte for byte as it was.
+**Updating a copy that is already deployed.** A copy whose config has no `[theme]` gets the swatches (all four themes, about 9.9 KB more per page) the moment it takes this version; its default look stays byte for byte as it was.
 To keep the page exactly as it was, add `picker = false` (or `offer = ["default"]`) to the config. To set up your own themes, **upload the new config first** (`purrfessor config-upload`; an older package ignores settings it does not know) and
 push the update after: a push starts the deploy, which builds with the secret that is there at that moment, so the other order shows the four built-in swatches until the next deploy.
 A copy that already offers exactly two themes gets the switch at the top of the page instead of the swatch row when it takes this version; add `picker_style = "swatches"` to keep the row.<br>
-**更新已经部署的副本。** 配置里没有 `[theme]` 的副本，一拿到这个版本，页面上就会多出色块（四个主题，每页大约多 9.8 KB）；默认外观一个字节都没变。想让页面和以前完全一样，在配置里加 `picker = false`（或 `offer = ["default"]`）。
+**更新已经部署的副本。** 配置里没有 `[theme]` 的副本，一拿到这个版本，页面上就会多出色块（四个主题，每页大约多 9.9 KB）；默认外观一个字节都没变。想让页面和以前完全一样，在配置里加 `picker = false`（或 `offer = ["default"]`）。
 想用自己的主题，请**先上传新配置**（`purrfessor config-upload`；旧版本的包会忽略它不认识的设置），再推送更新：推送会立刻触发部署，部署用的是那一刻的 secret，顺序反了，页面会先显示四个内置主题的色块，直到下一次部署。已经只提供两个主题的副本，拿到这个版本后，页面上不再是那一排色块，而是最上方的开关；想保留色块，加一行 `picker_style = "swatches"`。
 
 **The picture card.** Put a before and an after picture, an arrow and a few lines in `[picture_card]` and the card appears **in the wizard cat's place**, below the two "next" cards and above the brief:
