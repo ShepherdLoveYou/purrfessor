@@ -196,6 +196,7 @@ function world(o) {
       now = end;
     },
     external(v) { stored = v; },
+    stored() { return stored; },
     storage(key) { H.win.storage({ key: key }); },
     handlers() { return { change: typeof H.doc.change, storage: typeof H.win.storage }; },
     left() { return timers.length; },
@@ -330,6 +331,21 @@ const S = {
     const cleared = { palette: a.palette(), applies: a.w.applies, vt: a.w.vt, adds: a.w.adds };
     a.external("mine"); a.storage("some-other-key");
     return { mine: mine, cleared: cleared, other: a.palette(), sets: a.w.sets };
+  },
+  pending(order) {
+    const a = world({ vt: order === "never" ? "never" : "async" }).boot();
+    a.change("mine");                                                  // a view transition waits for the browser's picture of the old page; "mine" is stored
+    const asked = { palette: a.palette(), stored: a.stored(), waiting: a.waiting(), applies: a.w.applies };
+    a.external("default"); a.storage(KEY);                             // meanwhile another tab chose the page's own look: that is what the storage says now
+    const heard = { palette: a.palette(), stored: a.stored(), applies: a.w.applies };
+    a.flush(); a.advance(5000);
+    return { asked: asked, heard: heard, palette: a.palette(), stored: a.stored(), applies: a.w.applies, sets: a.w.sets, left: a.left(), waiting: a.waiting(), vt: a.w.vt };
+  },
+  pendingSame() {
+    const a = world().boot();
+    a.change("mine"); a.external("mine"); a.storage(KEY);
+    a.flush(); a.advance(5000);
+    return { palette: a.palette(), stored: a.stored(), sets: a.w.sets, left: a.left() };
   },
   blocked() {
     const a = world({ blocked: true }).boot();
@@ -483,6 +499,24 @@ def test_a_change_from_another_tab_is_at_once_with_no_class_and_no_transition(no
     got = node("storage")
     assert got["mine"] == {"palette": "mine", "applies": 1, "vt": 0, "adds": 0, "waiting": 0, "left": 0}
     assert got["cleared"] == {"palette": None, "applies": 2, "vt": 0, "adds": 0} and got["other"] is None and got["sets"] == []           # a key of another page is not ours
+
+
+@needs_node
+@pytest.mark.parametrize("order", ["", "never"])
+def test_a_change_from_another_tab_that_arrives_while_a_transition_waits_stands_and_the_page_ends_where_the_storage_is(node, order):
+    """The person tapped (the choice is stored, the browser has not called back yet) and the other tab's choice arrives: it is applied at once, and the transition that
+    was waiting does not put the local choice over it: the page, the switch and the stored value agree. Also when the browser never calls back (the 1 s safety net)."""
+    got = node("pending", arg=order)
+    assert got["asked"] == {"palette": None, "stored": "mine", "waiting": 0 if order else 1, "applies": 0}
+    assert got["heard"] == {"palette": None, "stored": "default", "applies": 1}                                         # at once, not eased
+    assert got["palette"] is None and got["stored"] == "default" and got["applies"] == 1                              # the waiting transition applied nothing more
+    assert got["sets"] == ["mine"] and got["left"] == 0 and got["waiting"] == 0 and got["vt"] == 1
+
+
+@needs_node
+def test_a_change_from_another_tab_that_chose_the_same_look_as_the_waiting_transition_ends_in_it(node):
+    got = node("pendingSame")
+    assert got == {"palette": "mine", "stored": "mine", "sets": ["mine"], "left": 0}
 
 
 @needs_node
