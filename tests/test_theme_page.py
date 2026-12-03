@@ -219,7 +219,7 @@ def test_the_english_page_has_no_chinese_with_any_name_given_to_the_default_them
 def test_the_name_of_the_default_theme_is_in_the_picker_of_both_pages_and_the_radio_value_is_still_default(build, capsys):
     config = conf_tables('default_name = { zh = "喵教授", en = "Purrfessor" }\ndefault = "mine"\noffer = ["default", "mine"]', mine())
     zh, en = build(NOW, config=config, lang="zh"), build(NOW, config=config, lang="en")
-    assert 'value="default"><span class="look-sw"' in zh.html and 'class="look-name">喵教授</span>' in zh.html and 'class="look-name">Purrfessor</span>' in en.html
+    assert 'id="look-a" value="default">' in zh.html and 'class="look-name">喵教授</span>' in zh.html and 'class="look-name">Purrfessor</span>' in en.html     # two themes: the switch
     assert 'value="mine" checked' in en.html and "喵教授" not in en.html
     head = en.html[en.html.index('<style id="look-css">'):en.html.index("</script>", en.html.index('<style id="look-css">'))]
     assert "Purrfessor" not in head and "喵教授" not in zh.html[zh.html.index('<style id="look-css">'):zh.html.index("</script>", zh.html.index('<style id="look-css">'))]

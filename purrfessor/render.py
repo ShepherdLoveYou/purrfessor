@@ -537,6 +537,8 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
          f'aria-label="{esc(t("term_progress", n=week, total=total_weeks))}" aria-valuenow="{term_pct}" aria-valuemin="0" '
          f'aria-valuemax="100"><div class="progress-bar" style="width:{term_pct}%"></div></div>'
          f'</div></div></div>']
+    if look.switch:
+        p.insert(0, look.picker_html)            # the switch of two themes: a slim bar at the very top, before the header
     p.append(freshness(now, state, tz, t))
     p += [f'<div class="alert alert-warning mt-3 mb-0" role="alert">{icon("alert-triangle")} {esc(w)}</div>'
           for w in warnings]
@@ -640,7 +642,7 @@ def render(now: datetime, S, classes: list[dict], online: list[dict], tasks: lis
     if archive:
         snaps = " · ".join(f'<a href="{esc(archive_base)}{d}.html">{int(d[5:7])}/{int(d[8:10])}</a>' for d in archive[:14])
         p.append(f'<div class="text-center small mt-4">{icon("history")} {t("history")} {snaps}</div>')
-    if look.picker_html:
+    if look.picker_html and not look.switch:
         p.append(look.picker_html)               # a quiet row above the footer: the theme of the page, chosen on this device
     foot = [t("footer_updated", when=t.stamp(now)), t("footer_auto"), t("footer_live")]       # the same stamp as under the header
     if ai_model:

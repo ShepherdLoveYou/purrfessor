@@ -68,6 +68,7 @@ window.snap = function (label) {
     gap: nxt && Math.round((nxt.top - sb.bottom) * 10) / 10, header: top('.page-header'), nextClass: top('#next-class'), nextDue: top('#next-due'),
     rel: { todo: rel(top('#todo')), history: rel(top('.text-center.small.mt-4')), look: rel(top('#look')), footer: rel(top('footer')) },
     sw: root.scrollWidth, cw: root.clientWidth, lookCentre: lr && Math.round((lr.left + lr.width / 2) * 10) / 10, mid: root.clientWidth / 2,
+    lookTop: lr && Math.round(lr.top * 10) / 10, lookRight: lr && Math.round(lr.right * 10) / 10, headRight: Math.round(document.querySelector('.page-header').getBoundingClientRect().right * 10) / 10,
     next: document.querySelector('#next-due .next-title').textContent, due3: document.querySelector('[data-stat=due_3d]').textContent, ticked: document.querySelectorAll('.tick:checked').length };
 };
 """
@@ -95,11 +96,12 @@ def close(x, y):
 
 def same_page(a, b):
     """Everything but the slot's own height is where it was: what is above, what is below and in which order, how far each is from the slot."""
-    for key in ("above", "after", "slotTop", "slotLeft", "slotWidth", "gap", "header", "nextClass", "nextDue", "lookCentre", "mid", "next", "due3", "ticked"):
+    for key in ("above", "after", "slotTop", "slotLeft", "slotWidth", "gap", "header", "nextClass", "nextDue", "lookTop", "lookRight", "mid", "next", "due3", "ticked"):
         assert close(a[key], b[key]), (key, a["label"], a[key], b["label"], b[key])
-    # below the slot: the to-do list is the same distance from it; the history row, the picker and the footer keep their distances from each other (the
-    # calendar between them is as tall as FullCalendar has made it by then, which has nothing to do with the slot)
-    chain = lambda s: {"todo": s["rel"]["todo"], "history to picker": s["rel"]["look"] - s["rel"]["history"], "picker to footer": s["rel"]["footer"] - s["rel"]["look"]}   # noqa: E731
+    # below the slot: the to-do list is the same distance from it; the history row and the footer keep their distance from each other (the
+    # calendar between them is as tall as FullCalendar has made it by then, which has nothing to do with the slot). The picker of two themes is a
+    # switch at the top of the page: it is above the slot and does not move (lookTop, lookRight above); the swatch row is tests/test_theme_switch.py's
+    chain = lambda s: {"todo": s["rel"]["todo"], "history to footer": s["rel"]["footer"] - s["rel"]["history"]}   # noqa: E731
     assert close(chain(a), chain(b)), (a["label"], chain(a), b["label"], chain(b))
 
 
@@ -214,8 +216,8 @@ def check_matrix(first, reload, width):
     assert (by["card, 1 ticked"]["ticked"], by["card, 1 ticked"]["next"], by["card, 1 ticked"]["due3"]) == (1, "Second", "2")
     assert (by["cat, 2 ticked"]["ticked"], by["cat, 2 ticked"]["next"], by["cat, 2 ticked"]["due3"]) == (2, "Third", "1")
     for s in first:
-        assert abs(s["lookCentre"] - s["mid"]) <= 3, s                                                 # the picker is centred
-        assert s["above"][-1] != "look" and s["rel"]["history"] < s["rel"]["look"] < s["rel"]["footer"], s       # after the history row, before the footer
+        assert s["lookTop"] < s["header"] and abs(s["lookRight"] - s["headRight"]) <= 1, s             # the switch: above the header, flush with the right edge of the page content
+        assert s["rel"]["history"] < s["rel"]["footer"], s
     visit, picked = reload
     one_meme(visit, False), one_meme(picked, True)
     assert visit["palette"] is None and visit["stored"] == "default" and picked["palette"] == "mine" and picked["stored"] == "mine"

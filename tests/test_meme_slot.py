@@ -392,8 +392,8 @@ def look_css(page) -> str:
 @pytest.mark.parametrize("lang", ["zh", "en"])
 def test_a_built_in_theme_that_is_not_offered_adds_not_one_byte_to_the_page(build, lang):
     """A: offer = [default, mine] (mine extends honey). B: the same config without `offer`, so every built-in theme is offered too. Diffing the two
-    pages shows what the built-ins cost: all of it is in B."""
-    a = build(NOW, config=conf(None, extra=E2E_TOML), lang=lang)
+    pages shows what the built-ins cost: all of it is in B. (Both picker the same way, a row of swatches: a switch has CSS of its own.)"""
+    a = build(NOW, config=conf(None, extra=E2E_TOML.replace("offer =", 'picker_style = "swatches"\noffer =')), lang=lang)
     b = build(NOW, config=conf(None, extra=E2E_TOML.replace('offer = ["default", "mine"]\n', "")), lang=lang)
     css_a, css_b = look_css(a).split("\n"), look_css(b).split("\n")
     picker = re.search(r'<div id="look".*?(?=\n<footer)', a.html, re.S).group(0)
