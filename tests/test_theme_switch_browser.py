@@ -300,11 +300,12 @@ new MutationObserver(function () { if (!window.__m.first) __rec('first'); }).obs
 LONG = {"zh": "长" * 30, "en": "W" * 30}
 
 
-def shift_page(build, lang, long=False, paused=False):
+def shift_page(build, lang, long=False, paused=True):
     """`paused`: a script right after the opening of the header. Chrome hands what it has parsed so far to the observer (MEASURE's "first" look) when a script has run,
-    so the first look comes while the page is still short: no scrollbar yet, as on a runner that parses the page in pieces (a developer's laptop often does not).
-    `paused`：标题刚开始处放一个脚本。脚本运行后 Chrome 会把已解析的部分交给观察者（MEASURE 的"first"），所以第一次测量落在页面还很短、没有滚动条的时候，
-    和分块解析的运行机器一样（开发者的笔记本上往往不是这样）。"""
+    so the first look always comes while the page is still short: no scrollbar yet. Without it the moment of the first look depends on how fast the machine parses (a runner
+    in pieces: early; a laptop in one go: late), and a test that is green on one and red on the other tells nothing.
+    `paused`：标题刚开始处放一个脚本。脚本运行后 Chrome 会把已解析的部分交给观察者（MEASURE 的"first"），所以第一次测量总是落在页面还很短、没有滚动条的时候。
+    没有它，第一次测量落在哪个时刻要看机器解析得多快（运行机器分块：早；笔记本一口气：晚），一个在这台绿、在那台红的测试什么也说明不了。"""
     cfg = ('\n[theme]\ndefault = "mine"\noffer = ["default", "mine"]\ndefault_name = %s\n[[theme.custom]]\nid = "mine"\nextends = "honey"\nname = %s\n'
            % ((json.dumps(LONG[lang]), json.dumps(LONG[lang] + "!")) if long else ('{ zh = "Purrfessor", en = "Purrfessor" }', '{ zh = "暖黄", en = "Warm" }')))
     html = page_for(build, lang, card=CARD, theme_toml=cfg).html
@@ -319,17 +320,18 @@ def never_moves(m: dict) -> None:
     assert all(got.values()), got
     for key in ("head", "bar"):                                                      # the header and the bar: the same at every moment
         assert len({json.dumps(v[key]) for v in got.values()}) == 1, (key, got)
-    # The control's box. Its place and height are the same at every moment. Its WIDTH is the page's own width when the names fill the bar, and the page is
-    # narrower by a scrollbar once it has grown taller than the window: Chrome on Linux and Windows draws one 15 px wide (macOS floats it over the page), and on a
-    # runner that parses the page in pieces the first look can come while the page is still short. So the width may differ at most as much as the page's width
-    # does; from DOMContentLoaded on the page is complete, and the box must be exactly the same before the script shows the control and after.
-    # 控件的盒子：位置和高度每个时刻都一样。名字撑满顶栏时，宽度就是页面的宽度；页面一旦比窗口高就多出滚动条，页面就窄一个滚动条的宽度（Linux 和 Windows 上的
-    # Chrome 画 15 px 宽的，macOS 浮在页面上）；页面分块解析的机器上，第一次测量可能落在页面还很短的时候。所以宽度最多差页面宽度的差；
+    # The control's box. Its top and height are the same at every moment. Sideways it follows the page's own width: the page is narrower by a scrollbar once it has
+    # grown taller than the window (Chrome on Linux and Windows draws one 15 px wide, macOS floats it over the page), so a control that fills the bar gets narrower and one at
+    # the right edge moves left, and the first look may come while the page is still short (shift_page pauses the parser so that it always does). So left and width may
+    # differ at most as much as the page's width does; from DOMContentLoaded on the page is complete, and the box must be exactly the same before the script shows the control and after.
+    # 控件的盒子：顶部和高度每个时刻都一样。左右方向跟着页面本身的宽度走：页面一旦比窗口高就多出滚动条（Linux 和 Windows 上的 Chrome 画 15 px 宽的，macOS 浮在页面上），
+    # 撑满顶栏的控件变窄、靠右的控件左移，而第一次测量可能落在页面还很短的时候（shift_page 暂停解析，让它总是这样）。所以左边缘和宽度最多差页面宽度的差；
     # DOMContentLoaded 之后页面已完整，脚本显示控件前后盒子必须完全一样。
     for a in got.values():
         for b in got.values():
-            assert a["look"][:2] == b["look"][:2] and a["look"][3] == b["look"][3], ("look: place or height moved", got)
-            assert abs(a["look"][2] - b["look"][2]) <= abs(a["cw"] - b["cw"]), ("look: width moved by more than the page's own width", got)
+            slack = abs(a["cw"] - b["cw"])                      # a control at the right edge of the page moves left by a scrollbar, one that fills the bar gets narrower
+            assert a["look"][1] == b["look"][1] and a["look"][3] == b["look"][3], ("look: top or height moved", got)
+            assert abs(a["look"][0] - b["look"][0]) <= slack and abs(a["look"][2] - b["look"][2]) <= slack, ("look: moved sideways by more than the page's own width", got)
     assert got["before"]["look"] == got["after"]["look"] == got["frame"]["look"], ("look: the box moved when the control was shown", got)
     assert got["before"]["hidden"] is True and got["before"]["visibility"] == "hidden"       # it really was hidden before the script ran ...
     assert got["after"]["hidden"] is False and got["after"]["visibility"] == "visible"       # ... and shown after it
