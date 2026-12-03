@@ -499,7 +499,7 @@ SWITCH_CSS = """.look-bar{display:flex;justify-content:flex-end;align-items:cent
 .look-name::after{content:attr(data-name);display:block;height:0;overflow:hidden;visibility:hidden;font-weight:700}
 .look-in-a:checked~.look-lab-a .look-name,.look-in-b:checked~.look-lab-b .look-name{color:var(--tblr-body-color);font-weight:700}
 .look-track{position:relative;flex:none;box-sizing:border-box;width:3rem;height:1.75rem;border:2px solid var(--tick-line);border-radius:.875rem;background:var(--tblr-bg-surface)}
-.look-knob{position:absolute;top:2px;left:2px;width:1.25rem;height:1.25rem;border-radius:50%;background:var(--ring)}
+.look-knob{position:absolute;top:2px;left:2px;width:1.25rem;height:1.25rem;border-radius:50%;background:var(--ring);pointer-events:none}
 .look-in-b:checked~.look-track .look-knob{transform:translateX(1.25rem)}
 .look-switch:hover .look-knob,.look-switch:focus-within .look-knob{transition:transform .15s}
 .look-half{position:absolute;top:-.625rem;bottom:-.625rem;margin:0;cursor:pointer}
