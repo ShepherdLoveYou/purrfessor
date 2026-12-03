@@ -296,6 +296,22 @@ def test_the_badges_are_inside_their_frames_and_none_is_drawn_on_a_frame_under_5
             assert b["fs"] == "10px" and b["h"] >= 18 - .5 and b["fw"] >= 40                                       # 10 px in an 18 px circle (it was 8 px in 14)
 
 
+BADGE_IN = ("[].map.call(document.querySelectorAll('.pc-badge'), function (b) { var f = b.parentElement.getBoundingClientRect(), r = b.getBoundingClientRect();"
+            " return { inside: r.left >= f.left - .5 && r.right <= f.right + .5 && r.top >= f.top - .5 && r.bottom <= f.bottom + .5, mini: b.classList.contains('pc-mini-badge'), fh: f.height }; })")
+
+
+@needs_chrome
+@pytest.mark.parametrize("width", [320, 360, 768, 1280])
+@pytest.mark.parametrize("w, h, main_badge, mini_badge", [(300, 100, 1, 0), (400, 100, 1, 0), (500, 100, 0, 0), (120, 120, 1, 1)])
+def test_a_label_on_a_flat_picture_is_inside_its_frame_or_not_drawn_at_all(build, tmp_path, width, w, h, main_badge, mini_badge):
+    """Reproduced at 360 px: the footer copy of a 300 x 100 picture was 58 x 21 px with an 18 px label that stuck out and was cut off."""
+    card = {"before": {"image": uri(png(w, h)), "caption": "Wide", "badge": "Ac"}, "after": {"image": SQUARE, "caption": "After"},
+            "footer": {"image": "before", "text": "Footer text"}}
+    got = run_page(page_of(build, card), tmp_path, NOW, BADGE_IN, size=(width, 900), css=GRID)
+    assert all(b["inside"] for b in got), got
+    assert [b["mini"] for b in got].count(False) == main_badge and [b["mini"] for b in got].count(True) == mini_badge, got
+
+
 @needs_chrome
 @pytest.mark.parametrize("size", ["small", "large"])
 def test_a_tiny_picture_gets_no_label_and_loses_nothing_else(build, tmp_path, size):

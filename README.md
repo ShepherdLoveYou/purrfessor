@@ -243,7 +243,7 @@ theme and its cat are shown. The keys are in the example config (`purrfessor/tem
 `title`, `themes`, `[before]` and `[after]` (`image`, `caption`, `badge` = a small round label drawn in a corner, `corner`, `size` = at most 1x, 1.5x or 2x the picture's own
 pixels), `[arrow]` (`title`, `note`) and `[footer]` (`image` = a path, a data: text, or `"before"` / `"after"` for a small copy at no cost in the secret, and `text`).
 Pictures sit in rounded frames and are never drawn above twice their own pixels or 360 px tall, so a small picture stays small instead of blurring (`size = "large"` suits a picture about 100 px wide); a picture too small for its
-round label (a frame under 56 px, the footer's copy under 40 px) is shown without it; a wide picture stacks the card, and so does a very narrow screen (the arrow then points down).<br>
+round label (a frame under 56 px on either side, the footer's copy under 40 px: a flat strip is too short) is shown without it; a wide picture stacks the card, and so does a very narrow screen (the arrow then points down).<br>
 **图片卡片。** 在 `[picture_card]` 里写上前后两张图、一支箭头和几行字，卡片就出现在**巫师猫的位置上**，在两张“下一个”卡片下面、简报上面：
 任何屏幕宽度下都是整整一行，居中，不会比猫猫的图更宽。**页面一次只显示一个，绝不同时显示两个。** 写 `themes = ["mine"]`，卡片只在这些主题里显示，其他主题（包括内置主题）里显示猫猫；
 切换就在页面上完成，不用刷新、不闪，因为主题在页面第一次绘制之前就设好了。**不写 `themes`**（或者写满页面提供的所有主题），卡片在每个主题里都取代猫猫，页面里就没有猫猫了。
@@ -252,7 +252,7 @@ round label (a frame under 56 px, the footer's copy under 40 px) is shown withou
 没有 JavaScript 时显示内置主题和它的猫猫。所有设置写在示例配置里（`purrfessor/templates/purrfessor.example.toml`）：
 `title`、`themes`、`[before]` 和 `[after]`（`image`、`caption`、`badge` = 画在图片角上的小圆标签、`corner`、`size` = 最多按原图像素的 1、1.5 或 2 倍显示）、`[arrow]`（`title`、`note`）、
 `[footer]`（`image` = 路径、data: 文字，或写 `"before"` / `"after"` 用一张小的复制，不占 secret 的空间；`text`）。图片放在圆角框里，最多按原图像素的两倍、不高于 360 像素显示，
-小图保持小而不是糊掉（宽约 100 像素的图适合 `size = "large"`）；图太小放不下圆标签时（框不到 56 像素，底部小图不到 40 像素）就不画标签；横图会让卡片改成竖排，屏幕很窄时也一样（箭头朝下）。
+小图保持小而不是糊掉（宽约 100 像素的图适合 `size = "large"`）；图太小放不下圆标签时（框的任何一边不到 56 像素，底部小图不到 40 像素；扁长的图太矮）就不画标签；横图会让卡片改成竖排，屏幕很窄时也一样（箭头朝下）。
 
 **Two ways to give a picture** (never a web address: nothing is fetched). A **file** next to your config (`image = "pictures/before.png"`; it must stay inside that folder) is
 read when the page is built, so it has to be committed and pushed like any file (the build runs from a checkout of the repo), and it is in the repo: **public if the repo is public**. A **`data:` text** inside the config goes with the `PURRFESSOR_CONFIG` secret, so the picture appears

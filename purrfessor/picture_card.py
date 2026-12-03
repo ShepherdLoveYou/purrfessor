@@ -40,8 +40,9 @@ MINI = 56                                                # the footer's small co
 # ("Consolidation") at 12 px stays on one line. (minmax(5rem, 8.5rem) next to two fr tracks would always take the 8.5rem first and leave a phone's
 # pictures 50 px wide: a track that is not flexible is grown to its maximum before the fr ones share.)
 ARROW_COLUMN = "clamp(5rem,28cqw,8.5rem)"
-BADGE_MIN = 56                                           # a round label is drawn only on a picture whose frame is at least this wide: smaller, it would cover the picture
-BADGE_MIN_MINI = 40                                      # ... and on the footer's small copy this wide
+BADGE_MIN = 56                                           # a round label is drawn only on a picture whose frame is at least this wide AND this tall: smaller, it would cover the picture
+BADGE_MIN_MINI = 40                                      # ... and on the footer's small copy this wide and tall (a wide strip would clip the label)
+STACKED = 240                                            # a picture with a row to itself is drawn at least this wide (about 247 px of card on a 320 px phone): how tall a wide one is there
 LABELS = {"before": "where_before", "after": "where_after", "footer": "where_footer"}
 
 CSS = """.pc{container-type:inline-size;width:100%;max-width:560px;margin-inline:auto}
@@ -91,7 +92,9 @@ class Part:
         return pictures.display_cap(self.pic, self.factor)
 
     def frame(self, cap: int, mini: bool = False, alt: str = "") -> str:
-        shown = self.badge and cap >= (BADGE_MIN_MINI if mini else BADGE_MIN)          # on a picture too small for it the label would cover the picture: none
+        drawn = cap if mini else min(cap, STACKED)          # the width the picture is really drawn at, in its narrowest layout
+        short = min(drawn, drawn * self.pic.height / self.pic.width)                   # its shorter side there: a flat strip is as short as a small picture
+        shown = self.badge and short >= (BADGE_MIN_MINI if mini else BADGE_MIN)        # on a picture too small for it the label would cover or leave the picture: none
         badge = f'<span class="pc-badge{" pc-mini-badge" if mini else ""} {self.corner}" aria-hidden="true">{esc(self.badge)}</span>' if shown else ""
         img = f'<img class="pc-img" src="{self.pic.uri}" width="{self.pic.width}" height="{self.pic.height}" alt="{esc(alt)}" decoding="async">'
         return f'<{"span" if mini else "div"} class="pc-frame{" pc-mini" if mini else ""}" style="--cap:{cap}px">{img}{badge}</{"span" if mini else "div"}>'

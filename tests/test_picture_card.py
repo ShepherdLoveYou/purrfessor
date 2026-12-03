@@ -285,6 +285,19 @@ def test_a_round_label_on_the_footers_small_copy_needs_a_frame_of_at_least_40_px
     assert "pc-badge" not in tiny.inner                                                           # 36 px both ways: no label on the frame (<56) or the copy (<40)
 
 
+@pytest.mark.parametrize("w, h, main, mini", [
+    (108, 144, True, True), (120, 120, True, True), (130, 100, True, True),           # tall, square, a little flat: a label on both
+    (300, 100, True, False), (400, 100, True, False), (150, 100, True, False),       # flat: the footer copy is a strip 56 px wide and 19 to 37 px tall
+    (500, 100, False, False), (2000, 100, False, False)])                            # very flat: 48 px or less on a phone, so no label even on the main frame
+def test_a_round_label_needs_room_on_both_sides_of_the_frame_a_flat_picture_gets_none(w, h, main, mini):
+    """Reproduced: the footer copy of a 300 x 100 picture is 56 x 19 px and its 18 px label (4.8 px from the corner) stuck out of it and was cut
+    off. The width alone decided; now the shorter side must be 56 px (40 px on the footer's copy) at the size the picture is drawn at: a picture
+    with a row to itself is at least 240 px wide on a 320 px phone, a footer copy is 56 px."""
+    card, _ = prep({"before": {"image": uri(png(w, h)), "badge": "Ac"}, "footer": {"image": "before", "text": "x"}})
+    foot = re.search(r'<div class="pc-foot">(.*?)</div>', card.inner).group(1)
+    assert ("pc-badge" in card.inner.replace(foot, "")) == main and ("pc-mini-badge" in foot) == mini and card.problems == []
+
+
 # ---------------------------------------------------------------- what is left out
 
 def test_a_card_with_no_usable_picture_is_left_out_with_one_alert():
