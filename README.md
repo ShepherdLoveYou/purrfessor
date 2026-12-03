@@ -60,11 +60,11 @@ No server of your own to run: it runs on **GitHub Actions** and GitHub Pages, an
     <th>中文</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshot-en.png" width="400" alt="Purrfessor in English: the theme switch at the top, stats, next class and deadline, and the Since last update card"></td>
-    <td><img src="docs/screenshot-zh.png" width="400" alt="喵教授中文界面：顶部的主题开关、统计卡片、下一节课和截止、“和上次比”卡片"></td>
+    <td><img src="docs/screenshot-en.png" width="420" alt="Purrfessor in English, two looks side by side. Left: the default look with the wizard-cat meme. Right: a custom theme with a before/after picture card. The theme switch is at the top of each."></td>
+    <td><img src="docs/screenshot-zh.png" width="420" alt="喵教授中文界面，两种外观并排。左：默认外观和巫师猫梗图。右：自定义主题和前后对比卡片。每种外观顶部都有主题开关。"></td>
   </tr>
 </table>
-<p align="center"><sub>Demo with made-up courses; two themes are offered, so the theme switch sits at the top. / 演示数据，课程均为虚构；提供了两个主题，所以主题开关在页面顶部。</sub></p>
+<p align="center"><sub>Demo with made-up courses. Left: the default look with the wizard-cat meme (not under the MIT licence). Right: a custom theme with a before/after picture card; its pictures belong to their owners and are not part of the template. / 演示数据，课程均为虚构。左：默认外观和巫师猫梗图（不在 MIT 授权内）。右：自定义主题和前后对比卡片，卡片里的图片归原作者所有，不属于模板。</sub></p>
 
 ---
 
