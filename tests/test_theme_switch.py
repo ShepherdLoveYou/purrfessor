@@ -278,7 +278,7 @@ def test_the_css_has_what_a_switch_needs_and_nothing_an_older_iphone_lacks():
     for need in (".look-in{position:absolute;width:1px;height:1px;opacity:0;margin:0}",                           # visually hidden, still focusable
                  ".look-in-b:checked~.look-track .look-knob{transform:translateX(1.25rem)}",                        # the knob follows the checked radio
                  ".look-in:focus-visible~.look-track{outline:2px solid var(--ring);outline-offset:2px}",           # the focus ring is on the track
-                 "width:3rem;height:1.75rem", ".look-lab{display:flex;align-items:center;min-width:2.75rem;min-height:2.75rem",     # 48 x 28 track, 44 px names
+                 "width:3rem;height:1.75rem", ".look-lab{display:flex;align-items:center;min-width:1.5rem;min-height:2.75rem",     # 48 x 28 track, names 44 px high and 24 px wide at least
                  ".look-half{position:absolute;top:-.625rem;bottom:-.625rem", "content:attr(data-name)",
                  "@media (prefers-reduced-motion:reduce)"):
         assert need in css, need

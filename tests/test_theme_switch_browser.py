@@ -122,7 +122,9 @@ def test_the_switch_is_used_by_taps_keys_and_reload_and_one_meme_shows_at_every_
         assert s["stored"] is None and s["metas"] == ["#fff3c6", "#1b1606"]
         # the size of what a thumb meets: a track of 44 x 28 or more, names and halves of the track 44 px high
         track, labels, halves = (tab.eval("({t: box('.look-track'), a: box('.look-lab-a'), b: box('.look-lab-b'), ha: box('.look-half-a'), hb: box('.look-half-b')})")[k] for k in ("t", "a", "ha"))
-        assert track["w"] >= 44 and track["h"] >= 28 and labels["h"] >= 44 and halves["h"] >= 44 and halves["w"] >= 24, (track, labels, halves)
+        assert track["w"] >= 44 and track["h"] >= 28 and labels["h"] >= 44 and labels["w"] >= 24 and halves["h"] >= 44 and halves["w"] >= 24, (track, labels, halves)
+        edge = tab.eval("({bar: box('.look-bar'), name: box('.look-lab-b .look-name'), head: box('.page-header')})")
+        assert abs(edge["name"]["r"] - edge["head"]["r"]) <= 1, edge                  # the right name ends where the page content ends, however short it is
         assert at_point(tab, track, .25) == "look-half look-half-a" and at_point(tab, track, .75) == "look-half look-half-b"      # what a finger meets on each half
         assert at_point(tab, track, .05) == "look-half look-half-a" and at_point(tab, track, .95) == "look-half look-half-b"
         # the arrow keys: Tab reaches the group (its checked radio), the arrows choose the other side and back, and the focus ring is drawn on the track.

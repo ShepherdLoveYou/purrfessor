@@ -493,7 +493,7 @@ SWITCH_CSS = """.look-bar{display:flex;justify-content:flex-end;align-items:cent
 .look-switch{position:relative;display:flex;align-items:center;gap:.5rem;min-width:0;max-width:100%}
 .look-switch[hidden]{display:flex !important;visibility:hidden}
 .look-in{position:absolute;width:1px;height:1px;opacity:0;margin:0}
-.look-lab{display:flex;align-items:center;min-width:2.75rem;min-height:2.75rem;margin:0;cursor:pointer}
+.look-lab{display:flex;align-items:center;min-width:1.5rem;min-height:2.75rem;margin:0;cursor:pointer}
 .look-lab-a{justify-content:flex-end;text-align:end}
 .look-name{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere;color:var(--tblr-secondary-color)}
 .look-name::after{content:attr(data-name);display:block;height:0;overflow:hidden;visibility:hidden;font-weight:700}
